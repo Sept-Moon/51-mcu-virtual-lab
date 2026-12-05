@@ -1,6 +1,6 @@
 {
   "name": "51-mcu-virtual-lab",
-  "version": "2.3.7",
+  "version": "2.3.8",
   "private": true,
   "main": "desktop/main.js",
   "description": "51 单片机虚拟实验台：纯前端、零依赖、可离线的单页 IDE",
@@ -17,7 +17,7 @@
   "author": "邵宇豪",
   "scripts": {
     "build": "python build.py",
-    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js",
+    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-timing.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js",
     "test:desktop": "node test-desktop.js",
     "test:lessons": "node test-lessons.js",
     "test:lesson-ui": "node tools/check-lesson-uart2-spi-ui.js && node tools/check-lesson-softpwm-ui.js && node tools/check-lesson-pca-capture-ui.js && node tools/check-lesson-uart9-ui.js && node tools/check-lesson-pca-compare-ui.js && node tools/check-lesson-spi-wcol-ui.js && node tools/check-lesson-uart2-parity-ui.js && node tools/check-lesson-run-ui.js && node tools/check-lesson-nav-ui.js",

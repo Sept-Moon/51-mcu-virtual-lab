@@ -68,10 +68,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `dist/51Lab-2.3.7-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
-| 安装版 | `dist/51Lab-Setup-2.3.7-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
+| 免安装绿色版 | `dist/51Lab-2.3.8-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
+| 安装版 | `dist/51Lab-Setup-2.3.8-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
 
-两个 2.3.7 包内 `sw.js` 均为 `c51lab-v51`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。也可以直接从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases/latest) 下载。
+两个 2.3.8 包内 `sw.js` 均为 `c51lab-v52`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。也可以直接从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases/latest) 下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
@@ -95,8 +95,8 @@ npm install
 npm run desktop          # 开发模式，直接开 Electron 窗口
 npm run test:desktop     # 真实 Electron 桌面壳回归（Windows 桌面环境）
 npm run shots:desktop    # 重拍桌面版 README 截图
-npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.7-win-x64.exe
-npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.7-x64.exe
+npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.8-win-x64.exe
+npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.8-x64.exe
 ```
 
 > `dist/` 已在 `.gitignore` 里，构建产物不提交到仓库；发布时通过 GitHub Release 上传这两个 exe。
@@ -144,16 +144,17 @@ npm run test:desktop
 
 - **功能板**：LED ×8、独立按键 K1~K4、4×4 矩阵键盘、数码管、LCD1602、蜂鸣器、直流电机（风扇）×1、AT24C02 EEPROM，1:1 矢量绘制。矩阵键盘行接 P1.7~P1.4、列接 P1.3~P1.0，列拉低读行、行拉低读列两种扫描写法都能读到键。电机默认 IN1=P3.0、IN2=P3.1、ENA 不接（避开 DS1302/XPT2046），AT24C02 默认 SCL=P3.2、SDA=P3.3。
 - **板载器件**：DS1302 三线时钟、XPT2046 三路 AD、DS18B20 单总线温度、74HC595 驱动 8×8 点阵、红外 NEC 遥控、LM358 PWM 电压表、AT24C02 I2C 掉电保存与直流电机/风扇；开发板右侧「板载器件」面板按「时钟与采集 / 执行与存储 / 扩展模块」分组，可调时间、拧滑块、按遥控器、改电机/EEPROM 引脚、清空 EEPROM；桌面侧栏 300~344px 自适应，窄屏自动排成三列 / 两列 / 单列，中文优先 Noto Sans SC、回退微软雅黑 UI，技术数值用等宽字体，深色与浅色主题都适配；讲义页与电路实验台的界面文字沿用同一套字体栈和字号档位，电路画布/SVG 丝印保留技术字体。
-- **STC15 片内串口2 / SPI**：切到 STC15 后侧栏展开「STC15 片内」分组。UART2 卡可直接从输入框往 RxD2 发字节、看程序回显，实时显示 `P_SW2.0` 切换后的 P1.0/P1.1 或 P4.6/P4.7、8/9 位帧、`RB8` 和 T2 算出的波特率；第 9 位可选 0/1，`S2SM2=1` 时只收地址帧。SPI Flash 卡内置一颗 GD25Q80（JEDEC `EF 40 18`），支持读 ID、读状态、页编程、4KB 扇区擦除和 64KB 十六进制预览，也能切成 MOSI→MISO 回环从机；`P_SW1` 可在 P1/P2/P5+P4 三组引脚间切换，选到无效的 11 组合会直接标「无效」；卡上还会显示主机/从机、`CPOL/CPHA`、采样边沿，从机模式可让外部主机发一字节并看 MISO 回读；接收按 2 级缓冲建模，连续多字节未读时按到达顺序读出，卡上显示 `RX n/2`。UART2 按 T2 波特率实际计时（11719 bps 下一字节约 0.85 ms），SPI 主机 8 位在波形里画出 16 个带时间戳的 SCLK 边沿（375 kHz 一帧约 21.3 µs）。
+- **STC15 片内串口2 / SPI**：切到 STC15 后侧栏展开「STC15 片内」分组。UART2 卡可直接从输入框往 RxD2 发字节、看程序回显，实时显示 `P_SW2.0` 切换后的 P1.0/P1.1 或 P4.6/P4.7、8/9 位帧、`RB8` 和 T2 算出的波特率；第 9 位可选 0/1，`S2SM2=1` 时只收地址帧。SPI Flash 卡内置一颗 GD25Q80（JEDEC `EF 40 18`），支持读 ID、读状态、页编程、4KB 扇区擦除和 64KB 十六进制预览，也能切成 MOSI→MISO 回环从机；`P_SW1` 可在 P1/P2/P5+P4 三组引脚间切换，选到无效的 11 组合会直接标「无效」；卡上还会显示主机/从机、`CPOL/CPHA`、采样边沿，从机模式可让外部主机发一字节并看 MISO 回读；接收按 2 级缓冲建模，连续多字节未读时按到达顺序读出，卡上显示 `RX n/2`。UART2 按 T2 波特率逐位排帧（11719 bps 下 10 位一帧约 0.85 ms，`S2TI` 到停止位才置位），SPI 主机 8 位在波形里画出 16 个带时间戳的 SCLK 边沿（375 kHz 一帧约 21.3 µs）。
 - **STC15 CCP 捕获 / 定时器**：同一分组有一张三行卡，显示 `CCP0~2` 的当前引脚、捕获/比较/PWM 模式和 16 位十六进制读数；程序配 `CAPP/CAPN` 后引脚边沿会把 `CH:CL` 锁存到 `CCAPnH:CCAPnL`，配 `ECOM+MAT` 后可按 `CCAPnH:CCAPnL` 比较并置 `CCF0~2`，`ECCF` + `EA` 走中断 7。`P_SW1` 的 `CCP_S1:CCP_S0` 支持 `P1/P3/P2` 三组，`11` 无效；PWM 卡显示 8/7/6 位模式和占空比。2.3.7 起卡片顶部新增「波形源」：选 CCP0/CCP1/CCP2、100 Hz 或 1 kHz，打开开关就把方波直接送到对应引脚，STC12/STC15 都能不飞线做真实捕获，边沿按虚拟时间精确锁存。
 - **STC15 16 位软件 PWM / 可编程时钟**：新增两张卡。软件 PWM 用 PCA 高速输出 `ECOM+MAT+TOG`，中断里改写 `CCAPnH:CCAPnL`，卡片显示通道、实测 16 位周期、实测占空比和翻转频率；固定比较值测不出周期时回退到寄存器比较值。可编程时钟卡显示 `T0CLKO=P3.5`、`T1CLKO=P3.4`、`T2CLKO=P3.0` 和 `SysClkO`（P5.4 或 P1.6）的开关与频率，`INT_CLKO`、`CLK_DIV` 改动后实时刷新。
 - **引脚板**：按 40 脚实物排布，同一份代码换个板面继续跑；芯片名与丝印跟随工程型号，STC15 工程会用 STC15 核；下方带 LCD1602 和串口输出窗，多文件工程会自动压平后运行。
-- **时序真实**：12 MHz 晶振（89C52 机器周期 1 μs；STC15 / STC12 复位 12T，可用 `AUXR` 切 1T）、定时器 0/1/2、外部中断 0/1、串口 1/2 收发与 STC15 硬件 SPI。
+- **时序真实**：12 MHz 晶振（89C52 机器周期 1 μs；STC15 / STC12 复位 12T，可用 `AUXR` 切 1T）、定时器 0/1/2、外部中断 0/1、串口 1/2 收发与 STC15 硬件 SPI。2.3.8 起程序可见时间按语句耗时表逐条推进（空语句 2 µs、声明/控制语句 5 µs、表达式 4 µs 起，平均约 5 µs/条），不再量化到 50 µs 网格；UART1/UART2 都按波特率逐位排起始位、数据位和停止位。
 
 ### 时序图
 
 - 记录一次运行的完整引脚波形，下次运行自动清空。
 - 全程 / 200 ms / 1 s / 5 s 时间窗口，1×/4×/16× 横向缩放。
+- 除 P0~P3 外，2.3.8 起串口发送也进波形：`U1 TX`、`U2 TX` 各占一条 1 位泳道，按波特率画出起始位、数据位和停止位。
 - 光标 A/B 量 Δt、悬停读端口值、导出 PNG / CSV。
 
 ### 硬件实验室（`hardware.html`）
@@ -198,6 +199,7 @@ npm run test:desktop
 ├── build.py              # 把 src/ 拼成两个 HTML
 ├── test.js               # 虚拟机与硬件模型回归（135 条）
 ├── test-chip.js          # 第二颗芯片 STC15 定时器/中断/UART1 FE/UART2/SPI/CCP/时钟回归（156 条）
+├── test-timing.js        # 语句耗时表、UART1/UART2 逐位帧与 TI/S2TI 时刻、串口波形边沿（13 条）
 ├── test-ui.js            # 极简 DOM 桩跑界面代码（树、编辑器、事件）
 ├── test-encoding.js      # 编码识别、写回与状态栏回归（30 条）
 ├── test-export.js        # C51 / SDCC 工程包结构回归（13 组）
@@ -246,7 +248,7 @@ src/*.js + style.css + index.template.html
 ## 测试
 
 ```bash
-npm test          # 九套全跑，不依赖浏览器
+npm test          # 十套全跑，不依赖浏览器
 npm run lint      # ESLint，源码零告警
 npm run test:desktop  # 真实 Electron 窗口，Windows 桌面环境
 npm run test:chip-ui  # 真实浏览器切芯验收（需要本机 Chrome）
@@ -273,6 +275,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 135 条断言 |
 | `test-chip.js` | STC15F2K60S2：默认 12T、AUXR 1T、T2 自动重装、T2 向量 12、ET2/IE2、P4、ADC/PWM、UART1 帧错误 FE（SMOD0/方式锁存/波特率不受影响）、UART2 收发/中断/波特率/引脚/9 位帧、SPI Flash 与回环/从机/CPOL/CPHA/主机与从机 WCOL、三组引脚切换、CCP 捕获/16 位比较/TOG/中断 7、6/7 位 PWM、16 位软件 PWM、可编程时钟、端口模式寄存器，以及 89C52 上误用 T2 / ADC_CONTR / S2CON 的明确报错 | 156 条断言 |
 | `test-chip12.js` | STC12C5A60S2：核表边界、GPIO/P4、端口模式、T0/T1 12T 与 AUXR 1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）、LVD 中断 6、ADC（AUXR1.ADRJ）、2 路 9 位 PWM（EPCnH/EPCnL）与 PCA 时钟（T0 溢出/ECI 上升沿）、捕获/比较/中断 7/P4 捕获、SPI Flash/回环/中断 9/P4 切脚、UART2 方式 0/1/2/3 与 BRT 波特率/引脚/中断 8/9 位帧、T0/T1 时钟输出、导出器件描述 | 117 条断言 |
+| `test-timing.js` | 语句时间不再落在 50 µs 网格；UART1 一帧 0.3 ms 时 TI 仍为 0、1.2 ms 后完成；UART1 发送/接收逐位边沿与帧宽、RI 延迟；UART2 发送逐位边沿、S2TI 到停止位才置位 | 13 条断言 |
 | `test-ui.js` | 用极简 DOM 桩跑真实界面代码：工程树、文件夹、新建文件、断点、自动缩进、Ctrl+/ 等 | 36 条断言 |
 | `test-diagnostics.js` | 编译诊断的 did-you-mean、静态提醒与误报防护 | 21 项 |
 | `test-persistence.js` | 空白启动、工程存档、启动恢复、分享工程与文件夹结构持久化、工程芯片号 | 15 项 |
@@ -295,7 +298,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 
 桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 21 项。
 
-CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → lint → 九套回归（见 `.github/workflows/ci.yml`）。
+CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → lint → 十套回归（见 `.github/workflows/ci.yml`）。
 
 想在真实浏览器里验证：`npm install && npm run verify`（会下载一次 Chrome）。
 
@@ -311,12 +314,12 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - NRF24L01 是 SPI 从机 + 同信道虚拟对端：支持寄存器读写、TX/RX FIFO、STATUS、FLUSH 和“自己发给自己”的回环；不模拟真实射频信道、地址匹配、ACK 时序和丢包
 - LCD12864 只做 ST7920 基础字符指令（清屏、回 home、0x80/0x90/0x88/0x98 四行地址、字符写入），GDRAM 图形模式暂不建模
 - 红外 NEC 是波形级仿真：程序用定时器、延时或轮询 P3.2 都能解出 32 位键值
-- 语句时间按平均 5µs/条推进（12MHz 下一条语句几个机器周期），不是逐指令周期精确
-- STC15F2K60S2 当前完成 L4：T0/T1 的 12T/1T、T2 自动重装、向量 12、P4/P5 SFR、8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、UART2（8/9 位帧）、SPI 主机/从机与 CPOL/CPHA、主机/从机 WCOL 单缓冲写冲突、可编程时钟输出，以及 PCA 的 16 位捕获、`ECOM+MAT` 比较/软件定时器、`CCF`/中断 7 和三组 CCP 引脚。UART2 已按 T2 波特率建模收发帧时间（11719 bps 下一帧约 0.85 ms），SPI 主机的 16 个 SCLK 边沿以位级时间戳记入波形；程序可见时间仍按 50 µs 节拍推进。UART1 支持 `SMOD0=1` 时的帧错误标志 FE（`SCON.7`），错误帧仍按整帧投递，板级串口卡已有「错误帧」勾选框和 `FE 0/1` 状态；STC15 的 UART2 没有硬件校验/帧错误标志，第 9 位校验由软件完成。SPI 接收按 2 级缓冲建模，连续多字节未读时按到达顺序读出，第三字节覆盖暂存级。16 位软件 PWM 的中断改写示例已补（讲义第 17 讲），PCA 16 位捕获自测示例已补（讲义第 18 讲），UART2 9 位帧地址过滤示例已补（讲义第 19 讲），PCA 16 位比较定时器示例已补（讲义第 20 讲），SPI 主机 WCOL 写冲突示例已补（讲义第 21 讲），UART2 第 9 位奇偶校验示例已补（讲义第 22 讲），板级卡会从 PCA 边沿记录实测周期和占空比；工程文件保存 `chipId`，IDE 型号下拉、切芯弹窗、功能板/引脚板同步已接，详见 `docs/chips/stc15f2k60s2.md`
+- 语句时间按语句耗时表逐条推进（空语句 2 µs、声明/控制语句 5 µs、表达式 4 µs 起，函数调用和除法另加），平均约 5 µs/条；不是逐指令周期精确，但已不再量化到 50 µs 网格
+- STC15F2K60S2 当前完成 L4：T0/T1 的 12T/1T、T2 自动重装、向量 12、P4/P5 SFR、8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、UART2（8/9 位帧）、SPI 主机/从机与 CPOL/CPHA、主机/从机 WCOL 单缓冲写冲突、可编程时钟输出，以及 PCA 的 16 位捕获、`ECOM+MAT` 比较/软件定时器、`CCF`/中断 7 和三组 CCP 引脚。UART2 已按 T2 波特率逐位排帧（11719 bps 下 10 位一帧约 0.85 ms，`S2TI` 到停止位才置位），SPI 主机的 16 个 SCLK 边沿以位级时间戳记入波形；程序可见时间自 2.3.8 起按语句耗时表推进，已不再按 50 µs 节拍量化。UART1 支持 `SMOD0=1` 时的帧错误标志 FE（`SCON.7`），错误帧仍按整帧投递，板级串口卡已有「错误帧」勾选框和 `FE 0/1` 状态；STC15 的 UART2 没有硬件校验/帧错误标志，第 9 位校验由软件完成。SPI 接收按 2 级缓冲建模，连续多字节未读时按到达顺序读出，第三字节覆盖暂存级。16 位软件 PWM 的中断改写示例已补（讲义第 17 讲），PCA 16 位捕获自测示例已补（讲义第 18 讲），UART2 9 位帧地址过滤示例已补（讲义第 19 讲），PCA 16 位比较定时器示例已补（讲义第 20 讲），SPI 主机 WCOL 写冲突示例已补（讲义第 21 讲），UART2 第 9 位奇偶校验示例已补（讲义第 22 讲），板级卡会从 PCA 边沿记录实测周期和占空比；工程文件保存 `chipId`，IDE 型号下拉、切芯弹窗、功能板/引脚板同步已接，详见 `docs/chips/stc15f2k60s2.md`
 - STC12C5A60S2 当前完成 L4：T0/T1 12T·1T、INT0/INT1、UART1（含 FE，可用 `AUXR.S1BRS` 切 BRT、`UART_M0x6` 方式 0 六分频）/2、硬件 SPI、8 路 10 位 ADC、2 路 PCA（9 位 PWM/捕获/比较/软件 PWM）、T0/T1 时钟输出和 LVD 中断 6。开发板 LVD 卡提供「注入低电压」「清 LVDF」和 `LVDF/ELVD/EA` 状态，便于直接验证中断 6。UART2 支持方式 0/1/2/3：方式 0 固定 `Fosc/12`，方式 2 固定 `Fosc/64`（`S2SMOD=1` 时 `/32`），方式 1/3 走 BRT 独立波特率发生器；默认 RxD2/TxD2=P1.2/P1.3。SPI 默认 P1.4~P1.7；ADC 的 ADRJ 在 `AUXR1.2`；PCA 只有 2 路，默认 CCP0/CCP1=P1.3/P1.4，9 位比较值由 `EPCnH:CCAPnH` 与 `EPCnL:CCAPnL` 重装；PCA 时钟支持 SYSclk 分频、T0 溢出（按 T0 方式/初值算溢出率）和 ECI 外部上升沿。`AUXR1` 的 `S2_P4` / `SPI_P4` / `PCA_P4` 已能切到 P4.0~P4.3，但 40 脚板只引出 P4.4~P4.7，P4.0~P4.3 只在 SFR 和引脚标签层生效，详见 `docs/chips/stc12c5a60s2.md`
 - STC15 配套例程（讲义第 16 讲）用 `S2CON & 0x02` / `S2CON & 0x01` 访问 UART2 收发标志，不写 `S2TI` / `S2RI` 位名：真芯片的 `S2CON` 不可位寻址，真实 Keil 会报 `C202`；示例已通过 Keil C51 V9.54 编译（0 error / 0 warning，data=9.0 xdata=1 code=338）
 - STC15 配套例程（讲义第 17 讲）用 `interrupt 7` 改写 `CCAP0H:CCAP0L`：`PWM_PERIOD=0x4000`、`PWM_HIGH=0x1000`、`CCAPM0=0x4D`、`CMOD=0x02`，12 MHz 下实测 25.0% 占空比、约 183.1 Hz；真实 Keil C51 V9.54 编译 0 error / 0 warning（data=9.1 xdata=0 code=110）
-- STC15 配套例程（讲义第 18 讲）用 `T0CLKO` 在 P3.5 产生约 1.953 kHz 方波，`CCP0` 同引脚自捕获：`CMOD=0x00`、`CCAPM0=0x31`、中断 7 读 `CCAP0H:CCAP0L`，理论高电平 `0x0100`、周期 `0x0200`；VM 实测约 `0x00FA`/`0x01F4`。代码用 `P3 & 0x20` 读引脚，避开 STC15 头文件 `P35` 与 VM `P3_5` 的命名差异；真实 Keil C51 V9.54 编译 0 error / 0 warning（data=9.1 xdata=7 code=181）
+- STC15 配套例程（讲义第 18 讲）用 `T0CLKO` 在 P3.5 产生约 1.953 kHz 方波，`CCP0` 同引脚自捕获：`CMOD=0x00`、`CCAPM0=0x31`、中断 7 读 `CCAP0H:CCAP0L`，理论高电平 `0x0100`、周期 `0x0200`；VM 实测约 `0x0103`/`0x0202`（±3 个计数）。代码用 `P3 & 0x20` 读引脚，避开 STC15 头文件 `P35` 与 VM `P3_5` 的命名差异；真实 Keil C51 V9.54 编译 0 error / 0 warning（data=9.1 xdata=7 code=181）
 - STC15 配套例程（讲义第 19 讲）用 UART2 9 位帧做地址过滤：`S2CON=0xB0`（9 位 + REN + SM2）、`MY_ADDR=0x32`，地址帧命中后清 `S2CON & 0x20` 接收数据，其他地址重新置位；`S2CON` 不可位寻址，代码全用掩码访问 `RB8/SM2/TI/RI`。VM 实测日志 `R → OK → DA → NO →（丢弃 B）→ OK → DC`；真实 Keil C51 V9.54 编译 0 error / 0 warning（data=9.1 xdata=0 code=134），讲义源码与 Keil 源码 SHA-256 前 16 位均为 `39ccf4ce15187b59`
 - STC15 配套例程（讲义第 20 讲）用 PCA 16 位比较做 10 ms 软件定时器：`CCAPM0=0x49`（ECOM+MAT+ECCF）、`CMOD=0x02`、`PERIOD=0xEA60`，ISR 清 `CCF0` 后读回 `CCAP0H:CCAP0L` 并加 60000，先写低字节再写高字节；`total` 每 10 ms 加一，`ticks` 每 50 次翻转 `P2.0`。真实 Keil C51 V9.54 编译 0 error / 0 warning（data=9.0 xdata=3 code=126），讲义源码与 Keil 源码 SHA-256 前 16 位均为 `f53d2b0f9a9f593d`
 - STC15 配套例程（讲义第 21 讲）演示 SPI 主机单缓冲写冲突：`SPCTL=0xD3`（SPI/32、375 kHz）、`SPSTAT=SPIF|WCOL`，先写 `SPDAT=0x9F` 启动 JEDEC ID，传输中再写 `SPDAT=0x00` 置 `WCOL`，新字节丢弃、当前传输继续；等 `SPIF` 后读回 `0xFF`，写 `SPSTAT=SPIF|WCOL` 清标志，再正常写 `0x00` 读回 `0xEF`。VM 实测 `wcol=1`、`cleared=0`、`first=0xFF`、`second=0xEF`，只发生 2 次真实交换；真实 Keil C51 V9.54 编译 0 error / 0 warning（data=9.0 xdata=4 code=96）
@@ -364,7 +367,8 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - [x] SPI 接收 2 级缓冲（连续多字节未读时按到达顺序读出，第三字节覆盖暂存级；SPI 卡显示 `RX n/2`）
 - [x] UART2 按 T2 波特率收发计时（11719 bps 一帧约 0.85 ms）；SPI 主机 16 个 SCLK 位级边沿带时间戳进波形
 - [x] UART1 帧错误 FE（`SMOD0=1` 时 `SCON.7`，STC15 / STC12 均有 VM 入口与回归）
-- [ ] 程序可见时间仍按 50 µs 节拍推进（位级只体现在波形上）
+- [x] 程序可见时间按语句耗时表推进（空语句 2 µs、控制语句 5 µs，平均约 5 µs/条，不再量化到 50 µs）
+- [x] UART1/UART2 按波特率逐位收发，TI/S2TI 到停止位才置位；时序图新增 `U1 TX` / `U2 TX` 泳道
 - [x] 移动端编辑器输入体验（软键盘、手势）
 
 欢迎在 [Issues](https://github.com/syh-student/51-mcu-virtual-lab/issues) 里提需求；参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。

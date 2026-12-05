@@ -1,5 +1,44 @@
 # 更新记录
 
+## 2.3.8 — 2026-12-05（时序内核校准：1 µs 语句耗时 + UART 逐位帧 + 串口波形泳道）
+
+这一版不再让程序时间以 50 µs 为网格跳动：每条语句按类型记一笔微秒级耗时，串口 1/2 也改成按波特率逐位排帧，`TI` / `S2TI` 到停止位结束才置位。示波器新增 `U1 TX` / `U2 TX` 两条发送泳道。讲义、芯片种类和既有 29 讲内容不变。
+
+### 语句耗时表
+
+- `src/vm.js` 新增 `stmtCost(s)` 与 `exprExtraCost(n)`：空语句 2 µs，声明、`if/while/do/for`、`return` 5 µs，`switch` 6 µs，`break/continue` 2 µs，`goto` 4 µs，表达式 4 µs 起；函数调用 +2 µs、赋值 +1 µs、`*` +1 µs、`/` 和 `%` +2 µs。
+- `tick(line, costUs)` 每条语句只让出 `costUs/1000` 毫秒，`execStmt` 改为 `yield* this.tick(s.line, this.stmtCost(s))`；语句时间不再出现固定的 50 µs 台阶。
+- `block` 也记 5 µs，保证 `while (1) { }` 不会退化成零耗时死循环；实测平均约 4.97 µs/条，整体速度与旧版接近。
+- 旧断言按新基准校准：`test-chip.js` 的 SPI 边沿窗口从 30 µs 放宽到 60 µs；`test-lessons.js` 的 PCA 捕获改为 12 MHz 理论值 256/512，容差 250~270 / 500~530。
+
+### UART1 / UART2 逐位帧
+
+- UART1 新增 `uart1ModeNow()`、`uartBitMs()`、`traceUartLevel()`、`scheduleUartLevel()`、`scheduleUartFrame()`；方式 0 排 8 个数据位，方式 1 排起始位 + 8 数据位 + 停止位，方式 2/3 再加第 9 位。
+- `transmit()` 写 `SBUF`、清 `TI` 后按 `serialBaud()` 逐位排事件，整帧结束才把字节追加到 `serial` 并置 `TI`；没有有效波特率时保持立即完成。
+- UART1 接收改为先排一帧到达事件，到点置 `serial1RxReady`；`serviceSerial()` 等程序清 `RI` 后再投递，0.4 ms 时 `RI` 仍为 0，1.3 ms 后才置位。
+- UART2 新增 `uart2FrameBits()`，`transmit2()` 写 `S2BUF` 后按 `serial2Baud()` 逐位排帧，停止位结束才置 `S2TI`；方式 0 为 8 位，其余为 10/11 位。
+- 未配置 `TH1` 且 T1 未启动时，UART1 波特率按 9600 兜底，避免只写 `SCON` 的教学代码卡在 122 bps 的 82 ms 一帧上；显式设置的 `TH1`（含 0）和 `TR1=1` 仍按真实公式计算。
+
+### 示波器
+
+- `src/hw.js` 的 `compactTrace` 端口表加入 `U1`、`U2`，新增 `hw.uartTrace(unit, level, t)`；只有电平真的变化才记一条。
+- `src/app.js` 的 `PORT_ORDER` 加入 `U1`、`U2`，新增 `scopePortBits()` 与 `portLabel()`：P 口 8 位、U 口 1 位，标签显示 `U1 TX` / `U2 TX`；扫描、泳道池、光标吸附、CSV 都按动态位宽处理。
+- 浏览器实测：UART1 一次发送在 `U1 TX` 画出起始位、数据位、停止位共 6 条边沿；STC12 UART2 发送在 `U2 TX` 同样成帧，页面无报错。
+
+### 回归
+
+- 新增 `test-timing.js` 13 项：语句时间出现非 50 µs 倍数、UART1 0.3/1.2 ms 的 `TI` 与输出时刻、UART1 发送/接收逐位边沿、UART2 发送逐位边沿；已接入 `npm test`。
+- `node test.js` 135 通过 / 0 失败；`node test-chip.js` 156 通过 / 0 失败；`node test-chip12.js` 117 通过 / 0 失败；`node test-lessons.js` 164 通过 / 0 失败。
+- `npm test` 十套全绿；`npm run test:ui` 全部浏览器套件通过，390 宽无横向溢出；`npm run lint` 零告警。
+- 跑 `npm run test:ui` 会重写旧截图，已用 `git checkout -- docs/screenshots` 还原，只保留 2.3.7 的既有截图。
+- `npm run test:desktop` 22 项通过，桌面「检查更新」显示当前版本 v2.3.8；`npm run test:wording` 通过。
+
+### 构建与打包
+
+- `python build.py` 重建：`index.html` 975.3 KB、构建戳 `12-05 19:36`；`hardware.html` 697.8 KB。
+- `npm run dist:win` 生成 Windows 双包：`51Lab-2.3.8-win-x64.exe` 110,899,626 B（约 105.8 MB，SHA-256 `1309b15b7b8d2c4e5f12d0225356ea591bd81b64ced52ee90c5aba6c21d7549f`）、`51Lab-Setup-2.3.8-x64.exe` 121,873,354 B（约 116.2 MB，SHA-256 `c374a963a2e92e4e2066d8f090b81314720c3db4ff73404e79371e4f796bd708`）；可执行文件版本资源 2.3.8，`dist/latest.yml` 指向安装版 2.3.8，`dist/SHA256SUMS.txt` 已同步。
+- 免安装目录启动冒烟：窗口标题「未命名工程 · 51 实验台」，版本 2.3.8.0。
+
 ## 2.3.7 — 2026-12-05（STC12 第 28 讲真实 PCA 捕获 + 板级波形源）
 
 这一版把第 28 讲从「PCA 16 位比较做 10 ms 节拍」改成真正的边沿捕获：实验台新增一路可接到 CCP0/CCP1/CCP2 的方波源，例程在上升沿/下降沿分别锁存 `CH:CL`，直接算出高电平宽度和周期。讲义总数仍为 29 讲，芯片内核与其余 28 讲不改。

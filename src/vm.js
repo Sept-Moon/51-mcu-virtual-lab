@@ -1447,9 +1447,12 @@
     this.error = null;
     this.inIsr = false;                /* 中断服务函数执行中，避免重入 */
     this.shiKe = null;                 /* 定时器中断正在补的那个准确时刻（ms） */
-    this.serial = '';                  /* 串口已发送的字符（写 SBUF 立刻完成） */
+    this.serial = '';                  /* 串口已发送的字符（一帧发完才落进这里） */
     this.serialDirty = false;
     this.rxQueue = [];                 /* 串口接收队列：UI 送来的字节先排队，等 RI 空了再送进去 */
+    this.serial1RxBusy = false;    /* 正在收一帧（按波特率计时） */
+    this.serial1RxReady = false;   /* 一帧收完，等 serviceSerial 送进 SBUF */
+    this.uartLevel = { U1: 1, U2: 1 };  /* 串口空闲电平，供示波器 U1/U2 泳道 */
     /* 串口2 单独一份收发缓冲：板级卡片直接看这一份，不和串口1混在一起 */
     this.serial2 = '';
     this.serial2Dirty = false;
@@ -1902,19 +1905,42 @@
     var fe = !!(opts && typeof opts === 'object' && opts.fe);
     if (this.rxQueue.length < 64) this.rxQueue.push({ byte: byte & 0xFF, fe: fe });
   };
+  VM.prototype.serial1FrameMs = function () {
+    var mode = this.uart1ModeNow();
+    var bits = mode === 0 ? 8 : ((mode === 2 || mode === 3) ? 11 : 10);
+    var baud = this.serialBaud();
+    if (!(baud > 0) || !isFinite(baud)) return 0;
+    return bits / baud * 1000;
+  };
   VM.prototype.serviceSerial = function* () {
     if (this.inIsr) return;
-    if (!this.rxQueue.length) return;
-    if (this.sfr.SCON & 0x01) return;                 /* RI 还置着，等程序先消化 */
-    var item = this.rxQueue.shift();
-    var b = item && typeof item === 'object' ? item.byte : item;
-    var fe = !!(item && typeof item === 'object' && item.fe);
-    this.sfr.SBUF = b;
-    this.sfr.SCON |= 0x01;                            /* RI = 1 */
-    if (fe && this.core.uart1Fe) {
-      if (this.sfr.PCON & 0x40) this.sfr.SCON |= 0x80; /* SMOD0=1：SCON.7 = FE */
-      else this.uart1FePending = true;
+    var s = this.sfr, trig = false, self = this;
+    if (this.serial1RxReady) {
+      if (!this.rxQueue.length || (s.SCON & 0x01)) return;   /* RI 还置着，等程序先消化 */
+      this.serial1RxReady = false;
+      var item = this.rxQueue.shift();
+      var b = item && typeof item === 'object' ? item.byte : item;
+      var fe = !!(item && typeof item === 'object' && item.fe);
+      this.sfr.SBUF = b;
+      this.sfr.SCON |= 0x01;                            /* RI = 1 */
+      if (fe && this.core.uart1Fe) {
+        if (this.sfr.PCON & 0x40) this.sfr.SCON |= 0x80; /* SMOD0=1：SCON.7 = FE */
+        else this.uart1FePending = true;
+      }
+      trig = true;
+    } else if (this.rxQueue.length && !this.serial1RxBusy && !(s.SCON & 0x01)) {
+      /* 接收也按波特率走：先排一帧的时间，到点再送进 SBUF。 */
+      this.serial1RxBusy = true;
+      var arrive = function () {
+        self.serial1RxBusy = false;
+        self.serial1RxReady = true;
+      };
+      var fm = this.serial1FrameMs();
+      if (fm > 0) this.scheduleEvent(this.vtime + fm, arrive);
+      else arrive();
+      return;
     }
+    if (!trig) return;
     var f = this.isr[4], ie = this.sfr.IE;
     if ((ie & 0x80) && (ie & 0x10) && f) {
       this.inIsr = true;
@@ -1943,21 +1969,25 @@
     var mode = (this.sfr.S2CON >> 6) & 3;
     return (mode === 2 || mode === 3) ? 9 : 8;
   };
+  VM.prototype.uart2FrameBits = function () {
+    var mode = (this.sfr.S2CON >> 6) & 3;
+    return mode === 0 ? 8 : (this.uart2BitMode() === 9 ? 11 : 10);
+  };
   VM.prototype.uart2FrameMs = function () {
     var baud = this.serial2Baud();
     if (!(baud > 0) || !isFinite(baud)) return 0;
-    var mode = (this.sfr.S2CON >> 6) & 3;
-    var bits = mode === 0 ? 8 : (this.uart2BitMode() === 9 ? 11 : 10);
-    return bits / baud * 1000;
+    return this.uart2FrameBits() / baud * 1000;
   };
   VM.prototype.transmit2 = function (v) {
     var b = v & 0xFF;
     var bit8 = (this.sfr.S2CON & 0x08) ? 1 : 0;   /* S2TB8 */
     var mode = this.uart2BitMode();
+    var modeRaw = (this.sfr.S2CON >> 6) & 3;
     var self = this;
     this.serial2TxByte = b;       /* 发送缓冲：不碰接收缓冲 */
     this.sfr.S2BUF = b;           /* 调试面板显示最后一次写出的值 */
-    /* 真芯片要发完一帧才置 S2TI；这里按当前波特率排一个事件，
+    this.sfr.S2CON &= ~0x02;      /* 写 S2BUF 启动发送，S2TI 先清零 */
+    /* 真芯片要发完一帧才置 S2TI；按当前波特率逐位排事件，
        没有配置波特率（baud=0）时保持“写完即完成”，不影响只做语法演示的代码。 */
     var finish = function () {
       self.serial2LastFrame = { byte: b, bit8: bit8, mode: mode };
@@ -1966,9 +1996,13 @@
       self.serial2Dirty = true;
       self.sfr.S2CON |= 0x02;     /* S2TI = 1 */
     };
-    var ms = this.uart2FrameMs();
-    if (ms > 0) this.scheduleEvent(this.vtime + ms, finish);
-    else finish();
+    var bitMs = this.uartBitMs(this.serial2Baud());
+    if (bitMs > 0) {
+      this.scheduleUartFrame('U2', b, bit8, mode === 9, modeRaw === 0, bitMs, finish);
+    } else {
+      this.traceUartLevel('U2', 1);
+      finish();
+    }
   };
   VM.prototype.serial2Baud = function () {
     if (!this.core.uart2) return 0;
@@ -2812,17 +2846,66 @@
     return null;
   };
 
-  /* ---------------- 串口：写 SBUF 就当发送完成 ----------------
-     仿真里没有真实波特率延迟，写进去立刻置 TI=1，所以
-     “SBUF = x; while (TI == 0); TI = 0;” 这套讲义写法能原样跑通。
+  /* ---------------- 串口：按波特率逐位发送 ----------------
+     写 SBUF 只启动一帧：起始位 0、8/9 个数据位、停止位 1。
+     TI 在停止位结束才置 1，所以 “SBUF = x; while (TI == 0); TI = 0;”
+     会真的等一帧；示波器的 U1 泳道同时记录每个位的电平变化。
   ------------------------------------------------------------------ */
+  VM.prototype.uart1ModeNow = function () {
+    return this.core.uart1Fe ? this.uart1Mode : ((this.sfr.SCON >> 6) & 3);
+  };
+  VM.prototype.uartBitMs = function (baud) {
+    if (!(baud > 0) || !isFinite(baud)) return 0;
+    return 1000 / baud;
+  };
+  /* 只记电平真正变化的点，避免数据位连续为 1/0 时塞满重复记录。 */
+  VM.prototype.traceUartLevel = function (unit, level) {
+    var lv = level ? 1 : 0;
+    if (this.uartLevel[unit] === lv) return;
+    this.uartLevel[unit] = lv;
+    if (this.hw && this.hw.uartTrace) this.hw.uartTrace(unit, lv, this.vtime);
+  };
+  VM.prototype.scheduleUartLevel = function (unit, level, t) {
+    var self = this;
+    if (t <= this.vtime + 1e-9) { this.traceUartLevel(unit, level); return; }
+    this.scheduleEvent(t, function () { self.traceUartLevel(unit, level); });
+  };
+  /* mode0：8 位同步移位，没有起始/停止位；mode1：起始+8 数据+停止；
+     mode9：起始+8 数据+第 9 位+停止。done 在整帧结束的同一时刻执行。 */
+  VM.prototype.scheduleUartFrame = function (unit, byte, bit8, mode9, mode0, bitMs, done) {
+    var b = byte & 0xFF, t0 = this.vtime, i, bits;
+    if (mode0) {
+      bits = 8;
+      for (i = 0; i < 8; i++) this.scheduleUartLevel(unit, (b >> i) & 1, t0 + i * bitMs);
+      this.scheduleUartLevel(unit, 1, t0 + 8 * bitMs);
+    } else {
+      bits = mode9 ? 11 : 10;
+      this.traceUartLevel(unit, 0);                       /* 起始位 */
+      for (i = 0; i < 8; i++) this.scheduleUartLevel(unit, (b >> i) & 1, t0 + (i + 1) * bitMs);
+      if (mode9) this.scheduleUartLevel(unit, bit8 ? 1 : 0, t0 + 9 * bitMs);
+      this.scheduleUartLevel(unit, 1, t0 + (bits - 1) * bitMs);
+    }
+    this.scheduleEvent(t0 + bits * bitMs, done);
+  };
   VM.prototype.transmit = function (v) {
-    var b = v & 0xFF;
+    var b = v & 0xFF, self = this;
     this.sfr.SBUF = b;
-    this.serial += String.fromCharCode(b);
-    if (this.serial.length > 20000) this.serial = this.serial.slice(-20000);
-    this.serialDirty = true;
-    this.sfr.SCON |= 0x02;       /* TI = 1 */
+    this.sfr.SCON &= ~0x02;       /* 写 SBUF 启动发送，TI 先清零 */
+    var mode = this.uart1ModeNow();
+    var mode0 = mode === 0;
+    var mode9 = mode === 2 || mode === 3;
+    var bitMs = this.uartBitMs(this.serialBaud());
+    var finish = function () {
+      self.serial += String.fromCharCode(b);
+      if (self.serial.length > 20000) self.serial = self.serial.slice(-20000);
+      self.serialDirty = true;
+      self.sfr.SCON |= 0x02;       /* 停止位结束，TI = 1 */
+    };
+    if (bitMs > 0) this.scheduleUartFrame('U1', b, 0, mode9, mode0, bitMs, finish);
+    else {
+      this.traceUartLevel('U1', 1);
+      finish();
+    }
   };
 
   VM.prototype.writeBitAlias = function (name, val) {
@@ -3082,6 +3165,9 @@
       var bdiv = (auxr & 0x04) ? 1 : 12;
       baud = (f / bdiv / (256 - brt)) * (smod / 32);
     } else {
+      /* 没装初值、T1 也没启动时按“还没配置波特率”处理：给 9600 的
+         教学兜底，避免只写 SCON 的演示代码卡在 122 bps 的 82 ms 一帧上。 */
+      if (!(this.sfr.TH1 & 0xFF) && !(this.sfr.TCON & 0x40)) return 9600;
       var chong = 256 - (this.sfr.TH1 || 0);
       if (chong <= 0) chong = 256;
       /* T1 既是波特率发生器也会受 AUXR.T1x12 影响：1T 时同样 12 倍 */
@@ -3093,7 +3179,43 @@
     return baud;
   };
 
-  VM.prototype.tick = function* (line) {
+  /* 每条语句的虚拟耗时（µs）。以前是每 10 条统一跳 50 µs，程序里读到的
+     定时器计数只能落在 50 µs 网格上；现在按语句类型逐条推进，时间单位仍是
+     1 µs，平均仍接近 5 µs/条，不改变整体运行速度。
+     取值是教学级估算：赋值/声明 4~5 µs，带调用或除法 6 µs，循环控制 5 µs，
+     复合语句块本身也占一拍，这样 while (1) { } 不会变成零耗时死循环。 */
+  VM.prototype.stmtCost = function (s) {
+    if (!s) return 3;
+    switch (s.t) {
+      case 'block': return 5;
+      case 'empty': return 2;
+      case 'decl': return 5;
+      case 'expr': return 4 + this.exprExtraCost(s.e);
+      case 'if': return 5;
+      case 'while': return 5;
+      case 'do': return 5;
+      case 'for': return 5;
+      case 'switch': return 6;
+      case 'return': return 5;
+      case 'break': return 2;
+      case 'continue': return 2;
+      case 'goto': return 4;
+      default: return 4;
+    }
+  };
+  /* 表达式复杂度只做小幅修正，避免把嵌套表达式算成几十微秒。 */
+  VM.prototype.exprExtraCost = function (n) {
+    if (!n || typeof n !== 'object') return 0;
+    if (n.t === 'call') return 2;
+    if (n.t === 'assign') return 1;
+    if (n.t === 'bin') {
+      if (n.op === '/' || n.op === '%') return 2;
+      if (n.op === '*') return 1;
+    }
+    return 0;
+  };
+
+  VM.prototype.tick = function* (line, costUs) {
     this.line = line;
     this.stepCount++;
     if (this.hw && this.hw.service) this.hw.service(this);   /* 单总线等“按语句数计时”的器件 */
@@ -3107,10 +3229,8 @@
       if (this.core.uart2) yield* this.serviceSerial2();
       if (this.core.spi) yield* this.serviceSpi();
     }
-    /* 语句时间：平均 5us（12MHz 下一条语句几个机器周期）。
-       以前是每 200 条语句一次跳 1ms，红外 560us/1690us 这种时序会被抹成 1ms 网格；
-       现在每 10 条让出 50us，平均速度不变，但分辨率够解红外和单总线。 */
-    if (this.stepCount % 10 === 0) yield { wait: 0.05, line: line };
+    var us = (costUs === undefined) ? 5 : costUs;
+    if (us > 0) yield { wait: us / 1000, line: line };
     else yield { step: 1, line: line };
   };
 
@@ -3119,7 +3239,7 @@
   };
 
   VM.prototype.execStmt = function* (s) {
-    yield* this.tick(s.line);
+    yield* this.tick(s.line, this.stmtCost(s));
     var i, v, r;
     switch (s.t) {
       case 'empty': return;

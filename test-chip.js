@@ -817,7 +817,7 @@ ok(edgeMaster.edges === 16 && Math.abs(edgeMaster.frameUs - 21.333) < 0.1,
   '375 kHz 下 SPI 一字节排 16 个边沿、21.3 µs，实际 ' + edgeMaster.edges + ' / '
   + Number(edgeMaster.frameUs || 0).toFixed(2) + ' µs');
 const edgeTimes = spiEdgeHw.trace.filter(function (t) {
-  return t.port === 'P1' && t.t > 0 && t.t <= 0.03;
+  return t.port === 'P1' && t.t > 0 && t.t <= 0.06;
 }).map(function (t) { return t.t; });
 const edgeSpan = edgeTimes.length
   ? Math.max.apply(null, edgeTimes) - Math.min.apply(null, edgeTimes) : 0;

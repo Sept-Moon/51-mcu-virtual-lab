@@ -7553,7 +7553,12 @@
   var scopeScroll = $('scope-scroll'), scopeSpacer = $('scope-spacer');
   var scopeSpan = 0;                 /* 0 = 全程 */
   var scopeZoom = 0;                 /* 横向缩放：0 = 适应窗口，>0 = 每毫秒多少像素 */
-  var PORT_ORDER = ['P0', 'P1', 'P2', 'P3'];
+  var PORT_ORDER = ['P0', 'P1', 'P2', 'P3', 'U1', 'U2'];
+  var PIN_PORTS = ['P0', 'P1', 'P2', 'P3'];
+  function scopePortBits(p) { return p.charAt(0) === 'P' ? 8 : 1; }
+  function portLabel(p) {
+    return p === 'U1' ? 'U1 TX' : (p === 'U2' ? 'U2 TX' : p);
+  }
   var scopeView = null;              /* 最近一次绘制的几何与数据，供鼠标交互换算 */
   var scopeHoverT = null;
   var scopeCursorA = null, scopeCursorB = null;
@@ -7657,8 +7662,8 @@
     if (scopeHoverT != null) {
       line(scopeHoverT, 'rgba(228, 234, 242, .45)', true);
       var s = 't ' + fmtMs(scopeHoverT);
-      for (var i = 0; i < PORT_ORDER.length; i++) {
-        var p = PORT_ORDER[i];
+      for (var i = 0; i < PIN_PORTS.length; i++) {
+        var p = PIN_PORTS[i];
         s += '  ' + p + ' ' + hex2Byte(scopeValueByte(p, scopeHoverT));
       }
       tag(xAt(scopeHoverT), 34, s, 'rgba(228, 234, 242, .92)');
@@ -7702,17 +7707,22 @@
     /* 一趟扫完：start = 窗口左端的起始电平，base = 滚动值用来统计每位翻转次数。
        两者必须分开，否则波形左端会错用「最后一遍」的电平。
        扫描按整个窗口做（泳道集合不随滚动变化），画只画可见片。 */
-    var start = { P0: 255, P1: 255, P2: 255, P3: 255 };
-    var base = { P0: 255, P1: 255, P2: 255, P3: 255 };
-    var seg = { P0: [], P1: [], P2: [], P3: [] };
-    var cnt = { P0: [0, 0, 0, 0, 0, 0, 0, 0], P1: [0, 0, 0, 0, 0, 0, 0, 0],
-                P2: [0, 0, 0, 0, 0, 0, 0, 0], P3: [0, 0, 0, 0, 0, 0, 0, 0] };
+    var start = {}, base = {}, seg = {}, cnt = {};
+    PORT_ORDER.forEach(function (p) {
+      var n = scopePortBits(p);
+      start[p] = n === 8 ? 255 : 1;
+      base[p] = start[p];
+      seg[p] = [];
+      cnt[p] = [];
+      for (var b = 0; b < n; b++) cnt[p][b] = 0;
+    });
     for (var i = 0; i < tr.length; i++) {
       var e = tr[i];
+      if (!base.hasOwnProperty(e.port)) continue;
       var pv = base[e.port];
       if (e.t < t0) { start[e.port] = e.v; base[e.port] = e.v; continue; }
       var d = pv ^ e.v;
-      if (d) for (var bb = 0; bb < 8; bb++) if ((d >> bb) & 1) cnt[e.port][bb]++;
+      if (d) for (var bb = 0; bb < scopePortBits(e.port); bb++) if ((d >> bb) & 1) cnt[e.port][bb]++;
       seg[e.port].push(e);
       base[e.port] = e.v;
     }
@@ -7721,7 +7731,7 @@
     var pool = {}, lanes = [];
     PORT_ORDER.forEach(function (p) {
       pool[p] = [];
-      for (var b = 7; b >= 0; b--) if (cnt[p][b] > 0) pool[p].push(b);
+      for (var b = scopePortBits(p) - 1; b >= 0; b--) if (cnt[p][b] > 0) pool[p].push(b);
     });
     var added = true;
     while (added) {
@@ -7795,7 +7805,8 @@
       var hiY = Math.round(top + laneH * 0.3) + 0.5;
       var loY = Math.round(top + laneH * 0.74) + 0.5;
       ctx.fillStyle = 'rgba(228,234,242,.44)';
-      ctx.fillText(ln.port + '.' + ln.bit, 2, top + laneH / 2 + 3.5);
+      ctx.fillText(ln.port === 'U1' || ln.port === 'U2'
+        ? portLabel(ln.port) : (ln.port + '.' + ln.bit), 2, top + laneH / 2 + 3.5);
 
       var v = (start[ln.port] >> ln.bit) & 1;
       var arr = seg[ln.port];

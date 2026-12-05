@@ -779,9 +779,9 @@
       var total = tr[tr.length - 1].t || 1;
       var bucket = Math.max(total / 3000, 1e-6);
       var out = [], map = {}, cur = -1;
-      var ports = ['P0', 'P1', 'P2', 'P3'];
+      var ports = ['P0', 'P1', 'P2', 'P3', 'U1', 'U2'];
       function flush() {
-        for (var j = 0; j < 4; j++) if (map[ports[j]]) out.push(map[ports[j]]);
+        for (var j = 0; j < ports.length; j++) if (map[ports[j]]) out.push(map[ports[j]]);
         map = {};
       }
       for (var i = 0; i < tr.length; i++) {
@@ -799,6 +799,10 @@
       var tr = hw.trace;
       tr.push({ t: t, port: port, v: v & 0xFF });
       if (tr.length > hw.traceLimit) hw.compactTrace();
+    };
+    /* 串口发送的逐位电平：U1 / U2 两条虚拟泳道，不占用真实 P3.0/P3.1。 */
+    hw.uartTrace = function (unit, level, t) {
+      hw.pushTrace(unit, level ? 1 : 0, t);
     };
 
     hw.reset = function () {

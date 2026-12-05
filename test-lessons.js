@@ -117,11 +117,11 @@ const capVm = bootCode(capLesson.code, C51HW.createHardware(), 30);
 ok(!capVm.error, 'PCA 捕获例程无运行错误' + (capVm.error ? '：' + capVm.error : ''));
 ok(capVm.pcaPins()[0] === 'P3.5', 'CCP0 已切到 P3.5，实际 ' + capVm.pcaPins()[0]);
 ok(capVm.globals.edges >= 20, '捕获中断累计边沿数，实际 ' + capVm.globals.edges);
-ok(capVm.globals.highCnt >= 240 && capVm.globals.highCnt <= 256,
-  '高电平约 0x0100（VM 5µs 步进约 0x00FA），实际 ' + capVm.globals.highCnt);
-ok(capVm.globals.periodCnt >= 480 && capVm.globals.periodCnt <= 512
+ok(capVm.globals.highCnt >= 250 && capVm.globals.highCnt <= 270,
+  '高电平约 0x0100（12 MHz 理论 256），实际 ' + capVm.globals.highCnt);
+ok(capVm.globals.periodCnt >= 500 && capVm.globals.periodCnt <= 530
   && capVm.globals.periodCnt > capVm.globals.highCnt,
-  '完整周期约 0x0200（VM 5µs 步进约 0x01F4），实际 ' + capVm.globals.periodCnt);
+  '完整周期约 0x0200（12 MHz 理论 512），实际 ' + capVm.globals.periodCnt);
 const capSnap = capVm.pcaSnapshot()[0];
 ok(capSnap && capSnap.capture === true && capSnap.pin === 'P3.5',
   '板级快照识别 P3.5 捕获模式，实际 ' + JSON.stringify(capSnap && { pin: capSnap.pin, capture: capSnap.capture }));
