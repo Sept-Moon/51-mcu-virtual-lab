@@ -1,5 +1,37 @@
 # 更新记录
 
+## 2.3.10 — 2026-12-05（STC8A8K64S4A12 工程导出闭环：C51 / SDCC）
+
+这一版把 2.3.9 的 STC8 导出拦截打开：C51 与 SDCC 工程都能正常确认、下载。C51 包自带 `STC8A8K64S4A12.H` 和 `REGX52.H` 垫片，不再依赖目标 IDE 的器件包头；SDCC 包按地址表生成 P4～P7、端口模式、`AUXR`/`AUXR2`/`IE2`/`AUXINTIF` 等扩展 SFR。讲义不新增，L4 外设留到后续版本。
+
+### 导出器
+
+- `src/toolchain-export.js` 的 STC8 profile 移除 `exportable:false`，改为 `compatHeader:true`、`c51Header:true`、`compatInclude:'STC8A8K64S4A12.H'`；`keilHint` / `sdccHint` 改成正式导出说明。
+- `build()` 删除“预览芯片”硬拦截；C51 分支在 STC8 时额外生成 `include/STC8A8K64S4A12.H`，再生成转向它的 `include/REGX52.H`。头文件覆盖 P0～P7、P0M0/P0M1～P7M0/P7M1、`AUXR`、`AUXR2`、`INTCLKO`、`IE2`、`IP2`、`IP2H`、`AUXINTIF`、`T2H/T2L`、`P_SW1`、`P_SW2` 等 SFR，以及 P00～P77、`EA`/`ET0`/`TR0`/`RI`/`TI` 等位名。
+- `keilReadme()` 的兼容垫片文案改为按芯片取 `compatInclude`，不再硬编码 STC15；STC8 说明包内已附带芯片头、Include Paths 已指向 `.\include`。
+- `SDCC_SFR_ADDR` 补 P0M0/P0M1～P7M0/P7M1、`AUXR2`、`INTCLKO`、`IP2`、`AUXINTIF`；`SDCC_CHIP_HEADERS` 新增 `stc8a8k64s4a12`，生成 35 个扩展 SFR、69 个位（含 P00～P77），标准 8051 SFR 仍由 `<8051.h>` 提供。
+- `sdccReadme()` 新增 STC8 芯片头段落；验证范围更新为 SDCC 4.4.0 上 STC12 / STC15 / STC8 三套实际导出包，`firmware.hex` 分别为 440 B / 448 B / 494 B。
+
+### 界面
+
+- `src/app.js` 的 `confirmExportToolchain()` 删除 `chip.exportable === false` 早退；确认框按导出 profile 识别 `c51Header` / `compatHeader`，STC8 显示“包内自带 STC8A8K64S4A12.H 与 REGX52.H 垫片，Include Paths 已指向 include”。
+- C51 成功日志对 STC8 显示目标器件、注册文件、包内芯片头与 Include Paths；SDCC 成功日志只对 STC15 追加“含 sfr16 与扩展 RAM 宏”，STC8 不再误报。
+- `src/vm.js` 的 STC8 核表 `exportable` 改为 `true`，`preview` 仍为 `true`：外设范围仍是预览，导出先闭环。
+
+### 回归与构建
+
+- `test-export.js` 从 13 组增到 15 组：新增 STC8 C51 包（器件、Cpu、RegisterFile、IncludePath、芯片头、垫片）与 STC8 SDCC 头（P4/P7、AUXR2、AUXINTIF、P77、T0L 别名）契约。
+- `test-chip8.js` 从 48 项增到 50 项：反转 `exportable` 断言，导出边界改为 C51 / SDCC 实际构建，检查芯片头与 P4/P77。
+- `tools/check-chip8-ui.js` 从 22 项增到 32 项：C51 / SDCC 都拦截 `build` 记录快照、阻止真实下载，断言确认框、快照 chipId/kind、成功日志与“不再提示预览版”。
+- `python build.py` 重建 `index.html` 991.2 KB、`hardware.html` 704.2 KB，构建戳 `12-05 23:11`；`sw.js` 缓存升到 `c51lab-v54`，版本号 2.3.10。
+- `tools/check-ccp-ui.js` 的波形源用例改成 `Delay(1)` 循环并轮询 `CCF`：空死循环不推进虚拟时间，原写法会让板级方波没有机会调度。
+
+### 还没做
+
+- STC8 的 ADC、PCA/PWM、SPI、UART2、比较器、EEPROM、看门狗未接入。
+- P4～P7 只在 SFR 层，不能在 40 脚预览板上接线观察。
+- 当前环境没有 C51 编译器，C51 包只做结构和内容回归；SDCC 包已做真实编译。
+
 ## 2.3.9 — 2026-12-05（STC8A8K64S4A12 可切换预览：核表 + P0～P7 + T0/T1/T2 + UART1）
 
 这一版把 STC8A8K64S4A12 接成第四颗可选芯片，但只开「可切换预览」：能新建 STC8 工程、跑 P0～P7、T0/T1/T2 和 UART1，能在 40 脚预览板上看 LQFP64 丝印与串口；工程导出暂不开放。讲义不新增。

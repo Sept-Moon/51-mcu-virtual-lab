@@ -1,5 +1,5 @@
-/* 2.3.9 STC8 切芯预览验收：
-   第四颗芯片能新建、能跑 P4/UART1、引脚板标 LQFP64 预览，导出被明确拦下。 */
+/* 2.3.10 STC8 切芯与导出验收：
+   第四颗芯片能新建、能跑 P4/UART1、引脚板标 LQFP64 预览，C51 / SDCC 都能导出。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -102,27 +102,68 @@ async function chooseChip(page, chipId) {
     ok(/STC8A8K64S4A12 · LQFP64/.test(hw.silk) && /预览/.test(hw.silk), '芯片丝印标明 LQFP64 预览：' + hw.silk);
     await page.screenshot({ path: path.join(OUT, 'chip8-pin-preview.png') });
 
-    // 回 IDE，导出必须被拦下，且不弹确认框
+    // 回 IDE，C51 与 SDCC 导出都要弹确认框并真正调用构建
     await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
     await sleep(300);
-    await page.click('#src-badge');
-    await sleep(150);
-    const clicked = await page.evaluate(() => {
-      const b = Array.from(document.querySelectorAll('#src-menu button'))
-        .find(x => x.textContent.indexOf('导出 C51 工程') >= 0);
-      if (!b) return false;
-      b.click();
-      return true;
+    await page.evaluate(() => {
+      const orig = window.C51ToolchainExport.build;
+      window.__exportSnapshots = [];
+      window.C51ToolchainExport.build = function (snapshot, kind) {
+        window.__exportSnapshots.push({
+          chipId: snapshot.chipId,
+          chipName: snapshot.chipName,
+          kind: kind
+        });
+        return orig(snapshot, kind);
+      };
+      HTMLAnchorElement.prototype.click = function () {};
     });
-    ok(clicked, '找到导出 C51 工程菜单');
-    await sleep(350);
-    const exported = await page.evaluate(() => ({
-      dialog: document.getElementById('dlg').classList.contains('on'),
+
+    async function openExport(label) {
+      await page.click('#src-badge');
+      await sleep(150);
+      const clicked = await page.evaluate((text) => {
+        const b = Array.from(document.querySelectorAll('#src-menu button'))
+          .find(x => x.textContent.indexOf(text) >= 0);
+        if (!b) return false;
+        b.click();
+        return true;
+      }, label);
+      await sleep(250);
+      return clicked;
+    }
+
+    ok(await openExport('导出 C51 工程'), '找到导出 C51 工程菜单');
+    let exportMsg = await page.$eval('#dlg-msg', el => el.textContent);
+    ok(await page.$eval('#dlg', el => el.classList.contains('on')), 'STC8 C51 导出弹出确认框');
+    ok(/STC8A8K64S4A12/.test(exportMsg), 'C51 确认框显示 STC8A8K64S4A12');
+    ok(/包内自带/.test(exportMsg) && /REGX52\.H/.test(exportMsg), 'C51 确认框说明包内芯片头与兼容垫片');
+    await page.click('#dlg-ok');
+    await sleep(500);
+    let exported = await page.evaluate(() => ({
+      snapshots: window.__exportSnapshots,
       log: document.getElementById('console').innerText
     }));
-    ok(!exported.dialog, 'STC8 导出不弹确认框');
-    ok(/预览版/.test(exported.log) && /工程导出将在后续版本提供/.test(exported.log),
-      '控制台明确说明预览版暂不导出工程');
+    ok(exported.snapshots.length === 1 && exported.snapshots[0].chipId === 'stc8a8k64s4a12'
+      && exported.snapshots[0].kind === 'keil', 'C51 导出快照是 STC8 / keil');
+    ok(/目标器件 STC8A8K64S4A12/.test(exported.log), 'C51 成功日志显示 STC8 目标器件');
+    ok(/STC8A8K64S4A12\.H/.test(exported.log) && /包内自带/.test(exported.log),
+      'C51 成功日志提示芯片头与 Include Paths');
+
+    ok(await openExport('导出 SDCC 工程'), '找到导出 SDCC 工程菜单');
+    exportMsg = await page.$eval('#dlg-msg', el => el.textContent);
+    ok(/STC8A8K64S4A12/.test(exportMsg) && /芯片头/.test(exportMsg), 'SDCC 确认框显示 STC8 与芯片头');
+    ok(/扩展 RAM 宏/.test(exportMsg) === false, 'STC8 SDCC 确认框不再声称带扩展 RAM 宏');
+    await page.click('#dlg-ok');
+    await sleep(500);
+    exported = await page.evaluate(() => ({
+      snapshots: window.__exportSnapshots,
+      log: document.getElementById('console').innerText
+    }));
+    ok(exported.snapshots.length === 2 && exported.snapshots[1].chipId === 'stc8a8k64s4a12'
+      && exported.snapshots[1].kind === 'sdcc', 'SDCC 导出快照是 STC8 / sdcc');
+    ok(/目标芯片 STC8A8K64S4A12/.test(exported.log), 'SDCC 成功日志显示 STC8 目标芯片');
+    ok(/预览版/.test(exported.log) === false, '导出日志不再提示预览版暂不导出');
 
     // 跑一段最简程序：P4 可写，UART1 方式 1 用 T1 发 S
     await setCode(page, [
@@ -157,7 +198,7 @@ async function chooseChip(page, chipId) {
     await page.screenshot({ path: path.join(OUT, 'chip8-run-serial.png') });
 
     ok(errors.length === 0, '全程无页面错误' + (errors.length ? '：' + errors.join(' | ') : ''));
-    console.log('\nSTC8 切芯预览验收：' + pass + ' 项全过');
+    console.log('\nSTC8 切芯与导出验收：' + pass + ' 项全过');
   } catch (e) {
     console.error('\n' + e.message);
     if (errors.length) console.error(errors.join('\n'));

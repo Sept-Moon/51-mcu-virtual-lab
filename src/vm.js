@@ -1356,7 +1356,7 @@
     auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
     package: 'LQFP64',
     preview: true,
-    exportable: false,
+    exportable: true,              /* 2.3.10：可导出 C51 / SDCC 工程，外设仍是预览范围 */
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',

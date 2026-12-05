@@ -164,13 +164,14 @@ async function loadCode(page, src) {
     ok(bad.pwmPin === '无效' && bad.ccpPin === '无效', 'P_SW1=11 时两张卡都显示引脚无效');
     ok(bad.pwmOut === '停', 'P_SW1=11 时 PWM 停止输出');
 
-    /* 波形源：不写翻转代码，只靠板级输入也要能捕获；通道/频率/开关同步 */
+    /* 波形源：不写翻转代码，只靠板级输入也要能捕获；通道/频率/开关同步。
+       循环里必须有 Delay：空转不推进虚拟时间，板级事件也不会被调度。 */
     await loadCode(page, [
       '#include <REGX52.H>',
       'void main() {',
       '  P1 = 0xFF; CMOD = 0x00; CCAPM0 = 0x30;',
       '  CR = 1;',
-      '  while (1) { }',
+      '  while (1) { Delay(1); }',
       '}'
     ].join('\n'));
     const sigOff = await page.evaluate(() => ({
@@ -191,18 +192,25 @@ async function loadCode(page, src) {
       on.checked = true;
       on.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await sleep(180);
+    /* 等板级方波真正走到捕获边沿：低配机器上首次调度可能超过 180 ms */
+    for (let i = 0; i < 30; i++) {
+      await sleep(100);
+      const ready = await page.evaluate(() => document.getElementById('ccp-out').textContent === 'CCF');
+      if (ready) break;
+    }
     const sigOn = await page.evaluate(() => ({
       state: document.getElementById('pca-sig-state').textContent,
       note: document.getElementById('pca-sig-note').textContent,
       mode: document.getElementById('ccp-m0').textContent,
       value: document.getElementById('ccp-v0').textContent,
-      out: document.getElementById('ccp-out').textContent
+      out: document.getElementById('ccp-out').textContent,
+      status: document.getElementById('status').textContent
     }));
     ok(sigOn.state === '开' && sigOn.note.indexOf('P1.1') >= 0 && sigOn.note.indexOf('100 Hz') >= 0,
       '打开后显示 P1.1 · 100 Hz，实际 ' + sigOn.note);
     ok(sigOn.mode === '捕获' && /^0x[0-9A-F]{4}$/.test(sigOn.value) && sigOn.out === 'CCF',
-      '只靠波形源也能捕获到边沿，实际 ' + sigOn.mode + ' ' + sigOn.value + ' ' + sigOn.out);
+      '只靠波形源也能捕获到边沿，实际 ' + sigOn.mode + ' ' + sigOn.value + ' ' + sigOn.out
+        + ' / ' + sigOn.status + ' / ' + sigOn.note);
 
     await page.evaluate(() => {
       const ch = document.getElementById('pca-sig-ch');

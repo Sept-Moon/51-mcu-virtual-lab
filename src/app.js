@@ -5630,13 +5630,19 @@
         var keilDetail = built.chip.id === 'stc89c52rc'
           ? '默认器件 AT89C52，若目标是 STC89C52RC 请在目标 IDE 里改器件；不含烧录器'
           : '目标器件 ' + built.chip.name + '；注册文件 ' + built.chip.registerFile
-            + (built.chip.compatHeader ? '，包内 REGX52.H 为兼容垫片' : '')
-            + '；需目标 IDE 的器件支持包，C318 时把芯片头文件目录加入 Include Paths；不含烧录器';
+            + (built.chip.c51Header
+              ? '，包内自带 ' + built.chip.registerFile + ' 与 REGX52.H 垫片，Include Paths 已指向包内 include'
+              : (built.chip.compatHeader ? '，包内 REGX52.H 为兼容垫片' : ''))
+            + (built.chip.c51Header
+              ? '；不含烧录器'
+              : '；需目标 IDE 的器件支持包，C318 时把芯片头文件目录加入 Include Paths；不含烧录器');
         log('已导出 C51 工程（.uvproj）：' + a.download + '（' + built.sources.length
           + ' 个源码文件；' + keilDetail + '）。', 'ok');
       } else {
         log('已导出 SDCC 工程：' + a.download + '（' + built.sources.length
-          + ' 个源码文件；目标芯片 ' + built.chip.name + '；已自动转换 C51 关键字并附带芯片头（含 sfr16 与扩展 RAM 宏）；不含烧录器）。', 'ok');
+          + ' 个源码文件；目标芯片 ' + built.chip.name + '；已自动转换 C51 关键字并附带芯片头'
+          + (built.chip.id === 'stc15f2k60s2' ? '（含 sfr16 与扩展 RAM 宏）' : '')
+          + '；不含烧录器）。', 'ok');
       }
     } catch (e) {
       log('导出 ' + (kind === 'keil' ? 'C51' : 'SDCC') + ' 工程失败：' + (e && e.message ? e.message : e), 'err');
@@ -5646,23 +5652,31 @@
   function confirmExportToolchain(kind) {
     var isKeil = kind === 'keil';
     var chip = currentChip();
-    if (chip.exportable === false) {
-      log(chip.name + ' 目前是 2.3.9 预览版，内置运行和引脚预览可用，工程导出将在后续版本提供。', 'err');
-      return;
-    }
-    var is15 = chip.id === 'stc15f2k60s2';
+    var profile = chip;
+    try {
+      if (window.C51ToolchainExport && window.C51ToolchainExport.chipProfile) {
+        profile = window.C51ToolchainExport.chipProfile(chip.id) || chip;
+      }
+    } catch (e) { profile = chip; }
     var isStc = chip.id !== 'stc89c52rc';
+    var compatNote = profile.compatHeader
+      ? (profile.c51Header
+        ? '，包内自带 ' + profile.registerFile + ' 与 REGX52.H 垫片，Include Paths 已指向 include'
+        : '，包内带 REGX52.H 兼容垫片')
+      : '';
     var chipNote = isStc
       ? '工程会按 ' + chip.name + ' 生成器件；需要目标 IDE 的器件支持包'
-        + (is15 ? '，包内带 REGX52.H 兼容垫片' : '')
-        + '。若编译报 C318，把芯片头文件目录加入 Include Paths。'
+        + compatNote
+        + (profile.c51Header ? '。' : '。若编译报 C318，把芯片头文件目录加入 Include Paths。')
       : '默认器件 AT89C52，若目标是 STC89C52RC 需要在目标 IDE 里改器件。';
     askModal(isKeil ? '导出 C51 工程（.uvproj）' : '导出 SDCC 工程', {
       msg: isKeil
         ? '把当前工程 ' + project.files.length + ' 个文件导出为 C51 工程 zip，含 .uvproj、源码和导入说明。'
           + chipNote + '不包含烧录器。继续？'
         : '把当前工程 ' + project.files.length + ' 个文件导出为 SDCC 工程 zip，含 Makefile、兼容头、芯片头和源码。'
-          + '目标芯片 ' + chip.name + '；导出时会自动把 sfr / sbit / interrupt / sfr16 等 C51 写法转成 SDCC 关键字，并带入扩展 RAM 宏。继续？',
+          + '目标芯片 ' + chip.name + '；导出时会自动把 sfr / sbit / interrupt / sfr16 等 C51 写法转成 SDCC 关键字'
+          + (chip.id === 'stc15f2k60s2' ? '，并带入扩展 RAM 宏' : '')
+          + '。继续？',
       input: false,
       ok: '导出'
     }).then(function (yes) { if (yes) exportToolchain(kind); });

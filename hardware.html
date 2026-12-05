@@ -1359,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-05 20:41</span>
+    <span class="build-tag" id="build-tag">构建 12-05 23:11</span>
   </div>
 </header>
 
@@ -3071,7 +3071,7 @@ window.addEventListener('message', function (e) {
     auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
     package: 'LQFP64',
     preview: true,
-    exportable: false,
+    exportable: true,              /* 2.3.10：可导出 C51 / SDCC 工程，外设仍是预览范围 */
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',

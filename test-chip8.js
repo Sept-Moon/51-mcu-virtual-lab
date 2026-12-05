@@ -1,6 +1,6 @@
-/* STC8A8K64S4A12 第四颗芯片回归（2.3.9 预览版）：
+/* STC8A8K64S4A12 第四颗芯片回归（2.3.10 导出闭环）：
    核表、P0~P7、T0/T1 模式 0 的 16 位自动重装、T2 自动重装/中断 12/时钟输出、
-   UART1 的 T1/T2 两种波特率源和方式 0 的 /2 分频，以及导出边界。 */
+   UART1 的 T1/T2 两种波特率源和方式 0 的 /2 分频，以及 C51 / SDCC 导出。 */
 const fs = require('fs');
 const path = require('path');
 
@@ -53,7 +53,7 @@ ok(core.timers.T2.auto === 'always' && core.timers.T2.tfReg === 'AUXINTIF'
   'T2 16 位自动重装，T2IF 在 AUXINTIF.0，向量 12');
 ok(core.uart1Clock === 't2' && core.uart1M0x6Div === 2 && core.auxrReset === 0x01,
   'UART1 可选 T2，方式 0 倍频为 /2，AUXR 复位值 0x01');
-ok(core.exportable === false, '2.3.9 预览版标记为暂不导出');
+ok(core.exportable === true, '2.3.10 起 STC8 可导出工程，外设仍标记预览');
 
 /* ---------- 2. 复位状态 ---------- */
 {
@@ -196,19 +196,29 @@ ok(core.exportable === false, '2.3.9 预览版标记为暂不导出');
   ok(vm.serial === 'U' && !!(vm.sfr.SCON & 0x02), '方式 0 发送 0x55，8 位同步帧结束置 TI');
 }
 
-/* ---------- 7. 导出边界 ---------- */
+/* ---------- 7. 导出闭环 ---------- */
 {
   const prof = EXPORT.chipProfile(CHIP);
-  ok(prof.id === CHIP && prof.exportable === false, '导出 profile 能认出 STC8，但标记为不可导出');
-  let threw = false, msg = '';
-  try {
-    EXPORT.build({
-      name: 'stc8-preview',
-      chipId: CHIP,
-      files: [{ path: 'main.c', content: 'void main(){}' }]
-    }, 'keil');
-  } catch (e) { threw = true; msg = String(e && e.message || e); }
-  ok(threw && msg.indexOf('预览芯片') >= 0, 'STC8 直接调用导出会明确报“预览芯片”，不会静默回退 89C52');
+  ok(prof.id === CHIP && prof.exportable !== false, '导出 profile 能认出 STC8，且不再拦截');
+  const keil = EXPORT.build({
+    name: 'stc8-export',
+    chipId: CHIP,
+    files: [{ path: 'main.c', content: 'void main(){}' }]
+  }, 'keil');
+  const keilNames = keil.generated.map(x => x.name);
+  ok(keil.chip.id === CHIP && keilNames.indexOf('include/STC8A8K64S4A12.H') >= 0
+    && keilNames.indexOf('include/REGX52.H') >= 0, 'C51 包附带 STC8 芯片头与 REGX52 垫片');
+  ok(keil.generated.find(x => x.name === 'include/STC8A8K64S4A12.H').content.includes('sfr P4 = 0xC0;'),
+    'C51 芯片头包含 P4');
+
+  const sdcc = EXPORT.build({
+    name: 'stc8-export',
+    chipId: CHIP,
+    files: [{ path: 'main.c', content: 'void main(){}' }]
+  }, 'sdcc');
+  const sdccHeader = sdcc.generated.find(x => x.name === 'include/STC8A8K64S4A12.H');
+  ok(!!sdccHeader && sdccHeader.content.includes('__sfr __at (0xC0) P4;')
+    && sdccHeader.content.includes('__sbit __at (0xFF) P77;'), 'SDCC 包生成 P4~P7 与位名');
   ok(EXPORT.chipProfile('stc12c5a60s2').exportable !== false, 'STC12 导出不受影响');
 }
 

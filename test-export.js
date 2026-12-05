@@ -82,6 +82,56 @@ ok('STC15 C51 按芯片生成器件、存储器和头文件', () => {
   assert.ok(readme.indexOf('默认器件是 `AT89C52`') < 0);
 });
 
+ok('STC8 C51 导出自带芯片头与 REGX52 垫片', () => {
+  const result = builder.build({ ...project, chipId: 'stc8a8k64s4a12' }, 'keil');
+  assert.strictEqual(result.chip.id, 'stc8a8k64s4a12');
+  assert.deepStrictEqual(result.generated.map(x => x.name), [
+    '电机_实验.uvproj', 'include/STC8A8K64S4A12.H', 'include/REGX52.H', 'README-导入C51工程.md'
+  ]);
+  const xml = result.generated[0].content;
+  assert.ok(xml.includes('<Device>STC8A8K64S4A12</Device>'));
+  assert.ok(xml.includes('<Vendor>STC</Vendor>'));
+  assert.ok(xml.includes('<Cpu>IRAM(0-0xFF) XRAM(0-0x1FFF) IROM(0-0xFFFF) CLOCK(12000000)</Cpu>'));
+  assert.ok(xml.includes('<RegisterFile>STC8A8K64S4A12.H</RegisterFile>'));
+  assert.ok(xml.includes('<IncludePath>.\\include</IncludePath>'));
+  assert.ok(xml.includes('<HadXRAM>1</HadXRAM>'));
+  const header = result.generated[1].content;
+  assert.ok(header.includes('#include <intrins.h>'));
+  assert.ok(header.includes('sfr P4 = 0xC0;'));
+  assert.ok(header.includes('sfr P7M0 = 0xE2;'));
+  assert.ok(header.includes('sfr AUXR2 = 0x97;'));
+  assert.ok(header.includes('sbit P40 = P4^0;'));
+  assert.ok(header.includes('sbit P77 = P7^7;'));
+  assert.ok(header.includes('sbit EA = IE^7;'));
+  assert.ok(header.includes('#define T2R 0x10'));
+  assert.ok(result.generated[2].content.includes('#include <STC8A8K64S4A12.H>'));
+  const readme = result.generated[3].content;
+  assert.ok(readme.includes('STC8A8K64S4A12.H'));
+  assert.ok(readme.includes('包内已附带'));
+  assert.ok(readme.indexOf('2.3.9 是 STC8A8K64S4A12 的可切换预览版') < 0);
+});
+
+ok('STC8 SDCC 导出生成 P4/P5/P6/P7 与扩展 SFR 头', () => {
+  const result = builder.build({ ...project, chipId: 'stc8a8k64s4a12' }, 'sdcc');
+  assert.strictEqual(result.chip.name, 'STC8A8K64S4A12');
+  const header = generated(result, 'include/STC8A8K64S4A12.H');
+  assert.ok(header.includes('#include <8051.h>'));
+  assert.ok(header.includes('__sfr __at (0x8E) AUXR;'));
+  assert.ok(header.includes('__sfr __at (0x97) AUXR2;'));
+  assert.ok(header.includes('__sfr __at (0xC0) P4;'));
+  assert.ok(header.includes('__sfr __at (0xF8) P7;'));
+  assert.ok(header.includes('__sfr __at (0xEF) AUXINTIF;'));
+  assert.ok(header.includes('__sbit __at (0xFF) P77;'));
+  assert.ok(header.includes('__sbit __at (0xAE) ELVD;'));
+  assert.ok(header.includes('#define T0L TL0'));
+  const readme = generated(result, 'README-SDCC.md');
+  assert.ok(readme.includes('目标芯片：`STC8A8K64S4A12`'));
+  assert.ok(readme.includes('STC8 芯片头'));
+  assert.ok(readme.includes('P4`～`P7'));
+  assert.ok(readme.includes('AUXR2'));
+  assert.ok(readme.includes('P00`～`P77'));
+});
+
 ok('STC15 SDCC 说明目标芯片与芯片头', () => {
   const result = builder.build({ ...project, chipId: 'stc15f2k60s2' }, 'sdcc');
   const readme = generated(result, 'README-SDCC.md');
