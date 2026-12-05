@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="ios">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f2f2f7">
+<meta name="description" content="纯前端、零依赖的 51 单片机（STC89C52RC / STC15F2K60S2 / STC12C5A60S2）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
+<meta name="author" content="syh-student">
+<link rel="canonical" href="https://syh-student.github.io/51-mcu-virtual-lab/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="51 单片机 · 虚拟实验台">
+<meta property="og:title" content="51 单片机 · 虚拟实验台">
+<meta property="og:description" content="写 C51、跑开发板、量时序，全在一个离线网页里。打开即用的空白 main.c，无需开发板与商业 IDE。">
+<meta property="og:url" content="https://syh-student.github.io/51-mcu-virtual-lab/">
+<meta property="og:image" content="https://syh-student.github.io/51-mcu-virtual-lab/docs/screenshots/board.png">
+<meta property="og:image:width" content="1440">
+<meta property="og:image:height" content="900">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>51 单片机 · 虚拟实验台</title>
+<style>
+/*__STYLE__*/
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+/* 主题要在第一帧之前应用：默认深色，不再跟随系统；用户手动切换后尊重其选择 */
+try {
+  var savedTheme = localStorage.getItem('c51.theme');
+  if (savedTheme === 'light') {
+    document.documentElement.classList.add('light');
+  }
+} catch (e) {}
+/* 桌面版标记：只在 Electron 里显示软件外壳，网页保持原样。
+   桌面版不套 iOS 皮肤，只撤掉 ios；亮暗选择仍沿用用户上次的设置（标题栏里有开关）。 */
+if (window.c51Desktop && window.c51Desktop.isDesktop) {
+  var de = document.documentElement;
+  de.classList.add('desktop');
+  de.classList.remove('ios');
+  var tc = document.querySelector('meta[name="theme-color"]');
+  if (tc) tc.setAttribute('content', de.classList.contains('light') ? '#f2f2f7' : '#0a0b0e');
+}
+</script></head>
+<body>
+
+<div class="desktop-chrome" id="desktop-chrome">
+  <div class="desktop-titlebar">
+    <div class="dt-brand">
+      <span class="dt-mark" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#5ee7e7" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><polygon points="32 11.5 49.4 21.5 49.4 41.5 32 51.5 14.6 41.5 14.6 21.5"/><path d="M32 31.5V11.5M32 31.5L14.6 41.5M32 31.5L49.4 41.5"/></g></svg></span>
+      <span class="dt-name">实验台</span>
+      <span class="dt-kind">桌面版</span>
+    </div>
+    <button class="dt-menu-btn" id="dt-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="打开应用菜单">
+      <span>菜单</span><span class="dt-menu-chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="dt-doc">
+      <span class="dt-dirty" id="dt-dirty" hidden></span>
+      <span id="dt-project">未命名工程</span>
+      <span class="dt-sep">/</span>
+      <span id="dt-file">main.c</span>
+    </div>
+    <div class="dt-theme-slot" id="dt-theme-slot"></div>
+    <div class="dt-status-slot" id="dt-status-slot"></div>
+    <div class="dt-window-btns">
+      <button class="dt-win" id="win-min" type="button" title="最小化" aria-label="最小化">–</button>
+      <button class="dt-win" id="win-max" type="button" title="最大化" aria-label="最大化">□</button>
+      <button class="dt-win dt-close" id="win-close" type="button" title="关闭" aria-label="关闭">×</button>
+    </div>
+  </div>
+  <div class="desktop-menu" id="desktop-menu" hidden role="menu" aria-label="应用菜单"></div>
+</div>
+
+<header class="page-head">
+  <div class="brand">
+    <img class="brand-logo" src="icon.svg" alt="" width="22" height="22">
+    <b>51 单片机</b>
+  </div>
+  <div class="head-right">
+    <button id="btn-share" class="head-btn" type="button" title="复制带工程的分享链接">分享</button>
+    <button id="btn-keys" class="head-btn" type="button" title="快捷键一览" aria-label="查看快捷键">?</button>
+    <button id="btn-theme" class="theme-sw" type="button" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题" aria-pressed="false">
+      <span class="ts-knob" aria-hidden="true"></span>
+      <svg class="ts-ic ts-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M18.9 5.1l-1.6 1.6M6.7 17.3l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="ts-ic ts-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.1A8.6 8.6 0 1 1 9.9 3.6a6.6 6.6 0 0 0 10.5 10.5Z" fill="currentColor"/></svg>
+    </button>
+    <span id="status" class="status">已停止</span>
+  </div>
+</header>
+
+<div class="appbar">
+  <nav class="capsule" id="capsule" aria-label="页面导航">
+    <span class="hover-pill" aria-hidden="true"></span>
+    <span class="blob" aria-hidden="true"></span>
+    <span class="nav-split">
+      <button class="nav-item" type="button" data-page="code" aria-current="page">IDE</button>
+      <button class="nav-caret" type="button" data-menu="code" aria-expanded="false" aria-label="IDE 下面的页面">▾</button>
+      <div class="nav-menu" id="nav-menu-code" hidden>
+        <button class="nav-sub" type="button" data-page="notes" data-parent="code">讲义</button>
+      </div>
+    </span>
+    <span class="nav-split">
+      <button class="nav-item" type="button" data-page="board">开发板</button>
+      <button class="nav-caret" type="button" data-menu="board" aria-expanded="false" aria-label="开发板下面的页面">▾</button>
+      <div class="nav-menu" id="nav-menu-board" hidden>
+        <button class="nav-sub" type="button" data-page="scope" data-parent="board">时序图</button>
+      </div>
+    </span>
+    <button class="nav-item" type="button" data-page="circuit">电路实验台</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="controls">
+    <button class="play" id="btn-run" type="button">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 3.4v9.2l7.6-4.6-7.6-4.6z"/>
+      </svg>
+      <span id="btn-run-label">运行</span>
+    </button>
+    <button class="savebtn" id="btn-save-apply" type="button" title="更新代码：保存当前代码并重新编译；开发板回到初始状态">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.2 2.8h8.1l2.7 2.7v7.7H3.2z"/><path d="M5.4 2.8v4h5.2V2.8"/><path d="M5.2 13.2v-3.6h5.6v3.6"/>
+      </svg>
+      <span>更新代码</span>
+    </button>
+    <div class="transport" role="group" aria-label="运行控制：暂停 / 单步进入 / 越过 / 跳出 / 复位">
+      <button class="circle" id="btn-pause" type="button" title="暂停" aria-label="暂停">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true">
+          <path d="M6.1 3.9v8.2M9.9 3.9v8.2"/>
+        </svg>
+        <span class="tl" aria-hidden="true">暂停</span>
+      </button>
+      <button class="circle" id="btn-step" type="button" title="单步进入（F11）：进到函数里面" aria-label="单步进入">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 2.9v4.7"/>
+          <path d="M8 11 5.8 7.4h4.4Z" stroke="none" fill="currentColor"/>
+          <path d="M4.3 12.7h7.4"/>
+        </svg>
+        <span class="tl" aria-hidden="true">进入</span>
+      </button>
+      <button class="circle" id="btn-step-over" type="button" title="单步越过（F10）：整段跳过函数调用" aria-label="单步越过">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.4 4.8h2.6a3.4 3.4 0 0 1 3.4 3.4v1"/>
+          <path d="M9.4 11.6 7.2 8.8h4.4Z" stroke="none" fill="currentColor"/>
+          <path d="M4.3 12.8h7.4"/>
+        </svg>
+        <span class="tl" aria-hidden="true">越过</span>
+      </button>
+      <button class="circle" id="btn-step-out" type="button" title="单步跳出（Shift+F11）：跑完当前函数" aria-label="单步跳出">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 11.4V7"/>
+          <path d="M8 2.9 5.8 6.9h4.4Z" stroke="none" fill="currentColor"/>
+          <path d="M4.3 12.7h7.4"/>
+        </svg>
+        <span class="tl" aria-hidden="true">跳出</span>
+      </button>
+      <button class="circle" id="btn-reset" type="button" title="复位" aria-label="复位">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.5 5.2A4.3 4.3 0 1 1 3.7 8.2"/><path d="M4.7 2.5v2.8h2.8"/>
+        </svg>
+        <span class="tl" aria-hidden="true">复位</span>
+      </button>
+    </div>
+    <label class="speed">速度
+      <input id="speed" type="range" min="0.25" max="8" step="0.25" value="1" aria-label="运行速度">
+      <b id="speed-val">1×</b>
+    </label>
+    <div class="chip-pick" id="chip-pick" title="当前工程绑定的芯片；切换会新建工程，不会原地改旧工程">
+      <span>芯片</span>
+      <button class="chip-btn" id="chip-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="chip-menu" aria-label="当前工程芯片">
+        <b id="chip-btn-label">STC89C52RC</b>
+        <i class="chip-caret" aria-hidden="true"></i>
+      </button>
+      <select id="chip-select" class="chip-native" tabindex="-1" aria-hidden="true"></select>
+      <div class="chip-menu" id="chip-menu" role="listbox" aria-label="选择芯片" hidden></div>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ==================== 页面 1：写代码 ==================== -->
+  <section class="page page-code active" id="page-code">
+    <div class="pane-col">
+
+      <div class="panel editor-panel" id="editor-panel">
+        <div class="panel-h">
+          <button id="btn-tree" class="ghost icon" type="button" title="显示 / 隐藏工程树" aria-label="显示或隐藏工程树">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M2.6 4.5h10.8M2.6 8h10.8M2.6 11.5h10.8"/>
+            </svg>
+          </button>
+          <div class="tabs" id="tabs" role="tablist" aria-label="打开的文件"></div>
+          <span class="sp"></span>
+          <button id="src-badge" class="src-badge" type="button" aria-haspopup="menu" aria-expanded="false" title="当前打开的工程">
+            <span class="src-ico" id="src-ico" aria-hidden="true"></span>
+            <span class="src-kind" id="src-kind">工程</span>
+            <span class="src-name" id="src-name"></span>
+            <span class="src-caret" aria-hidden="true"></span>
+          </button>
+          <button id="btn-format" class="ghost" title="缩进改 4 空格、清行尾空白">整理</button>
+          <button id="btn-focus-code" class="ghost icon" type="button" aria-pressed="false" title="专注代码：收起右侧开发板，给编辑器更多宽度" aria-label="切换专注代码模式">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M2.8 5.5V2.8H5.5M10.5 2.8h2.7v2.7M13.2 10.5v2.7H10.5M5.5 13.2H2.8v-2.7"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="findbar" id="findbar" hidden>
+          <input id="find-input" type="text" placeholder="查找" spellcheck="false" autocomplete="off">
+          <span class="fc" id="find-count">0/0</span>
+          <button id="find-prev" class="mini" type="button" title="上一个（Shift + Enter）">↑</button>
+          <button id="find-next" class="mini" type="button" title="下一个（Enter）">↓</button>
+          <input id="replace-input" type="text" placeholder="替换为" spellcheck="false" autocomplete="off">
+          <button id="find-replace" class="ghost" type="button" title="替换当前匹配">替换</button>
+          <button id="find-all" class="ghost" type="button" title="替换全部">全部</button>
+          <button id="find-close" class="mini" type="button" title="关闭（Esc）">×</button>
+        </div>
+
+        <div class="editor-body">
+          <aside class="proj" id="proj">
+            <div class="proj-h">
+              <div class="seg seg-sm" id="proj-tabs">
+                <button type="button" data-ptab="tree" class="on">工程</button>
+                <button type="button" data-ptab="outline">大纲</button>
+              </div>
+              <span class="sp"></span>
+              <span class="fs-dot" id="fs-dot" title="还没连接电脑上的文件夹"></span>
+              <button id="btn-refresh" class="mini" type="button" title="重新读取磁盘上的目录" hidden>↻</button>
+            </div>
+
+            <button id="btn-open-dir" class="proj-open" type="button" title="选择电脑上的文件夹，直接读写里面的真实文件">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1.8 4.2h4l1.3 1.6h6.1v6.4a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/>
+                <path d="M1.8 5.8h11.4"/>
+              </svg>
+              <span id="btn-open-dir-label">打开文件夹</span>
+            </button>
+
+            <div class="proj-acts">
+              <button id="btn-new-file" type="button" title="新建 .c / .h / .txt 文件">＋文件</button>
+              <button id="btn-new-folder" type="button" title="新建文件夹（可以写 a/b 这样的多级路径）">＋文件夹</button>
+              <button id="btn-new-group" type="button" title="新建分组（Source Group）">＋分组</button>
+              <button id="btn-import" type="button" title="从电脑选择 .c / .h 文件，也可以直接把文件拖进来">导入</button>
+            </div>
+
+            <div class="proj-tree" id="proj-tree"></div>
+            <div class="proj-tree" id="outline" hidden></div>
+
+            <div class="proj-f">
+              <button id="btn-save" type="button" title="把所有改动写回磁盘（Ctrl + S）" hidden>保存</button>
+              <button id="btn-save-proj" type="button" title="把整个工程（文件、分组、标签）保存成一个 .json 文件">保存工程</button>
+              <button id="btn-load-proj" type="button" title="打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json">打开工程</button>
+              <button id="btn-export" type="button" title="导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出">导出</button>
+              <button id="btn-report" type="button" title="导出实验报告：代码 + 诊断 + 运行状态（Markdown）">报告</button>
+            </div>
+            <input id="proj-input" type="file" accept=".json,.uvproj,.uvprojx,application/json,text/xml" hidden>
+          </aside>
+
+          <div class="editor-wrap">
+            <div id="gutter"></div>
+            <div class="code-box">
+              <div class="marks" id="marks" aria-hidden="true"></div>
+              <pre id="hl" aria-hidden="true"></pre>
+              <textarea id="code" spellcheck="false" aria-label="C51 代码编辑器"></textarea>
+              <div class="code-hint" id="code-hint" hidden aria-hidden="true">↔ 横向滑动</div>
+              <div id="ac" class="ac" hidden role="listbox" aria-label="代码补全"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="softkeys" id="softkeys" role="toolbar" aria-label="代码输入辅助键">
+          <button type="button" data-soft="tab">Tab</button>
+          <button type="button" data-soft="brace">{}</button>
+          <button type="button" data-soft="paren">()</button>
+          <button type="button" data-soft="quote">" "</button>
+          <button type="button" data-soft="semi">;</button>
+          <button type="button" data-soft="line">//</button>
+          <button type="button" data-soft="block">/* */</button>
+          <span class="sk-sep"></span>
+          <button type="button" data-soft="left" aria-label="光标左移">←</button>
+          <button type="button" data-soft="right" aria-label="光标右移">→</button>
+          <button type="button" data-soft="up" aria-label="光标上移">↑</button>
+          <button type="button" data-soft="down" aria-label="光标下移">↓</button>
+          <span class="sk-sep"></span>
+          <button type="button" data-soft="undo" aria-label="撤销">↶</button>
+          <button type="button" data-soft="redo" aria-label="重做">↷</button>
+          <span class="sk-sep"></span>
+          <button type="button" data-soft="hide" aria-label="收起软键盘">收起</button>
+        </div>
+
+        <div class="editor-foot">
+          <span id="cur-file">main.c</span>
+          <span id="cur-line">行 1，列 1</span>
+          <select id="file-encoding" class="editor-enc" aria-label="当前文件编码" title="当前文件编码">
+            <option value="UTF-8">UTF-8</option>
+            <option value="UTF-8-BOM">UTF-8+BOM</option>
+            <option value="GBK">GBK</option>
+            <option value="GB18030">GB18030</option>
+          </select>
+          <button type="button" id="enc-reload" class="editor-enc-reload" hidden
+            aria-label="按所选编码重新读取原文件" title="按状态栏所选编码重新读取原文件">↻</button>
+          <span id="vtime">0 ms</span>
+          <span id="steps">0 条语句</span>
+          <span id="fs-note" class="editor-fs">（未连接）</span>
+        </div>
+      </div>
+
+      <div class="build-resizer off" id="build-resizer" role="separator" aria-orientation="horizontal" aria-label="拖动调整输出区高度" aria-hidden="true" aria-valuemin="96" aria-valuemax="400" aria-valuenow="194" tabindex="-1" title="拖动调整输出区高度，双击恢复默认"></div>
+
+      <div class="panel build-panel" id="build-panel">
+        <div class="panel-h">
+          <div class="seg seg-sm" id="bottom-tabs">
+            <button type="button" data-tab="build" class="on">编译输出</button>
+            <button type="button" data-tab="debug">调试</button>
+            <button type="button" data-tab="serial">串口</button>
+          </div>
+          <span class="sp"></span>
+          <span id="build-sum" class="hint">就绪</span>
+          <button id="btn-build-toggle" class="ghost" type="button" title="展开或收起输出区（拖动上沿可调高度）" aria-expanded="false">展开</button>
+          <button id="btn-build" class="ghost">编译</button>
+        </div>
+        <div id="build-problems" class="build-problems" hidden></div>
+        <div id="build-log" class="build-log"></div>
+        <div id="debug-view" class="debug-view" hidden>
+          <div class="dbg-line" id="dbg-state">还没运行。按 F5 运行，或点工具栏的播放键。</div>
+          <div class="dbg-k">调用栈</div>
+          <div class="stack" id="callstack"></div>
+          <div class="dbg-k">断点<span class="dbg-tip">点行号设断点 · Shift+点设条件 / 日志</span></div>
+          <div class="stack" id="bp-list"></div>
+        </div>
+        <div id="serial-view" class="serial-view" hidden>
+          <pre id="serial-out" class="serial-out">（串口还没有输出）</pre>
+          <div class="serial-bar">
+            <span class="sp"></span>
+            <label class="serial-fe" id="serial-fe-wrap"><input id="serial-fe" type="checkbox" /> 错误帧</label>
+            <span class="serial-fe-state" id="serial-fe-state"></span>
+            <input id="serial-tx" class="serial-tx" type="text" placeholder="输入文本发到板子（写进 SBUF、置 RI）" />
+            <button id="btn-serial-send" type="button">发送</button>
+            <button id="btn-serial-clear" class="ghost" type="button">清空</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="slot" id="slot-code-board"></div>
+  </section>
+
+  <!-- ==================== 页面 2：讲义（知识点 + 可选只读例程） ==================== -->
+  <section class="page page-notes" id="page-notes">
+    <div class="panel">
+      <div class="panel-h">
+        <span class="idx">01</span><h2>讲义目录</h2>
+        <span class="hint" id="lesson-count"></span>
+        <span class="sp"></span>
+      </div>
+      <div class="panel-b" id="lesson-list">
+        <div id="lesson-items" class="lesson-list"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-h">
+        <span class="idx">02</span><h2>本节要点</h2>
+        <span class="sp"></span>
+      </div>
+      <div class="panel-b" id="lesson-scroll">
+        <div id="lesson-chapter" class="chapter"></div>
+        <div id="lesson-goal" class="goal"></div>
+        <h3>要点</h3>
+        <ul id="lesson-points"></ul>
+        <div id="lesson-code-wrap" hidden>
+          <h3>配套例程</h3>
+          <div class="lesson-code-head">
+            <span id="lesson-code-file"></span>
+            <span class="sp"></span>
+            <button type="button" id="lesson-code-copy" class="ghost">复制代码</button>
+            <button type="button" id="lesson-code-run" class="play sm" hidden>载入并运行</button>
+          </div>
+          <div id="lesson-verdict" class="lesson-verdict" role="status" aria-live="polite" hidden></div>
+          <pre id="lesson-code"><code></code></pre>
+        </div>
+        <div id="lesson-quiz-wrap">
+          <h3>动手试一试</h3>
+          <ul id="lesson-quiz" class="quiz"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 页面 2：开发板（功能板 / 引脚板 / 硬件工具） ==================== -->
+  <section class="page page-board" id="page-board">
+    <div class="board-modes">
+      <div class="seg seg-sm" id="board-view-tabs" role="tablist" aria-label="开发板视图">
+        <button type="button" role="tab" data-view="native" class="on">功能板</button>
+        <button type="button" role="tab" data-view="pin">引脚板</button>
+      </div>
+      <span class="sp"></span>
+      <span class="hint" id="board-view-hint"></span>
+      <div class="pin-cap-note" id="pin-cap-note" hidden>
+        <span id="pin-cap-text"></span>
+        <button type="button" id="pin-cap-back">切到功能板</button>
+      </div>
+    </div>
+    <div class="slot" id="slot-board-main"></div>
+    <aside class="side">
+      <div class="panel dev-panel">
+        <div class="panel-h">
+          <span class="idx">08</span><h2>板载器件</h2><span class="sp"></span>
+          <button id="dev-toggle" class="ghost" type="button">收起</button>
+        </div>
+        <div class="panel-b dev-body">
+          <div class="dev-group">
+            <div class="dev-group-h">时钟与采集</div>
+            <div class="dev-card">
+              <div class="dev-head"><b>DS1302 时钟</b><span class="dev-tag">RTC</span></div>
+              <div class="dev-readout" id="rtc-time">未运行</div>
+              <div class="dev-row">
+                <label class="dev-switch"><input type="checkbox" id="rtc-batt" checked><i aria-hidden="true"></i><span>备用电池</span></label>
+                <button id="rtc-sync" class="ghost dev-action" type="button">写入电脑时间</button>
+              </div>
+              <div class="dev-meta"><span>IO <b>P3.4</b></span><span>CE <b>P3.5</b></span><span>SCLK <b>P3.6</b></span></div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>XPT2046 模数</b><span id="xpt-out" class="dev-pill">电位器 50%</span></div>
+              <label class="dev-range"><span>电位器</span><input id="xpt-pot" type="range" min="0" max="100" value="50"><b id="xpt-pot-v">50%</b></label>
+              <label class="dev-range"><span>热敏</span><input id="xpt-ntc" type="range" min="-20" max="80" value="25"><b id="xpt-ntc-v">25℃</b></label>
+              <label class="dev-range"><span>光敏</span><input id="xpt-ldr" type="range" min="0" max="1000" value="500"><b id="xpt-ldr-v">500 lx</b></label>
+              <div class="dev-meta"><span>AIN0 电位器</span><span>AIN1 热敏</span><span>AIN2 光敏</span></div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>DS18B20 温度</b><span id="ds-temp-v" class="dev-pill">25.0℃</span></div>
+              <label class="dev-range"><span>温度</span><input id="ds-temp" type="range" min="-55" max="125" step="0.5" value="25"><b id="ds-temp-b">25.0℃</b></label>
+              <div class="dev-meta"><span>DQ <b>P3.7</b></span><span>单总线</span><span>支持负温</span></div>
+            </div>
+          </div>
+          <div class="dev-group" id="dev-group-stc15" hidden>
+            <div class="dev-group-h">STC15 / STC12 片内</div>
+            <div class="dev-card">
+              <div class="dev-head"><b>UART2 串口</b><span id="uart2-out" class="dev-pill is-idle">未发</span></div>
+              <pre id="uart2-log" class="dev-serial">（还没有输出）</pre>
+              <div class="dev-row dev-uart-row">
+                <input id="uart2-tx" class="serial-tx" type="text" placeholder="发到 RxD2（写 S2BUF、置 S2RI）" />
+                <button id="btn-uart2-send" class="ghost dev-action" type="button">发送</button>
+                <button id="btn-uart2-clear" class="ghost" type="button">清空</button>
+              </div>
+              <div class="dev-meta"><span>RxD2 <b id="uart2-rx">P1.0</b></span><span>TxD2 <b id="uart2-txpin">P1.1</b></span><span id="uart2-baud">T2 · —</span></div>
+              <div class="dev-row">
+                <span class="dev-note" id="uart2-mode">8 位帧 · RB8=0</span>
+                <label class="dev-pin"><span>第9位</span><select id="uart2-bit8"><option value="0">0</option><option value="1">1</option></select></label>
+              </div>
+              <div class="dev-note">9 位模式只收地址帧</div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>SPI Flash</b><span id="spi-out" class="dev-pill is-idle">待命</span></div>
+              <label class="dev-pin"><span>从机</span><select id="spi-mode">
+                <option value="flash">GD25Q80 · JEDEC EF 40 18</option>
+                <option value="loop">回环 · MISO=MOSI</option>
+              </select></label>
+              <div class="dev-meta"><span>SS <b id="spi-ss">P1.2</b></span><span>MOSI <b id="spi-mosi">P1.3</b></span><span>MISO <b id="spi-miso">P1.4</b></span><span>SCLK <b id="spi-sclk">P1.5</b></span></div>
+              <pre id="spi-hex" class="dev-hex">FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF</pre>
+              <div class="dev-row"><span class="dev-note" id="spi-note">JEDEC EF 40 18 · 写 0 次</span><button id="btn-spi-clear" class="ghost" type="button">擦除</button></div>
+              <div class="dev-meta"><span id="spi-timing">主机 · CPOL=0 CPHA=0</span><span id="spi-wcol">WCOL=0</span><span id="spi-rx">RX 0/2</span><span id="spi-slave-rx">从机收 —</span></div>
+              <div class="dev-row dev-uart-row">
+                <input id="spi-master-tx" class="serial-tx" type="text" placeholder="主机发一字节（从机模式）" />
+                <button id="btn-spi-master" class="ghost dev-action" type="button">发送</button>
+              </div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>片内 ADC</b><span id="adc-out" class="dev-pill is-idle">P1.0 · 0</span></div>
+              <div class="dev-adc-grid">
+                <label class="dev-range"><span>P1.0</span><input id="adc-0" type="range" min="0" max="1023" value="0"><b id="adc-0-v">0</b></label>
+                <label class="dev-range"><span>P1.1</span><input id="adc-1" type="range" min="0" max="1023" value="0"><b id="adc-1-v">0</b></label>
+                <label class="dev-range"><span>P1.2</span><input id="adc-2" type="range" min="0" max="1023" value="0"><b id="adc-2-v">0</b></label>
+                <label class="dev-range"><span>P1.3</span><input id="adc-3" type="range" min="0" max="1023" value="0"><b id="adc-3-v">0</b></label>
+                <label class="dev-range"><span>P1.4</span><input id="adc-4" type="range" min="0" max="1023" value="0"><b id="adc-4-v">0</b></label>
+                <label class="dev-range"><span>P1.5</span><input id="adc-5" type="range" min="0" max="1023" value="0"><b id="adc-5-v">0</b></label>
+                <label class="dev-range"><span>P1.6</span><input id="adc-6" type="range" min="0" max="1023" value="0"><b id="adc-6-v">0</b></label>
+                <label class="dev-range"><span>P1.7</span><input id="adc-7" type="range" min="0" max="1023" value="0"><b id="adc-7-v">0</b></label>
+              </div>
+              <div class="dev-note">10 位 · 与矩阵键盘共用 P1</div>
+            </div>
+            <div class="dev-card" id="dev-lvd-card" hidden>
+              <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
+              <div class="dev-row">
+                <button id="btn-lvd" class="ghost dev-action" type="button">注入低电压</button>
+                <button id="btn-lvd-clear" class="ghost" type="button">清 LVDF</button>
+              </div>
+              <div class="dev-note" id="lvd-note">ELVD=0 · 只置标志</div>
+              <div class="dev-note">PCON.LVDF 不会自动清零；ELVD+EA 打开时进 interrupt 6</div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>PCA / PWM</b><span id="pwm-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-pwm-row"><span>CCP0</span><b id="pwm-p0">P1.1</b><i aria-hidden="true"><em id="pwm-m0"></em></i><b id="pwm-v0">—</b></div>
+              <div class="dev-pwm-row"><span>CCP1</span><b id="pwm-p1">P1.0</b><i aria-hidden="true"><em id="pwm-m1"></em></i><b id="pwm-v1">—</b></div>
+              <div class="dev-pwm-row"><span>CCP2</span><b id="pwm-p2">P3.7</b><i aria-hidden="true"><em id="pwm-m2"></em></i><b id="pwm-v2">—</b></div>
+            </div>
+            <div class="dev-card" id="dev-ccp-card">
+              <div class="dev-head"><b>CCP 捕获 / 定时器</b><span id="ccp-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-ccp-row"><span>CCP0</span><b id="ccp-p0">P1.1</b><em id="ccp-m0">—</em><b id="ccp-v0">—</b></div>
+              <div class="dev-ccp-row"><span>CCP1</span><b id="ccp-p1">P1.0</b><em id="ccp-m1">—</em><b id="ccp-v1">—</b></div>
+              <div class="dev-ccp-row"><span>CCP2</span><b id="ccp-p2">P3.7</b><em id="ccp-m2">—</em><b id="ccp-v2">—</b></div>
+            </div>
+            <div class="dev-card" id="dev-softpwm-card">
+              <div class="dev-head"><b>16 位软件 PWM</b><span id="softpwm-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>通道 <b id="softpwm-ch">CCP0</b></span><span>引脚 <b id="softpwm-pin">P1.1</b></span><span id="softpwm-period">周期 —</span><span id="softpwm-duty">占空 —</span></div>
+              <div class="dev-meta"><span id="softpwm-hz">—</span></div>
+              <div class="dev-note">软件维护的 9~16 位 PWM</div>
+            </div>
+            <div class="dev-card" id="dev-clock-card">
+              <div class="dev-head"><b>可编程时钟输出</b><span id="clock-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-ccp-row"><span>T0</span><b id="clock-p0">P3.5</b><em id="clock-m0">—</em><b id="clock-v0">—</b></div>
+              <div class="dev-ccp-row"><span>T1</span><b id="clock-p1">P3.4</b><em id="clock-m1">—</em><b id="clock-v1">—</b></div>
+              <div class="dev-ccp-row"><span>T2</span><b id="clock-p2">P3.0</b><em id="clock-m2">—</em><b id="clock-v2">—</b></div>
+              <div class="dev-ccp-row"><span>Sys</span><b id="clock-ps">P5.4</b><em id="clock-ms">—</em><b id="clock-vs">—</b></div>
+            </div>
+          </div>
+          <div class="dev-group">
+            <div class="dev-group-h">执行与存储</div>
+            <div class="dev-card">
+              <div class="dev-head"><b>风扇 / 直流电机</b><span id="motor-out" class="dev-pill is-idle">停</span></div>
+              <label class="dev-pin"><span>IN1</span><select id="motor-in1"></select></label>
+              <label class="dev-pin"><span>IN2</span><select id="motor-in2"></select></label>
+              <label class="dev-pin"><span>ENA</span><select id="motor-ena"></select></label>
+              <div class="dev-note">PWM 调速 · IN1/IN2 定向 · ENA 不接 = 两脚驱动</div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>AT24C02 掉电保存</b><span id="eeprom-out" class="dev-pill is-idle">空</span></div>
+              <label class="dev-pin"><span>SCL</span><select id="eeprom-scl"></select></label>
+              <label class="dev-pin"><span>SDA</span><select id="eeprom-sda"></select></label>
+              <div class="dev-meter" aria-hidden="true"><i id="eeprom-meter"></i></div>
+              <div class="dev-row">
+                <span class="dev-note" id="eeprom-note">0 / 256 字节</span>
+                <button id="eeprom-clear" class="ghost" type="button">清空</button>
+              </div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>LM358 电压表</b><span id="dac-v" class="dev-pill">0.00 V</span></div>
+              <div class="dev-meter" aria-hidden="true"><i id="dac-meter"></i></div>
+              <div class="dev-meta"><span>P2.1 PWM</span><span>占空比 <b id="dac-duty">0.0%</b></span><span>低通平均</span></div>
+            </div>
+          </div>
+          <div class="dev-group">
+            <div class="dev-group-h">扩展模块</div>
+            <div class="dev-card">
+              <div class="dev-head"><b>74HC595 点阵</b><span class="dev-tag">8×8</span></div>
+              <div class="dev-meta"><span>SER <b>P3.4</b></span><span>RCLK <b>P3.5</b></span><span>SRCLK <b>P3.6</b></span><span>P0 行选低有效</span></div>
+            </div>
+            <div class="dev-card">
+              <div class="dev-head"><b>红外遥控</b><span id="ir-out" class="dev-pill">NEC</span></div>
+              <div class="dev-btn-grid">
+                <button class="ghost" type="button" data-ir="45">电源</button>
+                <button class="ghost" type="button" data-ir="46">音量+</button>
+                <button class="ghost" type="button" data-ir="47">静音</button>
+                <button class="ghost" type="button" data-ir="44">数字1</button>
+              </div>
+              <div class="dev-meta"><span>P3.2</span><span>NEC</span><span>轮询 / 定时器</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel ports-panel">
+        <div class="panel-h">
+          <span class="idx">04</span><h2>端口监视</h2><span class="sp"></span>
+        </div>
+        <div id="ports" class="ports"></div>
+        <div class="ports-legend">● 1　○ 0</div>
+      </div>
+      <div class="panel sfr-panel">
+        <div class="panel-h">
+          <span class="idx">05</span><h2>寄存器</h2><span class="sp"></span>
+        </div>
+        <div id="sfr" class="sfr"><div class="sfr-empty">运行后显示 TMOD / TCON / IE 等寄存器的值和每一位</div></div>
+      </div>
+      <div class="panel watch-panel">
+        <div class="panel-h">
+          <span class="idx">06</span><h2>变量监视</h2><span class="sp"></span>
+        </div>
+        <div id="watch" class="watch"></div>
+        <div class="watch-add">
+          <input id="watch-input" type="text" placeholder="输入变量名，回车加入监视" spellcheck="false" aria-label="添加监视变量">
+          <button id="btn-watch-add" class="ghost" type="button" title="把输入的变量加入监视列表">＋</button>
+        </div>
+      </div>
+      <div class="panel console-panel">
+        <div class="panel-h">
+          <span class="idx">07</span><h2>控制台</h2><span class="sp"></span>
+          <button id="btn-clear" class="ghost">清空</button>
+        </div>
+        <div id="console"></div>
+      </div>
+    </aside>
+    <div class="hw-view" id="board-hw-view">
+      <iframe id="hw-frame" title="51 单片机硬件虚拟实验室" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <!-- ==================== 页面 3：电路实验台（实验台 / 画板模拟 / 参数计算器 / 自测练习） ==================== -->
+  <section class="page page-circuit" id="page-circuit">
+    <div class="circuit-bar">
+      <div class="seg seg-sm" id="circuit-tabs" role="tablist" aria-label="电路实验台工具">
+        <button type="button" role="tab" data-view="lab" class="on">电路实验台</button>
+        <button type="button" role="tab" data-view="ban">面包板</button>
+        <button type="button" role="tab" data-view="eda">画板模拟</button>
+        <button type="button" role="tab" data-view="calc">参数计算器</button>
+        <button type="button" role="tab" data-view="quiz">自测练习</button>
+      </div>
+      <span class="sp"></span>
+    </div>
+    <div class="hw-view" id="lab-hw-view">
+      <iframe id="lab-frame" title="51 单片机电路实验台" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <!-- ==================== 页面 3：时序图 ==================== -->
+  <section class="page page-scope" id="page-scope">
+    <div class="panel scope-panel">
+      <div class="panel-h">
+        <span class="idx">07</span>
+        <h2>时序图 · 逻辑分析仪</h2>
+        <span class="hint" id="scope-hint"></span>
+        <span class="sp"></span>
+        <div class="seg" id="scope-span" role="group" aria-label="时间窗口">
+          <button type="button" data-ms="0" class="on">全程</button>
+          <button type="button" data-ms="200">200 ms</button>
+          <button type="button" data-ms="1000">1 s</button>
+          <button type="button" data-ms="5000">5 s</button>
+        </div>
+        <div class="seg seg-sm" id="scope-zoom" role="group" aria-label="横向缩放" title="放大后波形变宽，用下面的横向滚动条左右查看；1× = 每毫秒 1 像素">
+          <button type="button" data-zoom="0" class="on">适应</button>
+          <button type="button" data-zoom="1">1×</button>
+          <button type="button" data-zoom="4">4×</button>
+          <button type="button" data-zoom="16">16×</button>
+        </div>
+      </div>
+      <div class="scope-body">
+        <div class="scope-scroll" id="scope-scroll">
+          <div class="scope-spacer" id="scope-spacer"></div>
+          <canvas id="scope" aria-label="引脚电平时序图" title="单击放 A 光标，再点一下放 B 光标量时间差，双击清除；移动鼠标可读任意时刻的端口值"></canvas>
+        </div>
+        <div class="scope-empty" id="scope-empty">
+          <b>还没有波形</b>
+          <span>点上面的「运行」或按 F5，这里会记下这一次运行的全部引脚变化</span>
+          <span>下次点「运行」自动清空重画；暂停后继续算同一次运行</span>
+        </div>
+      </div>
+      <div class="scope-foot">
+        <span id="scope-info">——</span>
+        <span class="sp"></span>
+        <span class="scope-btns">
+          <button id="btn-scope-png" class="ghost" type="button" title="把当前波形存成图片">导出 PNG</button>
+          <button id="btn-scope-csv" class="ghost" type="button" title="把本次运行的全部电平变化存成表格">导出 CSV</button>
+        </span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 开发板卡片：在“写代码”和“开发板”两个页面之间整块搬动 -->
+<div class="panel board-panel" id="board-card">
+  <div class="panel-h">
+    <span class="idx">03</span>
+    <h2>虚拟开发板</h2>
+    <span class="sp"></span>
+    <button id="btn-bounce" class="ghost" title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
+    <button id="btn-sound" class="ghost">声音 关</button>
+    <button id="btn-lcd" class="ghost" title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
+    <button id="btn-nrf" class="ghost" title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
+    <button id="btn-zoom" class="ghost">放大看板</button>
+  </div>
+  <div class="board-stage" id="board-wrap">
+    <div id="board"></div>
+    <div class="reticle" id="reticle" aria-hidden="true">
+      <span class="corner tl"></span>
+      <span class="corner tr"></span>
+      <span class="corner bl"></span>
+      <span class="corner br"></span>
+      <span class="reticle-label" id="reticle-label"></span>
+    </div>
+  </div>
+  <div id="board-tip" class="board-tip">悬停元件看引脚说明</div>
+</div>
+
+<input id="file-input" type="file" multiple accept=".c,.h,.inc,.txt,text/plain" hidden>
+
+<div class="dlg-mask" id="dlg" aria-hidden="true">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h3 id="dlg-title">新建文件</h3>
+    <p id="dlg-msg" class="dlg-msg"></p>
+    <input id="dlg-input" type="text" spellcheck="false" autocomplete="off">
+    <div class="dlg-f">
+      <button id="dlg-cancel" class="ghost" type="button">取消</button>
+      <button id="dlg-ok" class="play sm" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-chip" aria-hidden="true">
+  <div class="dlg dlg-chip" role="dialog" aria-modal="true" aria-labelledby="chip-dlg-title">
+    <h3 id="chip-dlg-title">切换芯片</h3>
+    <p id="chip-dlg-msg" class="dlg-msg"></p>
+    <div class="chip-switch" id="chip-switch"></div>
+    <div class="dlg-f">
+      <button id="chip-cancel" class="ghost" type="button">取消</button>
+      <button id="chip-copy" class="ghost" type="button">复制源码并新建</button>
+      <button id="chip-new" class="play sm" type="button">新建空白工程</button>
+    </div>
+    <p class="chip-preview-entry">
+      <button id="chip-preview-link" type="button">先只读试用这颗芯片，不改工程</button>
+    </p>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-chip-diff" aria-hidden="true">
+  <div class="dlg dlg-chip-diff" role="dialog" aria-modal="true" aria-labelledby="chip-diff-title">
+    <h3 id="chip-diff-title">迁移预检</h3>
+    <p id="chip-diff-msg" class="dlg-msg"></p>
+    <div class="chip-diff-sum" id="chip-diff-sum"></div>
+    <ul class="chip-diff-list" id="chip-diff-list"></ul>
+    <div class="dlg-f">
+      <button id="chip-diff-cancel" class="ghost" type="button">取消</button>
+      <button id="chip-diff-go" class="play sm" type="button">复制并新建</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-slots" aria-hidden="true">
+  <div class="dlg dlg-slots" role="dialog" aria-modal="true" aria-labelledby="slots-title">
+    <h3 id="slots-title">工程槽位</h3>
+    <p class="dlg-msg">切换会先保存当前工程；每个槽位保留自己的芯片和源码。</p>
+    <div class="slot-list" id="slot-list"></div>
+    <div class="dlg-f slot-foot">
+      <input id="slot-name" class="slot-name" type="text" maxlength="40" placeholder="槽位名称">
+      <button id="slot-new" class="play sm" type="button">存入新槽位</button>
+      <button id="slot-close" class="ghost" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="chip-preview" id="chip-preview" role="dialog" aria-modal="true" aria-labelledby="chip-preview-name" hidden aria-hidden="true">
+  <div class="chip-preview-head">
+    <div class="chip-preview-title">
+      <b id="chip-preview-name">STC15F2K60S2</b>
+      <span>只读试用 · 当前工程仍是 <i id="chip-preview-cur">STC89C52RC</i>，这里不会保存任何修改</span>
+    </div>
+    <div class="chip-preview-acts">
+      <button id="chip-preview-run" class="play sm" type="button">运行</button>
+      <button id="chip-preview-stop" class="ghost" type="button" disabled>停止</button>
+      <button id="chip-preview-exit" class="ghost" type="button">退出试用</button>
+    </div>
+  </div>
+  <iframe id="chip-preview-frame" title="只读试用引脚板"></iframe>
+</div>
+
+<div class="dlg-mask" id="dlg-new" aria-hidden="true">
+  <div class="dlg dlg-item" role="dialog" aria-modal="true" aria-labelledby="dlg-new-title">
+    <h3 id="dlg-new-title">在分组中新建文件</h3>
+    <div class="item-body">
+      <ul class="item-types" id="item-types" role="listbox" aria-label="文件类型">
+        <li data-ext="c" class="on"><b>C</b><span>C 源文件（.c）</span></li>
+        <li data-ext="h"><b>H</b><span>头文件（.h）</span></li>
+        <li data-ext="txt"><b>·</b><span>文本文件（.txt）</span></li>
+      </ul>
+      <div class="item-fields">
+        <label class="item-row"><i>类型</i><input id="item-type-name" type="text" readonly></label>
+        <label class="item-row"><i>名称</i><input id="item-name" type="text" spellcheck="false" autocomplete="off"></label>
+        <label class="item-row"><i>位置</i><select id="item-group"></select></label>
+        <p class="dlg-msg" id="item-msg"></p>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <button id="item-cancel" class="ghost" type="button">取消</button>
+      <button id="item-ok" class="play sm" type="button">创建</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-keys" aria-hidden="true">
+  <div class="dlg dlg-keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
+    <h3 id="keys-title">快捷键</h3>
+    <div class="keys">
+      <kbd>F5</kbd><span>运行 / 暂停（Ctrl + Enter 同效）</span>
+      <kbd>F9</kbd><span>在当前行切换断点</span>
+      <kbd>F10</kbd><span>单步越过</span>
+      <kbd>F11</kbd><span>单步进入</span>
+      <kbd>Shift + F11</kbd><span>跳出当前函数</span>
+      <kbd>F12</kbd><span>跳转到定义（Ctrl + 点击也行）</span>
+      <kbd>Ctrl + F</kbd><span>查找 / 替换</span>
+      <kbd>Ctrl + Z / Y</kbd><span>撤销 / 重做</span>
+      <kbd>Ctrl + /</kbd><span>整行注释切换</span>
+      <kbd>Tab / Shift + Tab</kbd><span>缩进 / 反缩进（可多行）</span>
+      <kbd>Ctrl + S</kbd><span>写回磁盘（仅在打开文件夹时）</span>
+      <kbd>7 8 9 0</kbd><span>开发板页：按 K1~K4 独立按键</span>
+      <kbd>Q W E R …</kbd><span>开发板页：4×4 矩阵键盘（QWER / ASDF / ZXCV / 1234）</span>
+      <kbd>Esc</kbd><span>关闭查找栏 / 退出全屏看板</span>
+    </div>
+    <div class="dlg-f">
+      <button id="keys-close" class="ghost" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*__VM__*/
+</script>
+<script>
+/*__HW__*/
+</script>
+<div class="dlg-mask" id="dlg-snap" aria-hidden="true">
+  <div class="dlg dlg-item" role="dialog" aria-modal="true" aria-labelledby="snap-title">
+    <h3 id="snap-title">工程快照</h3>
+    <p class="dlg-msg">快照保存在当前浏览器里，最多 8 个；换电脑或换浏览器请用「保存工程」导出文件。</p>
+    <div class="snap-save">
+      <input id="snap-name" type="text" placeholder="快照名称，例如：定时器秒表完成版" maxlength="40">
+      <button id="snap-save" type="button">保存当前工程</button>
+    </div>
+    <div class="snap-list" id="snap-list"></div>
+    <div class="dlg-f"><button id="snap-close" type="button">关闭</button></div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-upd" aria-hidden="true">
+  <div class="dlg dlg-upd" role="dialog" aria-modal="true" aria-labelledby="upd-title">
+    <h3 id="upd-title">检查更新</h3>
+    <div class="upd-rows">
+      <div class="upd-row"><i>当前版本</i><b id="upd-cur">—</b></div>
+      <div class="upd-row"><i>最新版本</i><b id="upd-new">检查中…</b></div>
+    </div>
+    <p class="upd-state" id="upd-state">正在连接更新服务器…</p>
+    <p class="upd-note" id="upd-note" hidden></p>
+    <div class="dlg-f">
+      <button id="upd-close" class="ghost" type="button">关闭</button>
+      <button id="upd-recheck" class="ghost" type="button">重新检查</button>
+      <button id="upd-download" class="play sm" type="button" hidden>去下载</button>
+    </div>
+  </div>
+</div>
+
+<div class="ios-toast" id="ios-toast" role="status" aria-live="polite" hidden>
+  <span class="ios-toast-ic" aria-hidden="true">✓</span>
+  <span class="ios-toast-text" id="ios-toast-text"></span>
+</div>
+
+<div class="src-menu" id="src-menu" role="menu" aria-label="当前工程的操作" hidden></div>
+
+<div class="update-toast" id="update-toast" hidden>
+  <span class="update-text">新版本已准备好，刷新后启用。</span>
+  <button type="button" id="update-now">刷新</button>
+  <button type="button" id="update-later" aria-label="稍后再说">×</button>
+</div>
+
+<script>
+/*__ENCODING__*/
+/*__DIAG__*/
+/*__LESSONS__*/
+/*__DESKTOP_MENU__*/
+/*__TOOLCHAIN__*/
+/*__APP__*/
+</script>
+</body>
+</html>

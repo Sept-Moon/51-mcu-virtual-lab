@@ -1,0 +1,14 @@
+.probe/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地验收脚本、截图和一次性审计产物
+_audit/
+_*_audit/
+_enc_fixtures/
+_enc_live/

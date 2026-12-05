@@ -1,0 +1,103 @@
+{
+  "name": "51-mcu-virtual-lab",
+  "version": "2.3.2",
+  "private": true,
+  "main": "desktop/main.js",
+  "description": "51 单片机虚拟实验台：纯前端、零依赖、可离线的单页 IDE",
+  "keywords": [
+    "8051",
+    "stc89c52",
+    "c51",
+    "simulator",
+    "ide",
+    "education",
+    "offline"
+  ],
+  "license": "MIT",
+  "author": "邵宇豪",
+  "scripts": {
+    "build": "python build.py",
+    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js",
+    "test:desktop": "node test-desktop.js",
+    "test:lessons": "node test-lessons.js",
+    "test:lesson-ui": "node tools/check-lesson-uart2-spi-ui.js && node tools/check-lesson-softpwm-ui.js && node tools/check-lesson-pca-capture-ui.js && node tools/check-lesson-uart9-ui.js && node tools/check-lesson-pca-compare-ui.js && node tools/check-lesson-spi-wcol-ui.js && node tools/check-lesson-uart2-parity-ui.js && node tools/check-lesson-run-ui.js",
+    "test:lesson-run": "node tools/check-lesson-run-ui.js",
+    "test:softkeys-ui": "node tools/check-softkeys-ui.js",
+    "test:softpwm-lesson-ui": "node tools/check-lesson-softpwm-ui.js",
+    "test:pca-capture-ui": "node tools/check-lesson-pca-capture-ui.js",
+    "test:uart9-lesson-ui": "node tools/check-lesson-uart9-ui.js",
+    "test:pca-compare-ui": "node tools/check-lesson-pca-compare-ui.js",
+    "test:spi-wcol-ui": "node tools/check-lesson-spi-wcol-ui.js",
+    "test:uart2-parity-ui": "node tools/check-lesson-uart2-parity-ui.js",
+    "test:chip-ui": "node tools/check-chip-ui.js",
+    "test:lvd": "node tools/check-lvd-ui.js",
+    "test:adc-pwm": "node tools/check-adc-pwm-ui.js",
+    "test:ccp-ui": "node tools/check-ccp-ui.js",
+    "test:uart2-spi": "node tools/check-uart2-spi-ui.js",
+    "test:batch3": "node tools/check-stc15-batch3-ui.js",
+    "test:export-ui": "node tools/check-export-ui.js",
+    "test:chip-preview": "node tools/check-chip-preview-ui.js",
+    "test:chip-diff": "node tools/check-chip-diff-ui.js",
+    "test:slots": "node tools/check-slots-ui.js",
+    "lint": "eslint src",
+    "desktop": "electron .",
+    "dist:portable": "electron-builder --win portable --x64 --publish never",
+    "dist:installer": "electron-builder --win nsis --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "shots": "node tools/shots.js",
+    "shots:desktop": "node tools/shots-desktop.js",
+    "release:local": "npm run build && npm run lint && npm test && npm run test:desktop && npm run dist:win",
+    "verify": "node tools/verify.js"
+  },
+  "build": {
+    "appId": "com.syh.c51lab",
+    "productName": "51实验台",
+    "artifactName": "51Lab-${version}-${os}-${arch}.${ext}",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "hardware.html",
+      "icon.svg",
+      "manifest.webmanifest",
+      "sw.js",
+      "desktop/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "51Lab-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "51实验台"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^8.57.1",
+    "puppeteer": "^25.18.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
