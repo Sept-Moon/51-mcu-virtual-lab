@@ -10527,11 +10527,14 @@ window.addEventListener('message', function (e) {
   function paintChipLabels() {
     var core = boardCore();
     var sub = $('pin-chip-sub');
-    if (sub) sub.textContent = core.name + ' · ' + (core.clockHz / 1e6).toFixed(0) + 'MHz · 5V';
+    if (sub) sub.textContent = core.name + ' · ' + (core.clockHz / 1e6).toFixed(0) + 'MHz · 5V'
+      + (core.package ? ' · ' + core.package : '');
     var brand = $('chip-silk-brand');
     if (brand) brand.textContent = core.name.slice(0, 3).toUpperCase();
     var silk = $('chip-silk-name');
-    if (silk) silk.textContent = core.name + ' 40I-PDIP';
+    if (silk) silk.textContent = core.name + (core.package
+      ? ' · ' + core.package + (core.preview ? ' 预览' : '')
+      : ' 40I-PDIP');
   }
   function postHost(msg) {
     if (window.parent && window.parent !== window) {

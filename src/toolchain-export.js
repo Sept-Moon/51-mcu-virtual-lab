@@ -80,6 +80,26 @@
         + '或把该头文件复制到 `C51\\INC`。',
       sdccHint: 'SDCC 包附带 `include/STC12C5A60S2.H` 和 `include/STC12.H`，按芯片资料中的寄存器地址表提供 STC12 扩展 SFR 与常用位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC12C5A60S2.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
+    },
+    stc8a8k64s4a12: {
+      id: 'stc8a8k64s4a12',
+      name: 'STC8A8K64S4A12',
+      device: 'STC8A8K64S4A12',
+      vendor: 'STC',
+      cpu: 'IRAM(0-0xFF) XRAM(0-0x1FFF) IROM(0-0xFFFF) CLOCK(12000000)',
+      registerFile: 'STC8A8K64S4A12.H',
+      includePath: '.\\include',
+      startup: '"LIB\\STARTUP.A51" ("Standard 8051 Startup Code")',
+      rom: 0xFFFF,
+      xram: 0x1FFF,
+      flash: '64 KB',
+      sram: '8 KB XRAM + 256 B IRAM',
+      downloader: '串口下载工具',
+      compatHeader: false,
+      exportable: false,
+      keilHint: '2.3.9 是 STC8A8K64S4A12 的可切换预览版，工程导出暂未开放；'
+        + '当前版本只提供内置运行、P0~P7 寄存器读写、T0/T1/T2 和 UART1 预览。',
+      sdccHint: '2.3.9 预览版暂不生成 SDCC 工程；后续版本会补 STC8A8K64S4A12 头文件和导出配置。'
     }
   };
 
@@ -697,6 +717,9 @@
     if (!files.length) throw new Error('工程里没有可导出的 .c / .h / .inc / .s / .asm / .a51 文件');
     var base = safeBase(snapshot && snapshot.name);
     var chip = chipProfile(snapshot && snapshot.chipId);
+    if (chip.exportable === false) {
+      throw new Error(chip.name + ' 目前是预览芯片，工程导出将在后续版本提供');
+    }
     if (kind === 'keil') {
       var keilFiles = [
         { name: base + '.uvproj', content: keilProject(snapshot, base, chip) },

@@ -1,0 +1,168 @@
+/* 2.3.9 STC8 切芯预览验收：
+   第四颗芯片能新建、能跑 P4/UART1、引脚板标 LQFP64 预览，导出被明确拦下。 */
+const puppeteer = require('puppeteer');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const ROOT = path.join(__dirname, '..');
+const URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
+const OUT = path.join(ROOT, 'docs', 'screenshots');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0;
+
+function ok(cond, msg) {
+  if (!cond) throw new Error('FAIL: ' + msg);
+  pass++;
+  console.log('PASS ' + msg);
+}
+
+async function setCode(page, src) {
+  await page.evaluate(s => {
+    const el = document.getElementById('code');
+    el.value = s;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, src);
+  await sleep(320);
+}
+
+async function chooseChip(page, chipId) {
+  await page.click('#chip-btn');
+  await sleep(180);
+  await page.click('#chip-menu .chip-opt[data-chip-id="' + chipId + '"]');
+  await sleep(320);
+}
+
+(async () => {
+  const browser = await puppeteer.launch({ headless: 'new' });
+  const errors = [];
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    page.on('console', m => {
+      if (m.type() !== 'error') return;
+      const t = m.text();
+      if (t.indexOf('manifest.webmanifest') >= 0 || t.indexOf('ERR_FAILED') >= 0) return;
+      errors.push('console: ' + t);
+    });
+
+    await page.goto(URL, { waitUntil: 'load' });
+    await page.waitForSelector('#code', { timeout: 15000 });
+    await sleep(500);
+
+    await chooseChip(page, 'stc8a8k64s4a12');
+    const dialog = await page.evaluate(() => ({
+      open: document.getElementById('dlg-chip').classList.contains('on'),
+      title: document.getElementById('chip-dlg-title').textContent,
+      body: document.getElementById('chip-dlg-msg').textContent,
+      all: document.getElementById('dlg-chip').textContent
+    }));
+    ok(dialog.open, 'STC8 切芯弹窗已打开');
+    ok(/STC8A8K64S4A12/.test(dialog.title + dialog.body), '弹窗写明目标芯片是 STC8A8K64S4A12');
+    ok(/只读试用/.test(dialog.all), '弹窗保留只读试用入口');
+    const menuText = await page.$eval('#chip-menu .chip-opt[data-chip-id="stc8a8k64s4a12"]', el => el.textContent);
+    ok(/STC8A8K64S4A12/.test(menuText) && /预览/.test(menuText), '芯片菜单标明预览：' + menuText);
+
+    await page.click('#chip-new');
+    await sleep(800);
+    const created = await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('c51lab.project.v1.free') || 'null');
+      return {
+        chip: p && p.chipId,
+        name: p && p.name,
+        value: document.getElementById('chip-select').value,
+        label: document.getElementById('chip-btn-label').textContent,
+        status: document.getElementById('status').textContent,
+        statusError: document.getElementById('status').classList.contains('error'),
+        build: document.getElementById('build-log').textContent,
+        dialogOpen: document.getElementById('dlg-chip').classList.contains('on')
+      };
+    });
+    ok(created.chip === 'stc8a8k64s4a12', '新建工程 chipId 是 STC8');
+    ok(created.value === 'stc8a8k64s4a12' && created.label === 'STC8A8K64S4A12',
+      '下拉与自绘按钮都显示 STC8A8K64S4A12');
+    ok(!created.dialogOpen, '新建后切芯弹窗已收起');
+    ok(!created.statusError, '新建 STC8 空白工程不是编译失败：' + created.status);
+    ok(/空白工程/.test(created.build), '空白工程构建日志给出下一步提示，不冒充编译结果');
+
+    // 引脚板：40 脚预览板仍只画 P0~P3，但丝印和副标题要标 LQFP64 预览
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(300);
+    await page.click('#board-view-tabs button[data-view="pin"]');
+    await sleep(1200);
+    const hwFrame = page.frames().find(f => /hardware\.html\?/.test(f.url()) && /pindemo/.test(f.url()));
+    ok(!!hwFrame, 'STC8 引脚板 iframe 已加载');
+    const hw = await hwFrame.evaluate(() => ({
+      chipId: window.__pin.state().chipId,
+      sub: document.getElementById('pin-chip-sub').textContent,
+      silk: document.getElementById('chip-silk-name').textContent
+    }));
+    ok(hw.chipId === 'stc8a8k64s4a12', '引脚板 iframe 收到 STC8 chipId');
+    ok(/STC8A8K64S4A12/.test(hw.sub) && /LQFP64/.test(hw.sub), '引脚板副标题带 STC8A8K64S4A12 与 LQFP64：' + hw.sub);
+    ok(/STC8A8K64S4A12 · LQFP64/.test(hw.silk) && /预览/.test(hw.silk), '芯片丝印标明 LQFP64 预览：' + hw.silk);
+    await page.screenshot({ path: path.join(OUT, 'chip8-pin-preview.png') });
+
+    // 回 IDE，导出必须被拦下，且不弹确认框
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(150);
+    const clicked = await page.evaluate(() => {
+      const b = Array.from(document.querySelectorAll('#src-menu button'))
+        .find(x => x.textContent.indexOf('导出 C51 工程') >= 0);
+      if (!b) return false;
+      b.click();
+      return true;
+    });
+    ok(clicked, '找到导出 C51 工程菜单');
+    await sleep(350);
+    const exported = await page.evaluate(() => ({
+      dialog: document.getElementById('dlg').classList.contains('on'),
+      log: document.getElementById('console').innerText
+    }));
+    ok(!exported.dialog, 'STC8 导出不弹确认框');
+    ok(/预览版/.test(exported.log) && /工程导出将在后续版本提供/.test(exported.log),
+      '控制台明确说明预览版暂不导出工程');
+
+    // 跑一段最简程序：P4 可写，UART1 方式 1 用 T1 发 S
+    await setCode(page, [
+      'sbit LED = P4^0;',
+      'void main(){',
+      '  P4=0xFE;',
+      '  SCON=0x50;',
+      '  AUXR=0x00;',
+      '  TMOD=0x20;',
+      '  TH1=0xFD;',
+      '  TR1=1;',
+      '  while(1){ SBUF=\'S\'; while(!TI); TI=0; }',
+      '}'
+    ].join('\n'));
+    await page.click('#btn-run');
+    await sleep(1600);
+    await page.click('#bottom-tabs button[data-tab="serial"]');
+    await sleep(500);
+    const run = await page.evaluate(() => ({
+      status: document.getElementById('status').textContent,
+      serial: document.getElementById('serial-out').textContent,
+      problems: !document.getElementById('build-problems').hidden,
+      build: document.getElementById('build-log').textContent,
+      log: document.getElementById('console').innerText
+    }));
+    ok(/运行中/.test(run.status), 'STC8 程序进入运行中：' + run.status);
+    ok(!run.problems, 'STC8 程序没有编译问题');
+    ok(run.serial.indexOf('S') >= 0, 'UART1 从 SBUF 发出 S，串口监视器收到');
+    ok(!/编译失败/.test(run.log), '控制台没有编译失败');
+    ok(/Build target 'STC8A8K64S4A12'/.test(run.build),
+      '编译日志的 Build target 是 STC8A8K64S4A12');
+    await page.screenshot({ path: path.join(OUT, 'chip8-run-serial.png') });
+
+    ok(errors.length === 0, '全程无页面错误' + (errors.length ? '：' + errors.join(' | ') : ''));
+    console.log('\nSTC8 切芯预览验收：' + pass + ' 项全过');
+  } catch (e) {
+    console.error('\n' + e.message);
+    if (errors.length) console.error(errors.join('\n'));
+    process.exitCode = 1;
+  } finally {
+    await browser.close();
+  }
+})();

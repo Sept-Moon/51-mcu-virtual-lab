@@ -1,5 +1,51 @@
 # 更新记录
 
+## 2.3.9 — 2026-12-05（STC8A8K64S4A12 可切换预览：核表 + P0～P7 + T0/T1/T2 + UART1）
+
+这一版把 STC8A8K64S4A12 接成第四颗可选芯片，但只开「可切换预览」：能新建 STC8 工程、跑 P0～P7、T0/T1/T2 和 UART1，能在 40 脚预览板上看 LQFP64 丝印与串口；工程导出暂不开放。讲义不新增。
+
+### 芯片核表
+
+- `src/vm.js` 新增 `STC8A8K64S4A12_CORE`，注册为 `stc8a8k64s4a12`：12 MHz、`usPerCycle=1/12`、`package='LQFP64'`、`preview=true`、`exportable=false`、`auxrReset=0x01`。
+- 资源口径：64 KB Flash、8 KB XRAM、256 B IRAM；SFR 表补 P4～P7、`AUXR`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L` 与 P0M0/P0M1～P7M0/P7M1。
+- `AUXR` 复位 `0x01`，即 `S1ST2=1`，UART1 默认选 T2；`T0x12`、`T1x12`、`UART_M0x6`、`S1ST2`、`T2R`、`T2x12`、`ET2`、`T2IF` 等是教学位别名，真芯片的 AUXR/IE2/AUXINTIF 不可位寻址，注释已写明。
+
+### GPIO 与定时器
+
+- 端口读写从 P0～P3 扩到 P0～P7：`P4_0`、`P7_7`、`sbit LED = P4^0;` 都能用；P4～P7 复位为 `0xFF`，只在 SFR 层存在，40 脚预览板不画。
+- T0/T1 模式 0 改为 **16 位自动重装**，新增 `timerAuto16()` 只对 STC8 生效；经典 89C52 仍是 13 位，`test.js` 的 13 位溢出断言不变。
+- T2 为 16 位自动重装：运行位 `AUXR.T2R`、计数/定时 `AUXR.3`、速度 `AUXR.T2x12`；溢出置 `AUXINTIF.T2IF`，使能 `IE2.ET2`，向量 **12**；时钟输出 `T2CLKO` 在 P1.3。
+- T0CLKO 在 P3.5，T1CLKO 在 P3.4；`toggleOutputPin` 的端口正则从 P0～P5 扩到 P0～P7。
+
+### UART1
+
+- 方式 0：`UART_M0x6=0` 为 `SYSclk/12`，`=1` 为 **`SYSclk/2`**（不是 STC12 的 `/6`）；方式 2 为 `SYSclk/64`，`SMOD=1` 时 `/32`。
+- 方式 1/3：`AUXR.S1ST2=1` 走 T2，要求 `T2R=1`，公式 `SYSclk / (T2x12 ? 1 : 12) / (65536 - reload) / 4`；`S1ST2=0` 走 T1。
+- 12 MHz 下 T1 方式 2、`TH1=0xFD` 实际 10416.67 bps；T2 12T、重装 `0xFFE6` 约 9615.38 bps。`test-chip8.js` 按真实公式断言 10417 / 9615。
+- `S1ST2=1` 但 T2 停止时 `serialBaud()` 返回 0，最终回退 9600 发帧；这是预览版教学兜底，与真芯片「T2 停则无波特率」不同，已写进芯片文档。
+
+### 切芯与导出边界
+
+- `src/app.js` 的 `chipSubtitle()` 给预览芯片追加「· 预览」；`coreNameSet()` 扩到 P0～P7。
+- `confirmExportToolchain()` 在 `chip.exportable === false` 时直接记录错误并返回，不弹确认框；提示「2.3.9 预览版，内置运行和引脚预览可用，工程导出将在后续版本提供」。
+- `src/toolchain-export.js` 补 STC8 profile（`rom 0xFFFF`、`xram 0x1FFF`、`flash 64 KB`、`sram 8 KB XRAM + 256 B IRAM`、`exportable:false`）；`build()` 在预览芯片上抛错，避免未知 `chipId` 静默回退 89C52。
+- `src/hardware.html` 的芯片丝印按 `core.package` 显示 `STC8A8K64S4A12 · LQFP64 预览`，引脚板副标题追加 `· LQFP64`；引脚板仍只渲染 40 脚 P0～P3。
+
+### 回归与构建
+
+- 新增 `test-chip8.js` 48 项：核表、复位、P0～P7/位寻址、T0/T1 模式 0 自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、导出边界；已接入 `npm test`。
+- 新增 `tools/check-chip8-ui.js` 22 项真实浏览器验收：菜单预览标记、新建 STC8 空白工程、LQFP64 预览丝印、导出拦截、P4 写入与 UART1 发 `S`、Build target 显示 STC8；已接入 `npm run test:ui`。
+- 既有 `test.js` 135、`test-chip.js` 156、`test-chip12.js` 117、`test-timing.js` 13、`test-lessons.js` 164 保持通过；`test-ui.js` 的芯片下拉断言从 3 项改为 4 项。
+- `python build.py` 重建 `index.html` 982.8 KB、`hardware.html` 704.1 KB，构建戳 `12-05 20:41`；页面 meta 描述同步为四颗芯片。
+- `sw.js` 缓存升到 `c51lab-v53`，版本号 2.3.9。
+- 本地已生成 Windows 双包（未推送）：`51Lab-2.3.9-win-x64.exe` 110,899,703 B，SHA-256 `956bc662…`；`51Lab-Setup-2.3.9-x64.exe` 121,874,957 B，SHA-256 `b623f66e…`。
+
+### 还没做
+
+- STC8 的 ADC、PCA/PWM、SPI、UART2、比较器、EEPROM、看门狗未接入；C51 / SDCC 导出暂不开放。
+- P4～P7 只在 SFR 层，不能在 40 脚预览板上接线观察。
+- UART1 的接收溢出、帧错误 FE、逐位发送时间沿用通用串口模型；T2 停止时的 9600 兜底是预览版简化。
+
 ## 2.3.8 — 2026-12-05（时序内核校准：1 µs 语句耗时 + UART 逐位帧 + 串口波形泳道）
 
 这一版不再让程序时间以 50 µs 为网格跳动：每条语句按类型记一笔微秒级耗时，串口 1/2 也改成按波特率逐位排帧，`TI` / `S2TI` 到停止位结束才置位。示波器新增 `U1 TX` / `U2 TX` 两条发送泳道。讲义、芯片种类和既有 29 讲内容不变。

@@ -84,7 +84,7 @@ function pumpTo(vm, ms) {
 /* ---------- 1. 核表边界 ---------- */
 const core = C51.cores[CHIP];
 ok(!!core && core.name === 'STC12C5A60S2', '核表里有 STC12C5A60S2');
-ok(C51.coreList.length === 3 && C51.resolveCore(CHIP).id === CHIP, '注册表共三颗芯片，能按 id 解析');
+ok(C51.coreList.length === 4 && C51.resolveCore(CHIP).id === CHIP, '注册表共四颗芯片，能按 id 解析');
 ok(core.clockHz === 12000000 && core.usPerCycle === 1, '按 12 MHz、复位 12T 建模');
 ok(core.ports.join(',') === 'P0,P1,P2,P3', '端口只有 P0~P3（40 脚板）');
 ok(core.timers.T0.divBit === 0x80 && core.timers.T1.divBit === 0x40, 'T0x12/T1x12 位对应 AUXR.7/6');

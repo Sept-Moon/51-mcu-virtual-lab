@@ -129,9 +129,9 @@ try {
   }
   console.log('初始渲染 30 帧无异常');
 
-  /* 芯片下拉：三项、默认 89C52，切芯选项来自 C51.coreList */
+  /* 芯片下拉：四项、默认 89C52，切芯选项来自 C51.coreList */
   const chipSel = registry['chip-select'];
-  if (!chipSel || chipSel.children.length !== 3) {
+  if (!chipSel || chipSel.children.length !== 4) {
     console.log('FAIL 芯片下拉选项数量=' + (chipSel ? chipSel.children.length : '无'));
     process.exit(1);
   }
@@ -141,7 +141,7 @@ try {
   const chipBtn = registry['chip-btn'];
   const chipMenu = registry['chip-menu'];
   const chipLabel = registry['chip-btn-label'];
-  if (!chipBtn || !chipMenu || chipMenu.children.length !== 3) {
+  if (!chipBtn || !chipMenu || chipMenu.children.length !== 4) {
     console.log('FAIL 自绘芯片菜单未渲染');
     process.exit(1);
   }
@@ -149,7 +149,7 @@ try {
     console.log('FAIL 芯片按钮文案=' + (chipLabel ? chipLabel.textContent : '无'));
     process.exit(1);
   }
-  console.log('芯片下拉 OK（3 项，默认 STC89C52RC，自绘菜单已渲染）');
+  console.log('芯片下拉 OK（4 项，默认 STC89C52RC，自绘菜单已渲染）');
 
   /* 模拟点击运行 */
   registry['btn-run'].onclick();

@@ -64,7 +64,7 @@ async function chooseChip(page, id) {
       menuHidden: document.getElementById('chip-menu').hidden
     };
   });
-  assert(initial.options.length === 3, '芯片下拉有 3 个选项：' + initial.options.map(o => o[1]).join(' / '));
+  assert(initial.options.length === 4, '芯片下拉有 4 个选项：' + initial.options.map(o => o[1]).join(' / '));
   assert(initial.value === 'stc89c52rc', '默认芯片是 stc89c52rc');
   assert(initial.label === 'STC89C52RC' && initial.menuHidden, '自绘按钮显示 STC89C52RC，菜单初始收起');
 
@@ -72,8 +72,9 @@ async function chooseChip(page, id) {
 
   const menu = await openChipMenu(page);
   assert(menu.open && menu.expanded === 'true', '点击芯片按钮展开自绘菜单');
-  assert(menu.items.length === 3 && menu.items[1][0] === 'stc15f2k60s2' && menu.items[2][0] === 'stc12c5a60s2',
-    '自绘菜单列出三颗芯片');
+  assert(menu.items.length === 4 && menu.items[1][0] === 'stc15f2k60s2'
+    && menu.items[2][0] === 'stc12c5a60s2' && menu.items[3][0] === 'stc8a8k64s4a12',
+    '自绘菜单列出四颗芯片');
   assert(menu.dark, '自绘菜单使用深色底而不是原生白底：' + menu.bg);
   await page.screenshot({ path: path.join(OUT, 'chip-menu-open.png') });
 

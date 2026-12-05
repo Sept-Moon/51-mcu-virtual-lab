@@ -48,7 +48,7 @@
 | 概念 | 例子 | 职责 |
 | --- | --- | --- |
 | ISA Core | 8051、ARM Cortex-M | 取指、译码、执行、基本时序 |
-| Chip Model | STC89C52RC、STC15F2K60S2、STM32F103C8T6 | 内存、SFR、定时器、向量、引脚复用 |
+| Chip Model | STC89C52RC、STC15F2K60S2、STC12C5A60S2、STC8A8K64S4A12、STM32F103C8T6 | 内存、SFR、定时器、向量、引脚复用 |
 | Board Profile | 51Lab 开发板、未来的 STM32 板 | 板上有哪些器件、逻辑引脚怎么接 |
 | Peripheral Model | LCD1602、LCD12864、DS18B20、AT24C02、NRF24L01 | 器件行为，不关心主控型号 |
 
@@ -364,6 +364,8 @@ Board Profile 描述“板子”，不描述“芯片”：
 | --- | --- | --- | --- |
 | STC89C52RC | Keil C51 / SDCC | STC-ISP | 现有路径 |
 | STC15F2K60S2 | Keil C51 / SDCC | STC-ISP | 仍走 C51 语法，但 SFR/头文件不同 |
+| STC12C5A60S2 | Keil C51 / SDCC | STC-ISP | 60 KB Flash / 1280 B SRAM；P4 切脚只在 SFR 层 |
+| STC8A8K64S4A12 | 暂不导出 | — | 2.3.9 预览：内置运行与引脚预览可用，C51/SDCC 导出待后续版本 |
 | STM32F103C8T6 | Keil MDK / CubeIDE | ST-Link | 独立 ISA，独立工程模板 |
 
 导出器按 `toolchain` 生成 README 和工程文件；不要用一份“通用 C51”说明覆盖所有芯片。
@@ -436,7 +438,7 @@ README 放“芯片 × 能力”矩阵，UI 显示当前芯片的支持级别。
 - 保留 `C51.core` 默认导出。
 - 构建仍是 `build.py` 拼单文件。
 
-等第三颗同族芯片或 `vm.js` 明显过长时，再考虑拆：
+等第 4 颗及以后同族芯片明显推高维护成本，或 `vm.js` 明显过长时，再考虑拆：
 
 ```text
 src/
@@ -453,9 +455,9 @@ src/
 └── vm.js                 # 组装 + 导出
 ```
 
-`build.py` 按依赖顺序拼接，仍然输出单文件 HTML。不要为了目录好看提前拆分；拆分的触发条件应该是“第三颗芯片”或“单文件维护成本明显上升”。
+`build.py` 按依赖顺序拼接，仍然输出单文件 HTML。不要为了目录好看提前拆分；拆分的触发条件应该是“第 4 颗及以后芯片明显推高维护成本”或“单文件维护成本明显上升”。
 
-构建体积提醒：当前单 HTML 约 700 KB。芯片多了以后，如果超过约 1.5 MB，再按 family 做懒加载；现在不做。
+构建体积提醒：当前单 HTML 约 1 MB。芯片多了以后，如果超过约 1.5 MB，再按 family 做懒加载；现在不做。
 
 ## 15. 当前决策
 
@@ -486,6 +488,6 @@ src/
 ## 17. 下一步
 
 1. STC15 L4 剩余：UART2 接收溢出/接收超时/发送移位寄存器；UART1 FE 已建模（`SMOD0=1` 时 `SCON.7`），但仍是整帧投递。程序可见时间自 2.3.8 起按语句耗时表逐条推进（空语句 2 µs、控制语句 5 µs，平均约 5 µs/条），不再按 50 µs 节拍量化；SPI 位级边沿和 UART 逐位帧都进波形时间戳。
-2. STC12C5A60S2 已接入 L4（GPIO/P4 切脚、T0/T1 12T·1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）/2（方式 0/1/2/3）、硬件 SPI、8 路 ADC、2 路 PCA 9 位 PWM/捕获/比较、PCA 的 SYSclk 分频/T0 溢出/ECI 边沿时钟、LVD 中断 6 与板级注入/清标志入口）；P4.0~P4.3 只存在于 SFR 与引脚标签层，40 脚板不引出。之后再评估市面主流的 STC8A8K64S4A12 / STC8H（需要独立 SFR 描述表）。
+2. STC12C5A60S2 已接入 L4（GPIO/P4 切脚、T0/T1 12T·1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）/2（方式 0/1/2/3）、硬件 SPI、8 路 ADC、2 路 PCA 9 位 PWM/捕获/比较、PCA 的 SYSclk 分频/T0 溢出/ECI 边沿时钟、LVD 中断 6 与板级注入/清标志入口）；P4.0~P4.3 只存在于 SFR 与引脚标签层，40 脚板不引出。STC8A8K64S4A12 已在 2.3.9 接入可切换预览：核表、P0～P7、T0/T1/T2 和 UART1 已可用，P4～P7 只在 SFR 层；下一步补 ADC/PCA/SPI/UART2 等 L4 外设，并开放 C51/SDCC 导出。
 3. 运行中切芯的“停止并切换”确认。
 4. 迁移预检后的已知 SFR / 头文件自动替换。

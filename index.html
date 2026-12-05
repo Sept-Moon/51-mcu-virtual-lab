@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f2f2f7">
-<meta name="description" content="纯前端、零依赖的 51 单片机（STC89C52RC / STC15F2K60S2 / STC12C5A60S2）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
+<meta name="description" content="纯前端、零依赖的 51 单片机（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
 <meta name="author" content="syh-student">
 <link rel="canonical" href="https://syh-student.github.io/51-mcu-virtual-lab/">
 <meta property="og:type" content="website">
@@ -6648,7 +6648,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       PX0: ['IP', 0], PT0: ['IP', 1], PX1: ['IP', 2], PT1: ['IP', 3], PS: ['IP', 4],
       RI: ['SCON', 0], TI: ['SCON', 1], RB8: ['SCON', 2], TB8: ['SCON', 3],
       REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
-      SMOD0: ['PCON', 6], FE: ['SCON', 7],
+      SMOD: ['PCON', 7], SMOD0: ['PCON', 6], FE: ['SCON', 7],
       /* IE2 / AUXR 在真芯片上不可位寻址；这些别名是教学写法，
          实际等价于整字节写 IE2 / AUXR。 */
       ET2: ['IE2', 2], ESPI: ['IE2', 1], ES2: ['IE2', 0],
@@ -6781,7 +6781,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       PADC: ['IP', 5], PLVD: ['IP', 6], PPCA: ['IP', 7],
       RI: ['SCON', 0], TI: ['SCON', 1], RB8: ['SCON', 2], TB8: ['SCON', 3],
       REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
-      SMOD0: ['PCON', 6], FE: ['SCON', 7], LVDF: ['PCON', 5],
+      SMOD: ['PCON', 7], SMOD0: ['PCON', 6], FE: ['SCON', 7], LVDF: ['PCON', 5],
       /* AUXR / AUXR1 / IE2 在真芯片上不可位寻址；下面是教学别名。 */
       T0x12: ['AUXR', 7], T1x12: ['AUXR', 6],
       PCA_P4: ['AUXR1', 6], SPI_P4: ['AUXR1', 5], S2_P4: ['AUXR1', 4],
@@ -6867,15 +6867,80 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     note: 'T0/T1 复位 12T，AUXR.7/6 可切 1T；PCA 2 路 9 位 PWM；UART2 用 BRT'
   };
 
+  /* 第四颗芯片：STC8A8K64S4A12。2.3.9 先交付可切换预览，范围限定在
+     GPIO、T0/T1/T2 和 UART1；P0~P7 都能在 SFR 层读写，40 脚预览板
+     只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
+  var STC8A8K64S4A12_CORE = {
+    id: 'stc8a8k64s4a12',
+    name: 'STC8A8K64S4A12',
+    family: '8051',
+    isa: 'mcs51',
+    clockHz: 12000000,
+    usPerCycle: 1 / 12,            /* 1T：12MHz 下一个时钟约 0.083µs */
+    auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
+    package: 'LQFP64',
+    preview: true,
+    exportable: false,
+    ports: ['P0', 'P1', 'P2', 'P3'],
+    sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
+               'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
+               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO',
+               'P4', 'P5', 'P6', 'P7', 'T2H', 'T2L',
+               'P0M0', 'P0M1', 'P1M0', 'P1M1', 'P2M0', 'P2M1', 'P3M0', 'P3M1',
+               'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1'],
+    bitAlias: {
+      IT0: ['TCON', 0], IE0: ['TCON', 1], IT1: ['TCON', 2], IE1: ['TCON', 3],
+      TR0: ['TCON', 4], TF0: ['TCON', 5], TR1: ['TCON', 6], TF1: ['TCON', 7],
+      EX0: ['IE', 0], ET0: ['IE', 1], EX1: ['IE', 2], ET1: ['IE', 3],
+      ES: ['IE', 4], EA: ['IE', 7],
+      PX0: ['IP', 0], PT0: ['IP', 1], PX1: ['IP', 2], PT1: ['IP', 3], PS: ['IP', 4],
+      RI: ['SCON', 0], TI: ['SCON', 1], RB8: ['SCON', 2], TB8: ['SCON', 3],
+      REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
+      SMOD: ['PCON', 7], SMOD0: ['PCON', 6], FE: ['SCON', 7],
+      /* AUXR / IE2 / AUXINTIF 在真芯片上不可位寻址；这些是教学别名。 */
+      T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], UART_M0x6: ['AUXR', 5],
+      S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2x12: ['AUXR', 2],
+      ET2: ['IE2', 2], ES2: ['IE2', 0], T2IF: ['AUXINTIF', 0],
+      T0CLKO: ['INTCLKO', 0], T1CLKO: ['INTCLKO', 1], T2CLKO: ['INTCLKO', 2]
+    },
+    timers: {
+      T0: { idx: 0, th: 'TH0', tl: 'TL0', tfBit: 0x20, etReg: 'IE', etBit: 0x02, vec: 1,
+            auto: 'mode2', mode0: 'auto16', mode3: 'auto16', divBit: 0x80 },
+      T1: { idx: 1, th: 'TH1', tl: 'TL1', tfBit: 0x80, etReg: 'IE', etBit: 0x08, vec: 3,
+            auto: 'mode2', mode0: 'auto16', stopMode3: true, divBit: 0x40 },
+      T2: { idx: 2, th: 'T2H', tl: 'T2L', tfReg: 'AUXINTIF', tfBit: 0x01,
+            etReg: 'IE2', etBit: 0x04, vec: 12, auto: 'always',
+            divBit: 0x04, runBit: 0x10 }
+    },
+    timerOrder: ['T0', 'T1', 'T2'],
+    externals: [
+      { name: 'INT0', pin: 2, vec: 0, itM: 0x01, flagM: 0x02, exM: 0x01 },
+      { name: 'INT1', pin: 3, vec: 2, itM: 0x04, flagM: 0x08, exM: 0x04 }
+    ],
+    uartVec: 4,
+    uart1Fe: true,
+    uart1Clock: 't2',             /* AUXR.S1ST2=1 时 UART1 用 T2 做波特率 */
+    uart1M0x6Div: 2,              /* STC8：UART_M0x6=1 时方式 0 为 SYSclk/2 */
+    vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12],
+    clockOut: {
+      T0: { bit: 0x01, pin: 'P3.5' },
+      T1: { bit: 0x02, pin: 'P3.4' },
+      T2: { bit: 0x04, pin: 'P1.3' }
+    },
+    clockOutReg: 'INTCLKO',
+    note: 'T0/T1 模式 0 为 16 位自动重装；T2 16 位自动重装；UART1 可选 T1/T2'
+  };
+
   var SFR_NAMES = MCS51_CORE.sfrNames;
   var BIT_ALIAS = MCS51_CORE.bitAlias;
   /* 芯片注册表：同一指令集共用解释器，具体芯片只提供描述数据。 */
   var CORES = {
     stc89c52rc: MCS51_CORE,
     stc15f2k60s2: STC15_CORE,
-    stc12c5a60s2: STC12_CORE
+    stc12c5a60s2: STC12_CORE,
+    stc8a8k64s4a12: STC8A8K64S4A12_CORE
   };
-  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE];
+  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE];
   var DEFAULT_CHIP_ID = 'stc89c52rc';
   /* 定时器字节名 -> [定时器名, 是否高字节]：每颗芯片各算一份挂在 core.timerByte 上。 */
   CORE_LIST.forEach(function (core) {
@@ -6948,8 +7013,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     /* STC12 的 PCON 复位值 0x30：LVDF=1、POF=1；LVDF 要由软件先清零，
        否则一开 ELVD 就会立刻进 LVD 中断，和真芯片上电行为一致。 */
     if (core.lvd) this.sfr.PCON = 0x30;
-    /* P4 是准双向口，复位为高；它不在 ports 表里，读写走 SFR。 */
-    if (this.sfr.P4 !== undefined) this.sfr.P4 = 0xFF;
+    /* P4~P7 是准双向口，复位为高；它们不在 ports 表里，读写走 SFR。 */
+    for (var pp = 4; pp <= 7; pp++) {
+      if (this.sfr['P' + pp] !== undefined) this.sfr['P' + pp] = 0xFF;
+    }
+    /* STC8 的 AUXR 复位值不是 0：S1ST2=1，UART1 默认走 T2。 */
+    if (core.auxrReset != null) this.sfr.AUXR = core.auxrReset;
     /* UART1 工作方式锁存：SMOD0=1 后 SCON.7 变成 FE，不能再拿它当 SM0
        反推工作方式；写 SCON / SM0 / SM1 时只在 SMOD0=0 更新这个锁存。 */
     this.uart1Mode = 0;
@@ -7009,6 +7078,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     (core.timerOrder || Object.keys(core.timers)).forEach(function (nm) {
       this.timers[nm] = { init: 0, t0: 0, on: false };
     }, this);
+    /* STC8 的 T0 模式 3 一旦在 ET0=1 时进入，就锁存为不可屏蔽中断；
+       之后清 ET0 或 EA 都不能再关掉它。 */
+    this.t0Mode3Nmi = false;
     /* ADC 一次转换要跨过至少一个语句节拍，轮询 ADC_FLAG 的写法才跑得通 */
     this.adc = { pending: false, hinted: {} };
     /* PCA：last 用于把虚拟时间换成 PCA 计数，frac 存不足一拍的零头。
@@ -7069,11 +7141,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     var sk = this.staticKey(name);
     if (Object.prototype.hasOwnProperty.call(this.statics, sk)) return this.statics[sk];
     if (Object.prototype.hasOwnProperty.call(this.globals, name)) return this.globals[name];
-    if (/^P[0-3]$/.test(name)) return this.readPort(name);
-    if (/^P[0-3]_[0-7]$/.test(name)) return (this.readPort(name.slice(0, 2)) >> (+name[3])) & 1;
-    if (/^P[45]$/.test(name) && this.sfr[name] !== undefined) return this.readPort(name);
-    if (/^P[45]_[0-7]$/.test(name) && this.sfr[name.slice(0, 2)] !== undefined) {
-      return (this.readPort(name.slice(0, 2)) >> (+name[3])) & 1;
+    if (/^P[0-7]$/.test(name) &&
+      (Object.prototype.hasOwnProperty.call(this.ports, name) || this.sfr[name] !== undefined)) {
+      return this.readPort(name);
+    }
+    if (/^P[0-7]_[0-7]$/.test(name)) {
+      var gp = name.slice(0, 2);
+      if (Object.prototype.hasOwnProperty.call(this.ports, gp) || this.sfr[gp] !== undefined) {
+        return (this.readPort(gp) >> (+name[3])) & 1;
+      }
     }
     if (this.sbits[name]) { var s = this.sbits[name]; return (this.readPort(s.port) >> s.bit) & 1; }
     if (this.core.timerByte[name]) return this.readTimerByte(name);
@@ -7084,7 +7160,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     /* 函数名当值用：fp = LED_On; 这里返回一个可调用的函数引用。 */
     if (BUILTINS[name]) return { __builtin: name };
     if (this.funcs[name]) return { __fn: name };
-    throw new VmError('变量 “' + name + '” 没有定义（注意大小写；P0~P3、P2_0 这类位名和 TMOD/TH0/TF0 等寄存器名已内置）', line || this.line);
+    throw new VmError('变量 “' + name + '” 没有定义（注意大小写；P0~P7、P2_0 这类位名和 TMOD/TH0/TF0 等寄存器名已内置）', line || this.line);
   };
   VM.prototype.setVar = function (name, val, line) {
     var f = this.findFrame(name);
@@ -7096,11 +7172,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (Object.prototype.hasOwnProperty.call(this.globals, name)) {
       this.globals[name] = coerce(this.gtypes[name], val); return;
     }
-    if (/^P[0-3]$/.test(name)) { this.writePort(name, val); return; }
-    if (/^P[0-3]_[0-7]$/.test(name)) { this.writePortBit(name.slice(0, 2), +name[3], val); return; }
-    if (/^P[45]$/.test(name) && this.sfr[name] !== undefined) { this.writePort(name, val); return; }
-    if (/^P[45]_[0-7]$/.test(name) && this.sfr[name.slice(0, 2)] !== undefined) {
-      this.writePortBit(name.slice(0, 2), +name[3], val); return;
+    if (/^P[0-7]$/.test(name) &&
+      (Object.prototype.hasOwnProperty.call(this.ports, name) || this.sfr[name] !== undefined)) {
+      this.writePort(name, val); return;
+    }
+    if (/^P[0-7]_[0-7]$/.test(name)) {
+      var gp = name.slice(0, 2);
+      if (Object.prototype.hasOwnProperty.call(this.ports, gp) || this.sfr[gp] !== undefined) {
+        this.writePortBit(gp, +name[3], val); return;
+      }
     }
     if (this.sbits[name]) { var s = this.sbits[name]; this.writePortBit(s.port, s.bit, val); return; }
     if (this.core.timerByte[name]) { this.writeTimerByte(name, val); return; }
@@ -7157,7 +7237,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
      所以读到的值不一定等于程序写进去的值。 */
   VM.prototype.readPort = function (port) {
     if (!Object.prototype.hasOwnProperty.call(this.ports, port)) {
-      return this.sfr[port] || 0;              /* P4/P5 这类端口在 SFR 里 */
+      return this.sfr[port] || 0;              /* P4~P7 这类端口在 SFR 里 */
     }
     var w = this.ports[port];
     return this.hw && this.hw.readPort ? this.hw.readPort(port, w, this.vtime) : w;
@@ -7174,11 +7254,31 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (t.auto === 'always') return 1;              /* T2 不归 TMOD 管，按 16 位算 */
     return (this.sfr.TMOD >> (t.idx === 0 ? 0 : 4)) & 3;
   };
+  /* STC8 的 T0/T1 模式 0 是 16 位自动重装，不是经典 8051 的 13 位。
+     T0 模式 3 也按 16 位自动重装；T1 模式 3 在 STC8 上直接停止计数。
+     单独用 core.timers[nm] 的标记，避免改到 89C52 的 13 位合同。 */
+  VM.prototype.timerAuto16 = function (nm) {
+    var t = this.core.timers[nm], m = this.timerMode(nm);
+    return !!(t && ((t.mode0 === 'auto16' && m === 0) || (t.mode3 === 'auto16' && m === 3)));
+  };
+  VM.prototype.timerMode3Stop = function (nm) {
+    var t = this.core.timers[nm];
+    return !!(t && t.stopMode3 && this.timerMode(nm) === 3);
+  };
+  /* T0 模式 3 的 NMI 锁存：ET0 在模式 3 下被打开过，就记住，
+     后面即使 EA=0 / ET0=0 也仍然进中断。 */
+  VM.prototype.armT0Mode3Nmi = function () {
+    var t = this.core.timers.T0;
+    if (t && t.mode3 === 'auto16' && this.timerMode('T0') === 3 && (this.sfr.IE & 0x02)) {
+      this.t0Mode3Nmi = true;
+    }
+  };
   VM.prototype.timerSpan = function (nm) {
     var t = this.core.timers[nm];
     if (t.auto === 'always') return 65536;
+    if (this.timerAuto16(nm)) return 65536;
     var m = this.timerMode(nm);
-    /* 模式 0 是 13 位（TH 8 位 + TL 低 5 位），模式 2 是 8 位自动重装 */
+    /* 经典 8051 模式 0 是 13 位（TH 8 位 + TL 低 5 位），模式 2 是 8 位自动重装 */
     return m === 2 ? 256 : (m === 0 ? 8192 : 65536);
   };
   /* 每微秒多少个计数：12 分频是 1，1T 是 12（12MHz 下） */
@@ -7201,7 +7301,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (!tm.on) return this.sfr[name] & 0xFF;
     var mode = this.timerMode(nm);
     var cnt = this.timerCount(nm) % this.timerSpan(nm);
-    if (mode === 0) return hi ? ((cnt >> 5) & 0xFF) : (cnt & 0x1F);
+    if (mode === 0 && !this.timerAuto16(nm)) return hi ? ((cnt >> 5) & 0xFF) : (cnt & 0x1F);
     return hi ? ((cnt >> 8) & 0xFF) : (cnt & 0xFF);
   };
   VM.prototype.writeTimerByte = function (name, val) {
@@ -7210,8 +7310,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     var tm = this.timers[nm], t = this.core.timers[nm];
     var span = this.timerSpan(nm), mode = this.timerMode(nm);
     var cur;
-    if (t.auto === 'always') {
-      /* T2 的初值是 T2H/T2L 拼出来的 16 位，写哪一半都要重新拼 */
+    if (t.auto === 'always' || this.timerAuto16(nm)) {
+      /* T2 和 STC8 模式 0 的初值都是 TH/TL 拼出来的 16 位，写哪一半都要重新拼 */
       cur = ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span);
     } else if (mode === 2) {
       cur = tm.on ? (this.timerCount(nm) % span) : tm.init;
@@ -7233,8 +7333,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     var t = this.core.timers[nm], tm = this.timers[nm];
     if (!t || !tm) return;
     if (on === tm.on) return;
+    /* STC8 的 T1 模式 3 无效：TR1 即使为 1 也不计数。 */
+    if (on && this.timerMode3Stop(nm)) { tm.on = false; return; }
     if (on) {
-      if (t.auto === 'always') {
+      var auto16 = this.timerAuto16(nm);
+      if (t.auto === 'always' || auto16) {
         tm.init = (((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % this.timerSpan(nm);
       } else {
         var mode = this.timerMode(nm);
@@ -7294,7 +7397,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     return out;
   };
   VM.prototype.toggleOutputPin = function (pin) {
-    var m = /^P([0-5])\.([0-7])$/.exec(String(pin || ''));
+    var m = /^P([0-7])\.([0-7])$/.exec(String(pin || ''));
     if (!m) return;
     var port = 'P' + m[1], bit = +m[2], old, nv;
     old = this.portValue(port);
@@ -7319,8 +7422,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     for (var i = 0; i < order.length; i++) {
       var nm = order[i], t = this.core.timers[nm];
       var tfBit = t.tfBit, etBit = t.etBit, vec = t.vec;
+      var tfReg = t.tfReg || 'TCON';
       var tm = this.timers[nm];
-      if (!tm.on) continue;
+      if (!tm.on || this.timerMode3Stop(nm)) continue;
       var span = this.timerSpan(nm);
       var cpu = this.timerCountsPerUs(nm);
       var clockOn = !!(this.core.clockOut && this.core.clockOut[nm]
@@ -7332,12 +7436,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       for (var ci = 0; ci < 512 && !this.inIsr; ci++) {
       var cnt = this.timerCount(nm);
       if (cnt < span) break;
-      if (tfBit) this.sfr.TCON |= tfBit;
+      if (tfBit) this.sfr[tfReg] = (this.sfr[tfReg] || 0) | tfBit;
       /* 一次只消化“一个周期”：起点往前挪 一个周期 的微秒数。
          不能直接贴到当前时刻——Delay 一次跨 1ms 时欠了十次中断，
          贴过去就把其中九次吞掉了（100µs 定时器会退化成 1kHz）。 */
       tm.t0 += (span - tm.init) / (1000 * cpu);
-      if (t.auto === 'always') {
+      if (t.auto === 'always' || this.timerAuto16(nm)) {
         tm.init = (((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span;
       } else if (this.timerMode(nm) === 2) {
         tm.init = this.sfr[t.th] & 0xFF;
@@ -7346,12 +7450,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       if (clockOn) this.toggleClockOutput(nm);
       var ie = this.sfr.IE, f = this.isr[vec];
       var et = this.sfr[t.etReg || 'IE'] == null ? 0 : this.sfr[t.etReg || 'IE'];
-      if (!((ie & 0x80) && (et & etBit) && f)) {
+      /* T0 模式 3 的 NMI：只要 ET0 在模式 3 下打开过，就不再受 EA/ET0 控制。 */
+      var nmi = nm === 'T0' && this.t0Mode3Nmi && this.timerMode('T0') === 3 && !!f;
+      if (!nmi && !((ie & 0x80) && (et & etBit) && f)) {
         if (clockOn) continue;   /* 只开了时钟输出：继续补欠下的溢出 */
         break;                   /* 没开中断：留个 TF 就够，不补跑 */
       }
       /* 真硬件在转入中断服务函数时会自动清掉 TF 标志（所以讲义里的中断函数不用手动清） */
-      if (tfBit) this.sfr.TCON &= ~tfBit;
+      if (tfBit) this.sfr[tfReg] = (this.sfr[tfReg] || 0) & ~tfBit;
       this.inIsr = true;
       this.shiKe = tm.t0;          /* ISR 里重装初值时以这次溢出的准确时刻为起点 */
       try { yield* this.callFunction(f.name, [], this.line); }
@@ -8445,6 +8551,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (name === 'TR0') this.switchTimer('T0', !!val);
     else if (name === 'TR1') this.switchTimer('T1', !!val);
     else if (name === 'T2R') this.switchTimer('T2', !!val);
+    else if (name === 'ET0' && val) this.armT0Mode3Nmi();
     else if (name === 'SM0' || name === 'SM1') {
       if (this.core.uart1Fe && !(this.sfr.PCON & 0x40)) {
         this.uart1Mode = (this.sfr.SCON >> 6) & 3;
@@ -8484,6 +8591,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     }
     var prev = this.sfr[name];
     this.sfr[name] = val & 0xFF;
+    /* STC8 T0 模式 3：整字节写 IE 打开 ET0 也要锁存 NMI。 */
+    if (name === 'IE' && (val & 0x02)) this.armT0Mode3Nmi();
     /* UART1 的 SM0/FE 共用 SCON.7：整字节写 SCON 视为重新配置工作方式；
        SMOD0=1 时硬件只置 FE 位，不会走 writeSfr，所以不会把 mode 改掉。 */
     if (name === 'SCON' && this.core.uart1Fe) {
@@ -8498,6 +8607,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       this.switchTimer('T0', !!(val & 0x10));
       this.switchTimer('T1', !!(val & 0x40));
     } else if (name === 'TMOD') {
+      /* 离开 T0 模式 3 就清掉 NMI 锁存；进入时若 ET0 已经是 1 则立即锁存。 */
+      if (this.timerMode('T0') === 3) this.armT0Mode3Nmi();
+      else this.t0Mode3Nmi = false;
       var t0 = this.timers.T0.on, t1 = this.timers.T1.on;
       this.switchTimer('T0', false); if (t0) this.switchTimer('T0', true);
       this.switchTimer('T1', false); if (t1) this.switchTimer('T1', true);
@@ -8514,8 +8626,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     } else if (name === 'AUXR1' && ((val ^ prev) & 0x70)) {
       /* PCA_P4 / SPI_P4 / S2_P4 任一位变化都要重新认引脚组。 */
       this.afterPinSwitch();
-    } else if (name === 'P4' || name === 'P5') {
-      /* P4/P5 没有进 ports 表，写字节时补一次端口回调和边沿检查 */
+    } else if (/^P[4-7]$/.test(name)) {
+      /* P4~P7 没有进 ports 表，写字节时补一次端口回调和边沿检查 */
       if (this.hw && this.hw.onPortWrite) this.hw.onPortWrite(name, prev, val & 0xFF, this);
       this.notePcaEdge(name, prev, val & 0xFF);
       this.noteSpiCs();
@@ -8676,11 +8788,23 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     var auxr = this.sfr.AUXR || 0;
     var baud = 0;
     if (mode === 0) {
-      /* STC12 的 UART_M0x6=1 时，方式 0 的固定波特率从 Fosc/12 提到 Fosc/6。 */
-      var m0div = (this.core.uart1Brt && (auxr & 0x20)) ? 6 : 12;
+      /* STC12 的 UART_M0x6=1 时，方式 0 的固定波特率从 Fosc/12 提到 Fosc/6；
+         STC8A 同一位置 1 时是 Fosc/2，不能复用 STC12 的 /6。 */
+      var m0div = 12;
+      if (this.core.uart1M0x6Div && (auxr & 0x20)) m0div = this.core.uart1M0x6Div;
+      else if (this.core.uart1Brt && (auxr & 0x20)) m0div = 6;
       baud = f / m0div;
     } else if (mode === 2) {
       baud = (f / 64) * smod;
+    } else if (this.core.uart1Clock === 't2' && (auxr & 0x01)) {
+      /* STC8：AUXR.S1ST2=1 时 UART1 用 T2 溢出率做波特率。
+         T2 必须运行；T2x12=0 时 12 分频，=1 时不分频。 */
+      if (!(auxr & 0x10)) return 0;
+      var t2reload = (((this.sfr.T2H & 0xFF) << 8) | (this.sfr.T2L & 0xFF)) & 0xFFFF;
+      var t2count = 65536 - t2reload;
+      if (t2count <= 0) return 0;
+      var t2div = (auxr & 0x04) ? 1 : 12;
+      baud = f / t2div / t2count / 4;
     } else if (this.core.uart1Brt && (auxr & 0x01)) {
       /* STC12：AUXR.S1BRS=1 时串口1改用 BRT，不再看 TH1；
          BRT 溢出率同样受 BRTx12 和 BRTR 控制。 */
@@ -13495,6 +13619,26 @@ void main(void)
         + '或把该头文件复制到 `C51\\INC`。',
       sdccHint: 'SDCC 包附带 `include/STC12C5A60S2.H` 和 `include/STC12.H`，按芯片资料中的寄存器地址表提供 STC12 扩展 SFR 与常用位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC12C5A60S2.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
+    },
+    stc8a8k64s4a12: {
+      id: 'stc8a8k64s4a12',
+      name: 'STC8A8K64S4A12',
+      device: 'STC8A8K64S4A12',
+      vendor: 'STC',
+      cpu: 'IRAM(0-0xFF) XRAM(0-0x1FFF) IROM(0-0xFFFF) CLOCK(12000000)',
+      registerFile: 'STC8A8K64S4A12.H',
+      includePath: '.\\include',
+      startup: '"LIB\\STARTUP.A51" ("Standard 8051 Startup Code")',
+      rom: 0xFFFF,
+      xram: 0x1FFF,
+      flash: '64 KB',
+      sram: '8 KB XRAM + 256 B IRAM',
+      downloader: '串口下载工具',
+      compatHeader: false,
+      exportable: false,
+      keilHint: '2.3.9 是 STC8A8K64S4A12 的可切换预览版，工程导出暂未开放；'
+        + '当前版本只提供内置运行、P0~P7 寄存器读写、T0/T1/T2 和 UART1 预览。',
+      sdccHint: '2.3.9 预览版暂不生成 SDCC 工程；后续版本会补 STC8A8K64S4A12 头文件和导出配置。'
     }
   };
 
@@ -14112,6 +14256,9 @@ void main(void)
     if (!files.length) throw new Error('工程里没有可导出的 .c / .h / .inc / .s / .asm / .a51 文件');
     var base = safeBase(snapshot && snapshot.name);
     var chip = chipProfile(snapshot && snapshot.chipId);
+    if (chip.exportable === false) {
+      throw new Error(chip.name + ' 目前是预览芯片，工程导出将在后续版本提供');
+    }
     if (kind === 'keil') {
       var keilFiles = [
         { name: base + '.uvproj', content: keilProject(snapshot, base, chip) },
@@ -19828,6 +19975,10 @@ void main(void)
   function confirmExportToolchain(kind) {
     var isKeil = kind === 'keil';
     var chip = currentChip();
+    if (chip.exportable === false) {
+      log(chip.name + ' 目前是 2.3.9 预览版，内置运行和引脚预览可用，工程导出将在后续版本提供。', 'err');
+      return;
+    }
     var is15 = chip.id === 'stc15f2k60s2';
     var isStc = chip.id !== 'stc89c52rc';
     var chipNote = isStc
@@ -20525,7 +20676,8 @@ void main(void)
   function chipSubtitle(core) {
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
     var speed = can1T ? '1T / 12T' : '12T';
-    return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family;
+    return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family
+      + (core.preview ? ' · 预览' : '');
   }
   function chipMenuClose() {
     var menu = $('chip-menu'), btn = $('chip-btn');
@@ -20671,7 +20823,7 @@ void main(void)
     var set = {};
     (core.sfrNames || []).forEach(function (n) { set[n] = 1; });
     Object.keys(core.bitAlias || {}).forEach(function (n) { set[n] = 1; });
-    ['P0', 'P1', 'P2', 'P3', 'P4', 'P5'].forEach(function (n) { set[n] = 1; });
+    ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].forEach(function (n) { set[n] = 1; });
     return set;
   }
   function allCoreNameSet() {

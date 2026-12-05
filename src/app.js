@@ -5646,6 +5646,10 @@
   function confirmExportToolchain(kind) {
     var isKeil = kind === 'keil';
     var chip = currentChip();
+    if (chip.exportable === false) {
+      log(chip.name + ' 目前是 2.3.9 预览版，内置运行和引脚预览可用，工程导出将在后续版本提供。', 'err');
+      return;
+    }
     var is15 = chip.id === 'stc15f2k60s2';
     var isStc = chip.id !== 'stc89c52rc';
     var chipNote = isStc
@@ -6343,7 +6347,8 @@
   function chipSubtitle(core) {
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
     var speed = can1T ? '1T / 12T' : '12T';
-    return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family;
+    return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family
+      + (core.preview ? ' · 预览' : '');
   }
   function chipMenuClose() {
     var menu = $('chip-menu'), btn = $('chip-btn');
@@ -6489,7 +6494,7 @@
     var set = {};
     (core.sfrNames || []).forEach(function (n) { set[n] = 1; });
     Object.keys(core.bitAlias || {}).forEach(function (n) { set[n] = 1; });
-    ['P0', 'P1', 'P2', 'P3', 'P4', 'P5'].forEach(function (n) { set[n] = 1; });
+    ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].forEach(function (n) { set[n] = 1; });
     return set;
   }
   function allCoreNameSet() {
