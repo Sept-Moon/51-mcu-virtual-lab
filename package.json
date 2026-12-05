@@ -1,6 +1,6 @@
 {
   "name": "51-mcu-virtual-lab",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "private": true,
   "main": "desktop/main.js",
   "description": "51 单片机虚拟实验台：纯前端、零依赖、可离线的单页 IDE",
@@ -20,8 +20,9 @@
     "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js",
     "test:desktop": "node test-desktop.js",
     "test:lessons": "node test-lessons.js",
-    "test:lesson-ui": "node tools/check-lesson-uart2-spi-ui.js && node tools/check-lesson-softpwm-ui.js && node tools/check-lesson-pca-capture-ui.js && node tools/check-lesson-uart9-ui.js && node tools/check-lesson-pca-compare-ui.js && node tools/check-lesson-spi-wcol-ui.js && node tools/check-lesson-uart2-parity-ui.js && node tools/check-lesson-run-ui.js",
+    "test:lesson-ui": "node tools/check-lesson-uart2-spi-ui.js && node tools/check-lesson-softpwm-ui.js && node tools/check-lesson-pca-capture-ui.js && node tools/check-lesson-uart9-ui.js && node tools/check-lesson-pca-compare-ui.js && node tools/check-lesson-spi-wcol-ui.js && node tools/check-lesson-uart2-parity-ui.js && node tools/check-lesson-run-ui.js && node tools/check-quiz-ui.js",
     "test:lesson-run": "node tools/check-lesson-run-ui.js",
+    "test:quiz-ui": "node tools/check-quiz-ui.js",
     "test:ui": "npm run test:lesson-ui && npm run test:softkeys-ui && node tools/check-chip-ui.js && node tools/check-chip-diff-ui.js && node tools/check-chip-preview-ui.js && node tools/check-slots-ui.js && node tools/check-lvd-ui.js && node tools/check-adc-pwm-ui.js && node tools/check-ccp-ui.js && node tools/check-uart2-spi-ui.js && node tools/check-stc15-batch3-ui.js && node tools/check-export-ui.js",
     "test:wording": "node tools/check-wording.js",
     "shots:hash": "node tools/shots-hash.js",

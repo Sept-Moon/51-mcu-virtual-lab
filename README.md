@@ -20,6 +20,7 @@
 - **不用等硬件**：没有开发板、没有 USB 线、没有烧录器，双击一个 HTML 就能开始。
 - **不用装工具链**：自带 C51 教学级解释器，编译和运行都在本地浏览器里完成，不联网。
 - **看得见波形**：每个引脚的电平变化都被记录下来，可以像逻辑分析仪那样量时间差。
+- **学完能自测**：22 讲每讲带 4 选 1 自测题，点选项立刻判分并展开解析，最好成绩自动记住，可随时重做。
 
 它不试图替代商业 IDE + 真板子，目标是**把入门的反馈回路缩短到一秒**：改一行，按 F5，立刻看到哪盏灯亮了、数码管显示什么、串口吐出了什么。
 
@@ -32,6 +33,10 @@
 | 引脚板：40 脚实物排布 | 硬件实验室：电路实验台 |
 | --- | --- |
 | ![引脚板](docs/screenshots/pins.png) | ![硬件实验室](docs/screenshots/hardware.png) |
+
+| 讲义自测：点选项立即判分，答错给解析 |
+| --- |
+| ![讲义自测](docs/screenshots/lesson-quiz.png) |
 
 手机上也能用（开发板页会自适应竖屏）：
 
@@ -55,10 +60,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `dist/51Lab-2.3.2-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
-| 安装版 | `dist/51Lab-Setup-2.3.2-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
+| 免安装绿色版 | `dist/51Lab-2.3.3-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
+| 安装版 | `dist/51Lab-Setup-2.3.3-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
 
-两个 2.3.2 包内 `sw.js` 均为 `c51lab-v46`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。也可以直接从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases/latest) 下载。
+两个 2.3.3 包内 `sw.js` 均为 `c51lab-v47`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。也可以直接从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases/latest) 下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
@@ -82,8 +87,8 @@ npm install
 npm run desktop          # 开发模式，直接开 Electron 窗口
 npm run test:desktop     # 真实 Electron 桌面壳回归（Windows 桌面环境）
 npm run shots:desktop    # 重拍桌面版 README 截图
-npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.2-win-x64.exe
-npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.2-x64.exe
+npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.3-win-x64.exe
+npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.3-x64.exe
 ```
 
 > `dist/` 已在 `.gitignore` 里，构建产物不提交到仓库；发布时通过 GitHub Release 上传这两个 exe。

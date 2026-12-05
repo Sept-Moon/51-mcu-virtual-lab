@@ -807,6 +807,88 @@ main {
 #lesson-scroll li { margin: 6px 0; font-size: 13px; line-height: 1.75; color: rgba(var(--fg-rgb), .78); }
 #lesson-scroll li::marker { color: rgba(var(--fg-rgb), .48); }
 #lesson-scroll .quiz li { color: rgba(var(--fg-rgb), .70); }
+
+/* 讲义自测：带选项的选择题，答完立即判分并给解析 */
+#lesson-scroll .quiz { display: flex; flex-direction: column; }
+.quiz-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 11px;
+  color: rgba(var(--fg-rgb), .62);
+}
+.quiz-score[hidden] { display: none; }
+.quiz-score .sp { flex: 1; }
+.quiz-score-bar {
+  width: 88px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(var(--fg-rgb), .12);
+}
+.quiz-score-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width .18s ease;
+}
+#lesson-quiz-best { color: rgba(var(--fg-rgb), .50); }
+.quiz-q { padding: 12px 0; border-bottom: 1px solid rgba(var(--fg-rgb), .08); }
+.quiz-q:last-child { padding-bottom: 0; border-bottom: 0; }
+.quiz-q .qhead { display: flex; gap: 8px; margin-bottom: 9px; }
+.quiz-q .qnum {
+  padding-top: 3px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: rgba(var(--fg-rgb), .42);
+}
+.quiz-q .qtext {
+  flex: 1;
+  font-family: var(--serif);
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: rgba(var(--fg-rgb), .86);
+}
+.quiz-q .opts { display: flex; flex-direction: column; gap: 6px; margin-left: 22px; }
+.quiz-q .opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(var(--fg-rgb), .12);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(var(--fg-rgb), .80);
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.quiz-q .opt:hover:not(:disabled) { border-color: rgba(var(--fg-rgb), .30); background: rgba(var(--fg-rgb), .04); }
+.quiz-q .opt:disabled { cursor: default; }
+.quiz-q .opt .k { padding-top: 2px; font-family: var(--mono); font-size: 10.5px; color: rgba(var(--fg-rgb), .45); }
+.quiz-q .opt .v { flex: 1; }
+.quiz-q .opt.correct { border-color: rgba(63, 185, 120, .55); background: rgba(63, 185, 120, .10); }
+.quiz-q .opt.correct .k { color: rgba(63, 185, 120, .95); }
+.quiz-q .opt.wrong { border-color: rgba(235, 90, 90, .55); background: rgba(235, 90, 90, .10); }
+.quiz-q .opt.wrong .k { color: rgba(235, 90, 90, .95); }
+.quiz-q .opt.dim { opacity: .55; }
+.quiz-q .explain {
+  margin: 9px 0 0 22px;
+  padding-left: 9px;
+  border-left: 2px solid rgba(var(--fg-rgb), .18);
+  font-size: 12px;
+  line-height: 1.8;
+  color: rgba(var(--fg-rgb), .68);
+}
+.quiz-q .explain[hidden] { display: none; }
+.quiz-q .explain.ok { border-left-color: rgba(63, 185, 120, .60); }
+.quiz-q .explain.no { border-left-color: rgba(235, 90, 90, .60); }
 /* 讲义正文换成宋体，字号略放大一点，读起来更像教材；代码块不受影响 */
 #lesson-scroll .goal,
 #lesson-scroll li {

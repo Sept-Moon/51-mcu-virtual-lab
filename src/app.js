@@ -1741,6 +1741,136 @@
   ---------------------------------------------------------------- */
   var lessonRunPending = '', lessonRunTimer = 0, lessonCurrentId = '';
 
+  /* ---- 讲义自测：选项判分 + 每讲最好成绩 ---- */
+  var QUIZ_STORE = 'mcu51.quiz.v1';
+
+  function quizBestAll() {
+    try { return JSON.parse(window.localStorage.getItem(QUIZ_STORE) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function quizSaveBest(id, right, total) {
+    var all = quizBestAll();
+    var old = all[id];
+    if (old && old.right >= right) return;
+    all[id] = { right: right, total: total };
+    try { window.localStorage.setItem(QUIZ_STORE, JSON.stringify(all)); } catch (e) { /* 隐私模式忽略 */ }
+  }
+
+  function renderLessonQuiz(ls) {
+    var host = $('lesson-quiz'), score = $('lesson-quiz-score');
+    if (!host) return;
+    var items = ls.quiz || [];
+    host.innerHTML = '';
+    if (!items.length) { if (score) score.hidden = true; return; }
+    var answered = {};
+
+    items.forEach(function (item, i) {
+      var box = document.createElement('div');
+      box.className = 'quiz-q';
+      box.setAttribute('data-q', String(i));
+
+      var head = document.createElement('div');
+      head.className = 'qhead';
+      var num = document.createElement('span');
+      num.className = 'qnum';
+      num.textContent = 'Q' + (i + 1);
+      var text = document.createElement('span');
+      text.className = 'qtext';
+      text.textContent = item.q;
+      head.appendChild(num);
+      head.appendChild(text);
+      box.appendChild(head);
+
+      var opts = document.createElement('div');
+      opts.className = 'opts';
+      item.opts.forEach(function (o, oi) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'opt';
+        btn.setAttribute('data-i', String(oi));
+        var k = document.createElement('span');
+        k.className = 'k';
+        k.textContent = String.fromCharCode(65 + oi);
+        var v = document.createElement('span');
+        v.className = 'v';
+        v.textContent = o;
+        btn.appendChild(k);
+        btn.appendChild(v);
+        btn.addEventListener('click', function () { answer(i, oi); });
+        opts.appendChild(btn);
+      });
+      box.appendChild(opts);
+
+      var ex = document.createElement('div');
+      ex.className = 'explain';
+      ex.hidden = true;
+      box.appendChild(ex);
+      host.appendChild(box);
+    });
+
+    function update() {
+      var right = 0, done = 0;
+      items.forEach(function (item, i) {
+        if (answered[i] === undefined) return;
+        done++;
+        if (answered[i] === item.ans) right++;
+      });
+      var count = $('lesson-quiz-count'), fill = $('lesson-quiz-fill'), best = $('lesson-quiz-best');
+      if (count) count.textContent = done ? right + ' / ' + items.length + ' 分' : '共 ' + items.length + ' 题';
+      if (fill) fill.style.width = (done ? right / items.length * 100 : 0) + '%';
+      var b = quizBestAll()[ls.id];
+      if (best) best.textContent = b ? '最好 ' + b.right + ' / ' + b.total : '';
+      if (done === items.length) {
+        quizSaveBest(ls.id, right, items.length);
+        var nb = quizBestAll()[ls.id];
+        if (best && nb) best.textContent = '最好 ' + nb.right + ' / ' + nb.total;
+      }
+    }
+
+    function answer(qi, oi) {
+      if (answered[qi] !== undefined) return;
+      answered[qi] = oi;
+      var box = host.querySelector('.quiz-q[data-q="' + qi + '"]');
+      if (!box) return;
+      var item = items[qi];
+      var btns = box.querySelectorAll('.opt');
+      for (var k = 0; k < btns.length; k++) {
+        btns[k].disabled = true;
+        var ki = +btns[k].getAttribute('data-i');
+        if (ki === item.ans) btns[k].classList.add('correct');
+        else if (ki === oi) btns[k].classList.add('wrong');
+        else btns[k].classList.add('dim');
+      }
+      var ex = box.querySelector('.explain');
+      if (ex) {
+        var ok = oi === item.ans;
+        ex.hidden = false;
+        ex.className = 'explain ' + (ok ? 'ok' : 'no');
+        ex.textContent = (ok ? '正确。' : '正确答案 ' + String.fromCharCode(65 + item.ans) + '。') + item.why;
+      }
+      update();
+    }
+
+    function reset() {
+      answered = {};
+      Array.prototype.forEach.call(host.querySelectorAll('.quiz-q'), function (box) {
+        var btns = box.querySelectorAll('.opt');
+        for (var k = 0; k < btns.length; k++) {
+          btns[k].disabled = false;
+          btns[k].classList.remove('correct', 'wrong', 'dim');
+        }
+        var ex = box.querySelector('.explain');
+        if (ex) { ex.hidden = true; ex.className = 'explain'; ex.textContent = ''; }
+      });
+      update();
+    }
+
+    var resetBtn = $('lesson-quiz-reset');
+    if (resetBtn) resetBtn.onclick = reset;
+    if (score) score.hidden = false;
+    update();
+  }
+
   function updateLessonFade() {
     var el = $('lesson-scroll');
     if (!el || !el.classList) return;
@@ -1763,7 +1893,7 @@
     if (chapter) chapter.textContent = ls.chapter;
     if (goal) goal.textContent = '预期现象：' + ls.goal;
     if (points) points.innerHTML = ls.points.map(function (p) { return '<li>' + p + '</li>'; }).join('');
-    if (quiz) quiz.innerHTML = ls.quiz.map(function (p) { return '<li>' + p + '</li>'; }).join('');
+    if (quiz) renderLessonQuiz(ls);
     if (quizWrap) quizWrap.style.display = ls.quiz.length ? '' : 'none';
     if (codeWrap) codeWrap.hidden = !ls.code;
     if (codeEl) codeEl.textContent = ls.code || '';

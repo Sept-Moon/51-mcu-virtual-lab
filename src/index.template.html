@@ -381,7 +381,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         </div>
         <div id="lesson-quiz-wrap">
           <h3>动手试一试</h3>
-          <ul id="lesson-quiz" class="quiz"></ul>
+          <div class="quiz-score" id="lesson-quiz-score" hidden>
+            <span id="lesson-quiz-count">0 / 0</span>
+            <span class="quiz-score-bar"><i id="lesson-quiz-fill"></i></span>
+            <span id="lesson-quiz-best"></span>
+            <span class="sp"></span>
+            <button type="button" id="lesson-quiz-reset" class="ghost sm">重做</button>
+          </div>
+          <div id="lesson-quiz" class="quiz"></div>
         </div>
       </div>
     </div>
