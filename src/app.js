@@ -2274,6 +2274,162 @@
     });
   }
 
+  /* 连续注入多个激励的检查：每步先 run，等 wait，再跑 check；
+     check 返回 false 表示已经 lessonFail 报过错，整条链停下。 */
+  function lessonProbe(ls, steps) {
+    var i = 0;
+    if (lessonRunTimer) { clearTimeout(lessonRunTimer); lessonRunTimer = 0; }
+    (function next() {
+      lessonRunTimer = 0;
+      if (lessonCurrentId !== ls.id) return;
+      if (vm && vm.error) { lessonFail('运行出错：' + vm.error + '（行号见「编译输出」）。'); return; }
+      if (i >= steps.length) return;
+      var st = steps[i++];
+      if (st.run) st.run();
+      lessonRunTimer = setTimeout(function () {
+        lessonRunTimer = 0;
+        if (lessonCurrentId !== ls.id) return;
+        if (st.check && st.check() === false) return;
+        next();
+      }, st.wait || 120);
+    })();
+  }
+
+  /* 每隔 gap 采一次 CCP0 的占空比，用来确认呼吸灯真的在变 */
+  function lessonSamplePwm(ls, count, gap, done) {
+    var list = [];
+    (function tick() {
+      lessonRunTimer = 0;
+      if (lessonCurrentId !== ls.id) return;
+      if (vm && vm.error) { lessonFail('运行出错：' + vm.error + '（行号见「编译输出」）。'); return; }
+      var p = hw && hw.pwm ? hw.pwm[0] : null;
+      list.push(p ? p.duty : -1);
+      if (list.length >= count) { done(list); return; }
+      lessonRunTimer = setTimeout(tick, gap);
+    })();
+  }
+
+  function checkStc12Adc(ls) {
+    if (!vm || !vm.ports) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    if (!hw || !hw.setAdc) {
+      lessonFail('读不到虚拟板的 ADC 通道：先确认左上角芯片选的是 STC12C5A60S2。');
+      return;
+    }
+    if ((vm.sfr.P1ASF & 0x01) !== 0x01) {
+      lessonFail('P1ASF=0x' + lessonHex(vm.sfr.P1ASF, 2) + '，P1.0 还没切成模拟输入：'
+        + '先写 P1ASF = 0x01，再去启动转换。');
+      return;
+    }
+    if ((vm.sfr.ADC_CONTR & 0x80) !== 0x80) {
+      lessonFail('ADC_CONTR=0x' + lessonHex(vm.sfr.ADC_CONTR, 2) + '，POWER 位还是 0：'
+        + '先写 0x80 给 ADC 上电，等 1 ms 再启动转换。');
+      return;
+    }
+    lessonProbe(ls, [
+      { run: function () { hw.setAdc(0, 0); }, wait: 220, check: function () {
+          if (vm.ports.P2 !== 0xFF) {
+            lessonFail('输入 0 时 P2=0x' + lessonHex(vm.ports.P2, 2) + '，应为 0xFF（8 灯全灭）：'
+              + '检查 n=0 的分支有没有把 P2 写回 0xFF。');
+            return false;
+          }
+        } },
+      { run: function () { hw.setAdc(0, 640); }, wait: 220, check: function () {
+          if (vm.sfr.ADC_RES !== 160) {
+            lessonFail('输入 640 时 ADC_RES=' + vm.sfr.ADC_RES + '，应为 160（640>>2）：'
+              + '确认 ADRJ=0 时读的是高 8 位，并且清 FLAG 后重新启动。');
+            return false;
+          }
+          if (vm.ports.P2 !== 0xE0) {
+            lessonFail('ADC_RES=160 时 P2=0x' + lessonHex(vm.ports.P2, 2) + '，应为 0xE0（亮 3 颗）：'
+              + '检查 n = v>>5 与 P2 = ~(0xFF >> (8-n))。');
+            return false;
+          }
+        } },
+      { run: function () { hw.setAdc(0, 1023); }, wait: 220, check: function () {
+          if (vm.ports.P2 !== 0x80) {
+            lessonFail('满量程 1023 时 P2=0x' + lessonHex(vm.ports.P2, 2) + '，应为 0x80（只亮 D8）：'
+              + 'ADC_RES=255 时 n 应为 7。');
+            return false;
+          }
+          lessonPass('判定通过：注入 0 / 640 / 1023 后 ADC_RES 为 0 / 160 / 255，'
+            + 'P2 依次 0xFF / 0xE0 / 0x80，8 颗灯按电压分成 8 档。');
+          return false;
+        } }
+    ]);
+  }
+
+  function checkStc12Pwm(ls) {
+    var p = hw && hw.pwm ? hw.pwm[0] : null;
+    if (!p || !p.on) {
+      lessonFail('CCP0 没有输出：检查 CMOD=0x08、CCAPM0=0x42、CR=1，'
+        + '并确认 CCP0 没有被别的功能占用。');
+      return;
+    }
+    if (p.pin !== 'P1.3') {
+      lessonFail('PWM 输出跑到了 ' + p.pin + '，不是 P1.3：STC12 的 CCP0 默认引脚是 P1.3。');
+      return;
+    }
+    if (p.bits !== 9) {
+      lessonFail('当前是 ' + p.bits + ' 位 PWM，不是 9 位：PCA_PWM0 只有 EPC0H/EPC0L，'
+        + '不要照 STC15 去写 EBS1:EBS0。');
+      return;
+    }
+    if (Math.abs(p.hz - 46875) > 500) {
+      lessonFail('PWM 频率 ' + Math.round(p.hz) + ' Hz，不是 46875 Hz：'
+        + 'CMOD=0x08 才是 PCA 时钟 = SYSclk/1，周期固定 256 个 PCA 时钟。');
+      return;
+    }
+    lessonSamplePwm(ls, 6, 120, function (list) {
+      var min = Math.min.apply(null, list);
+      var max = Math.max.apply(null, list);
+      if (min < 0 || max - min < 0.08) {
+        lessonFail('6 次采样里占空比几乎不变（' + Math.round(min * 100) + '%~'
+          + Math.round(max * 100) + '%）：检查循环里是否把 d 同时写进 CCAP0L 和 CCAP0H，'
+          + '并用 Wait 拉开变化节奏。');
+        return;
+      }
+      lessonPass('判定通过：CCP0/P1.3 输出 9 位 PWM、46875 Hz；'
+        + '占空比在 ' + Math.round(min * 100) + '%~' + Math.round(max * 100)
+        + '% 之间来回变化，呼吸灯在动。');
+    });
+  }
+
+  function checkStc12Uart2(ls) {
+    var baud = vm && vm.serial2Baud ? vm.serial2Baud() : 0;
+    var out = lessonSerial2();
+    if (out.indexOf('UART2') < 0) {
+      lessonFail('没等到 UART2 的启动行：检查 S2CON=0x50、BRT=0xD9、AUXR=0x14，'
+        + '以及发送前是否等 S2TI 并清 0。');
+      return;
+    }
+    if (!(baud > 9000 && baud < 10200)) {
+      lessonFail('当前 UART2 波特率 ' + Math.round(baud) + ' bps，不是约 9615：'
+        + 'AUXR=0x14 是 BRTR=1 + BRTx12=1；若写成 0x10 只有 12T，会掉到约 801 bps。');
+      return;
+    }
+    lessonSteps(ls, [
+      { send: 0x41, wait: 220 },
+      { send: 0x5A, wait: 240 },
+      { check: function () {
+          var t = lessonSerial2();
+          if (t.indexOf('[A]') < 0) {
+            lessonFail('发 0x41 后没有回显 [A]：确认中断 8 里先读 S2BUF 再清 S2RI，'
+              + '主循环看到 gotByte 后回发。');
+            return;
+          }
+          if (t.indexOf('[Z]') < 0) {
+            lessonFail('第二帧 0x5A 没有回显 [Z]：每收一帧都要清 S2RI，否则第二帧进不来。');
+            return;
+          }
+          lessonPass('判定通过：UART2 按 BRT 的 9615 bps 打印启动行，'
+            + '中断 8 收到 0x41 / 0x5A 后回显 [A] / [Z]。');
+        } }
+    ]);
+  }
+
   /* ---- 89C52 主线四讲 ---- */
   function checkLessonLedOn() {
     var p2 = vm && vm.ports ? vm.ports.P2 : 0xFF;
@@ -2677,6 +2833,21 @@
         break;
       case 'uart2-parity':
         checkUart2Parity(ls);
+        break;
+      case 'stc12-adc':
+        lessonWaitFor(ls, function () {
+          return !!(vm && vm.sfr && (vm.sfr.P1ASF & 0x01));
+        }, function () { checkStc12Adc(ls); }, 2600);
+        break;
+      case 'stc12-pca-pwm':
+        lessonWaitFor(ls, function () {
+          return !!(hw && hw.pwm && hw.pwm[0] && hw.pwm[0].on);
+        }, function () { checkStc12Pwm(ls); }, 3000);
+        break;
+      case 'stc12-uart2-brt':
+        lessonWaitFor(ls, function () {
+          return lessonSerial2().indexOf('UART2') >= 0;
+        }, function () { checkStc12Uart2(ls); }, 3000);
         break;
       default:
         lessonPass('已载入并开始运行。');

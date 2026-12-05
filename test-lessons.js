@@ -37,6 +37,11 @@ function bootCode(code, hw, ms) {
   pump(vm, ms || 30);
   return vm;
 }
+function bootChip(code, hw, chip, ms) {
+  const vm = new C51.VM(code, hw, null, chip);
+  pump(vm, ms || 30);
+  return vm;
+}
 
 const lesson = window.LESSONS.filter(x => x.id === 'uart2-spi-param')[0];
 ok(!!lesson, '讲义里存在 uart2-spi-param');
@@ -257,6 +262,65 @@ ok(u22Vm.serial2LastRxFrame && u22Vm.serial2LastRxFrame.byte === 0x01
   && u22Vm.serial2LastRxFrame.bit8 === 1 && u22Vm.serial2LastRxFrame.mode === 9,
   '最后一帧记录为 9 位、第 9 位 1，实际 ' + JSON.stringify(u22Vm.serial2LastRxFrame));
 
+/* STC12 三讲：讲义结构 + 真实寄存器语义 */
+const s23 = window.LESSONS.filter(x => x.id === 'stc12-adc')[0];
+ok(!!s23 && s23.chipId === 'stc12c5a60s2', '讲义里存在 stc12-adc，芯片为 STC12C5A60S2');
+ok(!!s23 && /P1ASF\s*=\s*0x01/.test(s23.code), '第 23 讲把 P1.0 配成模拟输入');
+ok(!!s23 && /ADC_CONTR\s*\|=\s*0x08/.test(s23.code)
+  && /ADC_CONTR\s*&\s*0x10/.test(s23.code), '第 23 讲启动转换并轮询 ADC_FLAG');
+ok(!!s23 && /ADC_CONTR\s*&=\s*~0x10/.test(s23.code), '第 23 讲转换后清 ADC_FLAG');
+if (s23) {
+  const hw23 = C51HW.createHardware();
+  const v23 = bootChip(s23.code, hw23, 'stc12c5a60s2', 8);
+  ok(!v23.error, '第 23 讲例程无运行错误' + (v23.error ? '：' + v23.error : ''));
+  ok(v23.ports.P2 === 0xFF, '输入 0 时 8 灯全灭，实际 P2=0x' + v23.ports.P2.toString(16).toUpperCase());
+  hw23.setAdc(0, 640); pump(v23, 8);
+  ok(v23.sfr.ADC_RES === 160 && v23.ports.P2 === 0xE0,
+    '输入 640 → ADC_RES=160、P2=0xE0，实际 ' + v23.sfr.ADC_RES + ' / 0x' + v23.ports.P2.toString(16).toUpperCase());
+  hw23.setAdc(0, 512); pump(v23, 8);
+  ok(v23.ports.P2 === 0xF0, '输入 512 → P2=0xF0（亮 4 颗），实际 0x' + v23.ports.P2.toString(16).toUpperCase());
+  hw23.setAdc(0, 1023); pump(v23, 8);
+  ok(v23.ports.P2 === 0x80, '满量程 1023 → P2=0x80（只亮 D8），实际 0x' + v23.ports.P2.toString(16).toUpperCase());
+}
+
+const s24 = window.LESSONS.filter(x => x.id === 'stc12-pca-pwm')[0];
+ok(!!s24 && s24.chipId === 'stc12c5a60s2', '讲义里存在 stc12-pca-pwm，芯片为 STC12C5A60S2');
+ok(!!s24 && /CMOD\s*=\s*0x08/.test(s24.code) && /CCAPM0\s*=\s*0x42/.test(s24.code)
+  && /CR\s*=\s*1/.test(s24.code), '第 24 讲配置 CMOD/CCAPM0/CR');
+ok(!!s24 && /CCAP0L\s*=\s*d/.test(s24.code) && /CCAP0H\s*=\s*d/.test(s24.code),
+  '第 24 讲同时写 CCAP0L 与 CCAP0H');
+if (s24) {
+  const hw24 = C51HW.createHardware();
+  const v24 = bootChip(s24.code, hw24, 'stc12c5a60s2', 120);
+  ok(!v24.error, '第 24 讲例程无运行错误' + (v24.error ? '：' + v24.error : ''));
+  const p24 = hw24.pwm[0];
+  ok(!!p24 && p24.on && p24.pin === 'P1.3', 'PWM 输出在 P1.3，实际 ' + (p24 && p24.pin));
+  ok(!!p24 && p24.bits === 9, 'CCP0 工作在 9 位 PWM，实际 ' + (p24 && p24.bits) + ' 位');
+  ok(!!p24 && Math.abs(p24.hz - 46875) < 1, 'PWM 频率 46875 Hz，实际 ' + (p24 && p24.hz));
+  const d1 = p24 ? p24.duty : 0;
+  pump(v24, 240);
+  const d2 = p24 ? p24.duty : 0;
+  ok(Math.abs(d1 - d2) > 0.05, '占空比在呼吸变化，两次采样 ' + d1.toFixed(3) + ' → ' + d2.toFixed(3));
+}
+
+const s25 = window.LESSONS.filter(x => x.id === 'stc12-uart2-brt')[0];
+ok(!!s25 && s25.chipId === 'stc12c5a60s2', '讲义里存在 stc12-uart2-brt，芯片为 STC12C5A60S2');
+ok(!!s25 && /S2CON\s*=\s*0x50/.test(s25.code) && /BRT\s*=\s*0xD9/.test(s25.code)
+  && /AUXR\s*=\s*0x14/.test(s25.code), '第 25 讲配置 S2CON=0x50、BRT=0xD9、AUXR=0x14');
+ok(!!s25 && /interrupt\s+8/.test(s25.code) && /IE2\s*=\s*0x01/.test(s25.code),
+  '第 25 讲使用中断 8 且整字节写 IE2');
+if (s25) {
+  const hw25 = C51HW.createHardware();
+  const v25 = bootChip(s25.code, hw25, 'stc12c5a60s2', 20);
+  ok(!v25.error, '第 25 讲例程无运行错误' + (v25.error ? '：' + v25.error : ''));
+  ok(v25.serial2.indexOf('UART2 BRT 9615') >= 0, 'UART2 打印启动行，实际 ' + JSON.stringify(v25.serial2));
+  ok(Math.abs(v25.serial2Baud() - 9615.38) < 1, 'BRT 波特率 9615 bps，实际 ' + v25.serial2Baud().toFixed(2));
+  v25.receive2(0x41); pump(v25, 6);
+  ok(v25.serial2.indexOf('[A]') >= 0, '收到 0x41 回显 [A]，实际 ' + JSON.stringify(v25.serial2));
+  v25.receive2(0x5A); pump(v25, 6);
+  ok(v25.serial2.indexOf('[Z]') >= 0, '第二帧 0x5A 回显 [Z]，实际 ' + JSON.stringify(v25.serial2));
+}
+
 /* 讲义自测题：结构、选项唯一性、答案分布 */
 const quizAll = [];
 let quizBad = [];
@@ -275,7 +339,7 @@ window.LESSONS.forEach(ls => {
     if (!q.why || !String(q.why).trim()) quizBad.push(tag + ' 缺解析');
   });
 });
-ok(window.LESSONS.every(ls => Array.isArray(ls.quiz) && ls.quiz.length >= 2), '22 讲每讲至少 2 道自测题');
+ok(window.LESSONS.every(ls => Array.isArray(ls.quiz) && ls.quiz.length >= 2), window.LESSONS.length + ' 讲每讲至少 2 道自测题');
 ok(quizBad.length === 0, quizAll.length + ' 道题结构合法' + (quizBad.length ? '：' + quizBad.join('；') : ''));
 ok(quizPlain.length === 0, '每讲都有自测题' + (quizPlain.length ? '：' + quizPlain.join('；') : ''));
 

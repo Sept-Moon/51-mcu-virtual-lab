@@ -12738,6 +12738,247 @@ void main(void)
         why: "S2RI 是接收完成标志，硬件只在它清 0 后才能置位新帧。校验错也要照常取走数据并清标志，只是不回显或回错误提示。"
       }
     ]
+  },
+  {
+    id: "stc12-adc",
+    title: "10 位 ADC：电位器做成 8 档灯柱",
+    chapter: "STC12 ADC 采样",
+    goal: "把 P1.0 切成模拟输入，轮询 ADC_CONTR 的完成标志读回 10 位结果的高 8 位，再用 v>>5 分成 0~7 档，让 P2 的 8 颗灯从 D8 往 D1 依次点亮。",
+    points: [
+      "STC12C5A60S2 内置 8 通道 10 位 ADC，输入脚就是 P1.0~P1.7。P1ASF 的哪一位写 1，对应引脚才切成模拟输入；写 0 的引脚仍是普通 IO，读回值没有意义。",
+      "ADC_CONTR 的位：0x80 是 ADC_POWER，0x08 是 ADC_START，0x10 是 ADC_FLAG，低 3 位 CHS 选通道。写 START 启动一次转换，转换结束时硬件把 FLAG 置 1，软件写 0 清除。",
+      "上电后要等约 1 ms 再启动第一次转换（本例 Delay1ms）；真实芯片在切换通道后也建议先丢一次结果，再取稳定值。",
+      "ADRJ 在 STC12 上是 AUXR1.2，不是 STC15 的 CLK_DIV.5。默认 ADRJ=0：ADC_RES 只放 10 位结果的高 8 位，低 2 位被丢掉；要完整 10 位就置 ADRJ=1，再读 ADC_RES（高 2 位）和 ADC_RESL（低 8 位）。",
+      "本讲只需要 8 档灯柱，所以直接用高 8 位：v=ADC_RES，n=v>>5 得到 0~7。n=0 时 P2=0xFF 全灭；否则 P2=~(0xFF>>(8-n))，让 D8 往 D1 依次点亮（虚拟板 LED 是低电平亮）。",
+      "轮询写法简单但占 CPU；真项目可以开 ADC 中断（向量 5），在 ISR 里取结果。本讲先用轮询把“启动—等标志—清标志—读结果”的时序看清楚。",
+      "真实工程用 STC-ISP 生成的 STC12C5A60S2.H；本实验台内置了这些 STC12 寄存器名，所以例程仍写 REGX52.H，换到别的 8051 工程时更好移植。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-adc",
+    code: `#include <REGX52.H>
+
+void Delay1ms(void)
+{
+    unsigned int i;
+    for (i = 0; i < 600; i++) {
+    }
+}
+
+unsigned char ReadAdc(unsigned char ch)
+{
+    ADC_CONTR = 0x80 | ch;
+    ADC_CONTR |= 0x08;
+    while (!(ADC_CONTR & 0x10)) {
+    }
+    ADC_CONTR &= ~0x10;
+    return ADC_RES;
+}
+
+void main(void)
+{
+    unsigned char v;
+    unsigned char n;
+
+    P1ASF = 0x01;
+    ADC_CONTR = 0x80;
+    Delay1ms();
+    P2 = 0xFF;
+
+    for (;;) {
+        v = ReadAdc(0);
+        n = v >> 5;
+        if (n == 0) {
+            P2 = 0xFF;
+        } else {
+            P2 = ~(0xFF >> (8 - n));
+        }
+    }
+}`,
+    quiz: [
+      {
+        q: "只写 ADC_CONTR 的 POWER/START/CHS，却忘了配置 P1ASF，会读到什么？",
+        opts: ["正常 10 位结果", "固定 0x3FF", "0 或不可信的值，因为 P1.0 仍被当成普通数字 IO", "芯片复位"],
+        ans: 2,
+        why: "P1ASF 决定引脚是模拟输入还是普通 IO。对应位为 0 时，模拟通道没有接到引脚上，转换结果没有意义，通常读到 0。"
+      },
+      {
+        q: "ADRJ=0 时读 ADC_RES，得到的是 10 位结果的哪一部分？",
+        opts: ["低 8 位", "高 8 位，低 2 位被丢掉", "高 2 位", "完整的 10 位"],
+        ans: 1,
+        why: "ADRJ=0 时 ADC_RES 存高 8 位；要 10 位完整结果必须置 ADRJ=1，再读 ADC_RES（高 2 位）和 ADC_RESL（低 8 位）。"
+      },
+      {
+        q: "转换完成后不清 ADC_FLAG，紧接着再启动一次转换，最可能的现象是？",
+        opts: ["转换速度变快", "自动变成 10 位", "通道自动切换", "第二次轮询立刻通过，读到的是上一次的旧结果"],
+        ans: 3,
+        why: "FLAG 是转换完成标志，靠写 0 清除。不清就再次启动，while 判断会马上成立，程序读到的还是上一轮 ADC_RES。"
+      }
+    ]
+  },
+  {
+    id: "stc12-pca-pwm",
+    title: "PCA 9 位 PWM：P1.3 呼吸灯",
+    chapter: "STC12 PCA 硬件 PWM",
+    goal: "用 CCP0 在 P1.3 输出 9 位 PWM：CMOD=0x08 让 PCA 跑 SYSclk/1，频率 46875 Hz；比较值从 0 加到 250 再减回 0，占空比在 100%~2% 之间来回变化。",
+    points: [
+      "STC12 只有两路 PCA：CCP0 默认 P1.3、CCP1 默认 P1.4。PWM 模式要 CCAPM0=0x42（ECOM0+PWM0），再把 CR=1 启动 PCA 计数；只配 CCAPM0 不置 CR，引脚不会动。",
+      "CMOD 的 CPS 位选 PCA 时钟：CMOD=0x08 → CPS=100 → SYSclk/1=12 MHz。PWM 周期固定 256 个 PCA 时钟，所以 f=12 MHz/256=46875 Hz。",
+      "STC12 的 9 位 PWM 没有 STC15 的 EBS1:EBS0 位宽选择，PCA_PWM0 只有 EPC0H/EPC0L。9 位比较值={EPC0L, CCAP0L}，周期仍是 256，所以频率不变；比较值 0x100 恒低（0%）、0x000 恒高（100%），占空比=(256-cmp)/256。",
+      "EPC0H=1 时每个周期把 CCAP0H 重装进 CCAP0L。本例每轮同时写 CCAP0L 和 CCAP0H，避免重装把刚写的新值盖回去。",
+      "呼吸灯做法：d 从 0 加到 250 再减回 0，写进比较寄存器，占空比从 100% 平滑降到约 2% 再升回去；Wait 的循环次数决定呼吸速度，d 的变化幅度决定最暗能到多少。",
+      "引脚冲突要记住：CCP0 默认占 P1.3，而 UART2 的 TxD2 默认也是 P1.3。同一时刻只能选一个功能；要同时用，就把 UART2 切到 P4.2/P4.3（AUXR1 的 S2_P4）。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-pca-pwm",
+    code: `#include <REGX52.H>
+
+void Wait(unsigned int n)
+{
+    while (n) {
+        n--;
+    }
+}
+
+void main(void)
+{
+    unsigned char d = 0;
+    unsigned char up = 1;
+
+    CMOD = 0x08;
+    CCAPM0 = 0x42;
+    CCAP0L = 0;
+    CCAP0H = 0;
+    PCA_PWM0 = 0x00;
+    CR = 1;
+
+    for (;;) {
+        CCAP0L = d;
+        CCAP0H = d;
+        Wait(300);
+        if (up) {
+            if (d >= 250) {
+                up = 0;
+            } else {
+                d++;
+            }
+        } else {
+            if (d == 0) {
+                up = 1;
+            } else {
+                d--;
+            }
+        }
+    }
+}`,
+    quiz: [
+      {
+        q: "CMOD=0x08、12 MHz 下，这个 9 位 PWM 的频率是多少？",
+        opts: ["46875 Hz", "12 MHz", "183 Hz", "9600 Hz"],
+        ans: 0,
+        why: "CPS=100 选 SYSclk/1=12 MHz；PWM 周期固定 256 个 PCA 时钟，12 000 000/256=46875 Hz。改成 8 位比较值不会改变这个频率。"
+      },
+      {
+        q: "把 CCAP0L 写成 0xC0、EPC0L=0，占空比约是多少？",
+        opts: ["75%", "25%", "50%", "100%"],
+        ans: 1,
+        why: "cmp=0x00C0=192，占空比=(256-192)/256=64/256=25%。9 位模式下 EPC0L 是最高位，写 0 时比较值就是 CCAP0L。"
+      },
+      {
+        q: "想让 PWM 从 CCP0 换到 CCP1（P1.4），最少要改哪些寄存器？",
+        opts: ["只改 CCAPM0", "只改 CCAP0L", "改成 CCAPM1=0x42、CCAP1L/CCAP1H 和 PCA_PWM1，并让 CR=1", "把 CMOD 改成 0x02"],
+        ans: 2,
+        why: "每个 PCA 模块有独立的模式、比较和 PWM 辅助寄存器。换通道就要换到模块 1 的那一套寄存器，CMOD 只决定时钟源。"
+      }
+    ]
+  },
+  {
+    id: "stc12-uart2-brt",
+    title: "UART2 + BRT：不占定时器的串口",
+    chapter: "STC12 串口2 与独立波特率",
+    goal: "用独立波特率发生器 BRT 给 UART2 配 9615 bps（12 MHz、1T、BRT=0xD9），先打印一行标识，再在中断 8 里把收到的字节加上方括号回显。",
+    points: [
+      "STC12 有两个串口：UART2 用 S2CON/S2BUF，收发标志是 S2RI(bit0)/S2TI(bit1)，和 UART1 的 RI/TI 一样必须软件写 0 清除，否则下一帧进不来。",
+      "STC12 没有 T2，UART2 的波特率由独立波特率发生器 BRT 产生：baud=SYSclk/(256-BRT)/32（BRTx12=1，1T）；选 12T 时再除以 12。",
+      "12 MHz、1T、BRT=0xD9 时 baud=12 000 000/39/32=9615 bps，和 9600 只差 +0.16%，在允许范围内；11.0592 MHz 的板子常用 BRT=0xFD 得到 9600。",
+      "AUXR=0x14：BRTR(bit4)=1 启动 BRT，BRTx12(bit2)=1 选 1T。只写 BRT 不置 BRTR，串口一个字节都发不出去，这是最常见的“配置都对却收不到”的原因。",
+      "S2CON=0x50：S2SM0=1 选 8 位可变波特率（方式 1），S2REN=1 允许接收。发送就是写 S2BUF，再等 S2TI 置位并清 0。",
+      "UART2 中断向量是 8，使能位是 IE2.0（ES2）+ EA。IE2 不可位寻址，本例整字节写 IE2=0x01，不要写 sbit。",
+      "默认引脚 RxD2=P1.2、TxD2=P1.3；AUXR1 的 S2_P4=1 可切到 P4.2/P4.3，避开 PCA 的 CCP0。虚拟板的 UART2 卡可以直接输入字节，观察回显。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-uart2-brt",
+    code: `#include <REGX52.H>
+
+bit gotByte;
+unsigned char rxByte;
+
+void SendChar(unsigned char c)
+{
+    S2BUF = c;
+    while (!(S2CON & 0x02)) {
+    }
+    S2CON &= ~0x02;
+}
+
+void Uart2ISR(void) interrupt 8
+{
+    if (S2CON & 0x01) {
+        rxByte = S2BUF;
+        S2CON &= ~0x01;
+        gotByte = 1;
+    }
+    if (S2CON & 0x02) {
+        S2CON &= ~0x02;
+    }
+}
+
+void main(void)
+{
+    unsigned char i;
+    char *msg = "UART2 BRT 9615\\r\\n";
+
+    S2CON = 0x50;
+    BRT = 0xD9;
+    AUXR = 0x14;
+    IE2 = 0x01;
+    EA = 1;
+
+    for (i = 0; msg[i] != 0; i++) {
+        SendChar(msg[i]);
+    }
+
+    for (;;) {
+        if (gotByte) {
+            gotByte = 0;
+            SendChar('[');
+            SendChar(rxByte);
+            SendChar(']');
+        }
+    }
+}`,
+    quiz: [
+      {
+        q: "BRT=0xD9、AUXR=0x14、12 MHz 时，UART2 的波特率是多少？",
+        opts: ["9615 bps", "9600 bps（完全精确）", "125000 bps", "4800 bps"],
+        ans: 0,
+        why: "AUXR=0x14 表示 BRTR=1、BRTx12=1（1T），baud=12 000 000/(256-0xD9)/32=12 000 000/39/32=9615 bps，与 9600 的误差约 +0.16%。"
+      },
+      {
+        q: "BRT 和 S2CON 都写对了，但 AUXR 只写 0x10，串口会怎样？",
+        opts: ["波特率变成 9600", "正常收发，只是慢一点", "BRTR=0，BRT 没启动，UART2 收不到也发不出", "自动改用定时器 1"],
+        ans: 2,
+        why: "AUXR.4 是 BRTR，写完 BRT 必须置 1 才会启动独立波特率发生器。少了这一位，UART2 没有波特率时钟。"
+      },
+      {
+        q: "UART2 的接收中断应该用哪个向量和使能位？",
+        opts: ["向量 4，ES", "向量 8，IE2.0（ES2）+ EA", "向量 5，EADC", "向量 9，ESPI"],
+        ans: 1,
+        why: "STC12 的 UART2 中断号是 8，使能位在 IE2 的 bit0（别名 ES2），还要 EA=1 总使能。"
+      }
+    ]
   }
 ];
 
@@ -16020,6 +16261,162 @@ void main(void)
     });
   }
 
+  /* 连续注入多个激励的检查：每步先 run，等 wait，再跑 check；
+     check 返回 false 表示已经 lessonFail 报过错，整条链停下。 */
+  function lessonProbe(ls, steps) {
+    var i = 0;
+    if (lessonRunTimer) { clearTimeout(lessonRunTimer); lessonRunTimer = 0; }
+    (function next() {
+      lessonRunTimer = 0;
+      if (lessonCurrentId !== ls.id) return;
+      if (vm && vm.error) { lessonFail('运行出错：' + vm.error + '（行号见「编译输出」）。'); return; }
+      if (i >= steps.length) return;
+      var st = steps[i++];
+      if (st.run) st.run();
+      lessonRunTimer = setTimeout(function () {
+        lessonRunTimer = 0;
+        if (lessonCurrentId !== ls.id) return;
+        if (st.check && st.check() === false) return;
+        next();
+      }, st.wait || 120);
+    })();
+  }
+
+  /* 每隔 gap 采一次 CCP0 的占空比，用来确认呼吸灯真的在变 */
+  function lessonSamplePwm(ls, count, gap, done) {
+    var list = [];
+    (function tick() {
+      lessonRunTimer = 0;
+      if (lessonCurrentId !== ls.id) return;
+      if (vm && vm.error) { lessonFail('运行出错：' + vm.error + '（行号见「编译输出」）。'); return; }
+      var p = hw && hw.pwm ? hw.pwm[0] : null;
+      list.push(p ? p.duty : -1);
+      if (list.length >= count) { done(list); return; }
+      lessonRunTimer = setTimeout(tick, gap);
+    })();
+  }
+
+  function checkStc12Adc(ls) {
+    if (!vm || !vm.ports) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    if (!hw || !hw.setAdc) {
+      lessonFail('读不到虚拟板的 ADC 通道：先确认左上角芯片选的是 STC12C5A60S2。');
+      return;
+    }
+    if ((vm.sfr.P1ASF & 0x01) !== 0x01) {
+      lessonFail('P1ASF=0x' + lessonHex(vm.sfr.P1ASF, 2) + '，P1.0 还没切成模拟输入：'
+        + '先写 P1ASF = 0x01，再去启动转换。');
+      return;
+    }
+    if ((vm.sfr.ADC_CONTR & 0x80) !== 0x80) {
+      lessonFail('ADC_CONTR=0x' + lessonHex(vm.sfr.ADC_CONTR, 2) + '，POWER 位还是 0：'
+        + '先写 0x80 给 ADC 上电，等 1 ms 再启动转换。');
+      return;
+    }
+    lessonProbe(ls, [
+      { run: function () { hw.setAdc(0, 0); }, wait: 220, check: function () {
+          if (vm.ports.P2 !== 0xFF) {
+            lessonFail('输入 0 时 P2=0x' + lessonHex(vm.ports.P2, 2) + '，应为 0xFF（8 灯全灭）：'
+              + '检查 n=0 的分支有没有把 P2 写回 0xFF。');
+            return false;
+          }
+        } },
+      { run: function () { hw.setAdc(0, 640); }, wait: 220, check: function () {
+          if (vm.sfr.ADC_RES !== 160) {
+            lessonFail('输入 640 时 ADC_RES=' + vm.sfr.ADC_RES + '，应为 160（640>>2）：'
+              + '确认 ADRJ=0 时读的是高 8 位，并且清 FLAG 后重新启动。');
+            return false;
+          }
+          if (vm.ports.P2 !== 0xE0) {
+            lessonFail('ADC_RES=160 时 P2=0x' + lessonHex(vm.ports.P2, 2) + '，应为 0xE0（亮 3 颗）：'
+              + '检查 n = v>>5 与 P2 = ~(0xFF >> (8-n))。');
+            return false;
+          }
+        } },
+      { run: function () { hw.setAdc(0, 1023); }, wait: 220, check: function () {
+          if (vm.ports.P2 !== 0x80) {
+            lessonFail('满量程 1023 时 P2=0x' + lessonHex(vm.ports.P2, 2) + '，应为 0x80（只亮 D8）：'
+              + 'ADC_RES=255 时 n 应为 7。');
+            return false;
+          }
+          lessonPass('判定通过：注入 0 / 640 / 1023 后 ADC_RES 为 0 / 160 / 255，'
+            + 'P2 依次 0xFF / 0xE0 / 0x80，8 颗灯按电压分成 8 档。');
+          return false;
+        } }
+    ]);
+  }
+
+  function checkStc12Pwm(ls) {
+    var p = hw && hw.pwm ? hw.pwm[0] : null;
+    if (!p || !p.on) {
+      lessonFail('CCP0 没有输出：检查 CMOD=0x08、CCAPM0=0x42、CR=1，'
+        + '并确认 CCP0 没有被别的功能占用。');
+      return;
+    }
+    if (p.pin !== 'P1.3') {
+      lessonFail('PWM 输出跑到了 ' + p.pin + '，不是 P1.3：STC12 的 CCP0 默认引脚是 P1.3。');
+      return;
+    }
+    if (p.bits !== 9) {
+      lessonFail('当前是 ' + p.bits + ' 位 PWM，不是 9 位：PCA_PWM0 只有 EPC0H/EPC0L，'
+        + '不要照 STC15 去写 EBS1:EBS0。');
+      return;
+    }
+    if (Math.abs(p.hz - 46875) > 500) {
+      lessonFail('PWM 频率 ' + Math.round(p.hz) + ' Hz，不是 46875 Hz：'
+        + 'CMOD=0x08 才是 PCA 时钟 = SYSclk/1，周期固定 256 个 PCA 时钟。');
+      return;
+    }
+    lessonSamplePwm(ls, 6, 120, function (list) {
+      var min = Math.min.apply(null, list);
+      var max = Math.max.apply(null, list);
+      if (min < 0 || max - min < 0.08) {
+        lessonFail('6 次采样里占空比几乎不变（' + Math.round(min * 100) + '%~'
+          + Math.round(max * 100) + '%）：检查循环里是否把 d 同时写进 CCAP0L 和 CCAP0H，'
+          + '并用 Wait 拉开变化节奏。');
+        return;
+      }
+      lessonPass('判定通过：CCP0/P1.3 输出 9 位 PWM、46875 Hz；'
+        + '占空比在 ' + Math.round(min * 100) + '%~' + Math.round(max * 100)
+        + '% 之间来回变化，呼吸灯在动。');
+    });
+  }
+
+  function checkStc12Uart2(ls) {
+    var baud = vm && vm.serial2Baud ? vm.serial2Baud() : 0;
+    var out = lessonSerial2();
+    if (out.indexOf('UART2') < 0) {
+      lessonFail('没等到 UART2 的启动行：检查 S2CON=0x50、BRT=0xD9、AUXR=0x14，'
+        + '以及发送前是否等 S2TI 并清 0。');
+      return;
+    }
+    if (!(baud > 9000 && baud < 10200)) {
+      lessonFail('当前 UART2 波特率 ' + Math.round(baud) + ' bps，不是约 9615：'
+        + 'AUXR=0x14 是 BRTR=1 + BRTx12=1；若写成 0x10 只有 12T，会掉到约 801 bps。');
+      return;
+    }
+    lessonSteps(ls, [
+      { send: 0x41, wait: 220 },
+      { send: 0x5A, wait: 240 },
+      { check: function () {
+          var t = lessonSerial2();
+          if (t.indexOf('[A]') < 0) {
+            lessonFail('发 0x41 后没有回显 [A]：确认中断 8 里先读 S2BUF 再清 S2RI，'
+              + '主循环看到 gotByte 后回发。');
+            return;
+          }
+          if (t.indexOf('[Z]') < 0) {
+            lessonFail('第二帧 0x5A 没有回显 [Z]：每收一帧都要清 S2RI，否则第二帧进不来。');
+            return;
+          }
+          lessonPass('判定通过：UART2 按 BRT 的 9615 bps 打印启动行，'
+            + '中断 8 收到 0x41 / 0x5A 后回显 [A] / [Z]。');
+        } }
+    ]);
+  }
+
   /* ---- 89C52 主线四讲 ---- */
   function checkLessonLedOn() {
     var p2 = vm && vm.ports ? vm.ports.P2 : 0xFF;
@@ -16423,6 +16820,21 @@ void main(void)
         break;
       case 'uart2-parity':
         checkUart2Parity(ls);
+        break;
+      case 'stc12-adc':
+        lessonWaitFor(ls, function () {
+          return !!(vm && vm.sfr && (vm.sfr.P1ASF & 0x01));
+        }, function () { checkStc12Adc(ls); }, 2600);
+        break;
+      case 'stc12-pca-pwm':
+        lessonWaitFor(ls, function () {
+          return !!(hw && hw.pwm && hw.pwm[0] && hw.pwm[0].on);
+        }, function () { checkStc12Pwm(ls); }, 3000);
+        break;
+      case 'stc12-uart2-brt':
+        lessonWaitFor(ls, function () {
+          return lessonSerial2().indexOf('UART2') >= 0;
+        }, function () { checkStc12Uart2(ls); }, 3000);
         break;
       default:
         lessonPass('已载入并开始运行。');

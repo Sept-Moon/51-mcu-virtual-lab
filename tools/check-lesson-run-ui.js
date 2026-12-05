@@ -1,5 +1,5 @@
-/* 讲义例程闭环验收：22 讲「载入并运行」都能自动切芯、运行并给出判定。
-   入门十五讲（第 1~15 讲，STC89C52RC）+ STC15 七讲（第 16~22 讲）。
+/* 讲义例程闭环验收：25 讲「载入并运行」都能自动切芯、运行并给出判定。
+   入门十五讲（第 1~15 讲，STC89C52RC）+ STC15 七讲（第 16~22 讲）+ STC12 三讲（第 23~25 讲）。
    同时覆盖：例程之间一键直达、学生代码先确认、390 宽不溢出、无 JS 异常。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
@@ -41,6 +41,11 @@ const STC15 = [
   { i: 19, want: ['10 ms', '500 ms'] },
   { i: 20, want: ['WCOL', 'EF'] },
   { i: 21, want: ['DU', 'EU'] }
+];
+const STC12 = [
+  { i: 22, name: 'STC12 ADC 8 档灯柱', want: ['判定通过', '0xE0', '0x80'] },
+  { i: 23, name: 'STC12 PCA 9 位 PWM', want: ['判定通过', '9 位', '46875'] },
+  { i: 24, name: 'STC12 UART2 + BRT', want: ['判定通过', '9615', '[A]', '[Z]'] }
 ];
 
 async function openNotes(page) {
@@ -121,6 +126,17 @@ async function waitVerdict(page, ms) {
       ok(v.chip === 'stc15f2k60s2', '第 ' + (c.i + 1) + ' 讲：芯片切到 STC15F2K60S2');
     }
 
+    for (const c of STC12) {
+      await pickLesson(page, c.i);
+      const meta = await readVerdict(page);
+      ok(meta.file.indexOf('STC12C5A60S2') >= 0, c.name + '：代码块标注 STC12C5A60S2');
+      await page.click('#lesson-code-run');
+      const v = await waitVerdict(page);
+      ok(v.cls.indexOf('ok') >= 0, c.name + '：判定通过（' + v.cls + '）' + (v.cls.indexOf('ok') < 0 ? '：' + v.text : ''));
+      for (const w of c.want) ok(v.text.indexOf(w) >= 0, c.name + '：判定含「' + w + '」');
+      ok(v.chip === 'stc12c5a60s2', c.name + '：芯片切到 STC12C5A60S2，实际 ' + v.chip);
+    }
+
     /* 从 STC15 例程切回入门课：编辑器里仍是例程原文，应该一键直达，不弹确认 */
     await pickLesson(page, 0);
     await page.click('#lesson-code-run');
@@ -166,6 +182,18 @@ async function waitVerdict(page, ms) {
     ok(mobile.btnW > 0 && mobile.btnH >= 20, '390 宽：载入按钮可点击（' + mobile.btnW + '×' + mobile.btnH + '）');
     ok(mobile.btnRight <= mobile.view + 1, '390 宽：按钮没被挤出屏幕');
     ok(mobile.doc <= mobile.view + 1, '390 宽：页面不横向溢出（' + mobile.doc + '/' + mobile.view + '）');
+
+    /* 新增的 STC12 讲文案更长：同样在 390 宽下点一次，确认列表和判定都不撑破 */
+    await pickLesson(page, 24);
+    await page.click('#lesson-code-run');
+    await waitVerdict(page);
+    const mobile12 = await page.evaluate(() => ({
+      doc: document.documentElement.scrollWidth,
+      view: document.documentElement.clientWidth,
+      chip: document.getElementById('chip-select').value
+    }));
+    ok(mobile12.doc <= mobile12.view + 1, '390 宽：STC12 第 25 讲不横向溢出（' + mobile12.doc + '/' + mobile12.view + '）');
+    ok(mobile12.chip === 'stc12c5a60s2', '390 宽：STC12 第 25 讲芯片正确，实际 ' + mobile12.chip);
 
     ok(errors.length === 0, '全程没有 JS 异常' + (errors.length ? '：' + errors.join(' | ') : ''));
     console.log('\n全部通过（' + pass + ' 项）');
