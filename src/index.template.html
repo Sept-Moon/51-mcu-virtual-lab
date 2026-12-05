@@ -355,7 +355,17 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <span class="sp"></span>
       </div>
       <div class="panel-b" id="lesson-list">
-        <div id="lesson-items" class="lesson-list"></div>
+        <div class="lesson-tools">
+          <label class="lesson-search" for="lesson-search">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"></circle><path d="M10.3 10.3 14 14"></path></svg>
+            <input id="lesson-search" type="search" placeholder="搜索讲义或章节" autocomplete="off" spellcheck="false">
+            <button type="button" id="lesson-search-clear" class="lesson-search-clear" aria-label="清除搜索" hidden>×</button>
+          </label>
+        </div>
+        <div class="lesson-scroll-x" id="lesson-scroll-x">
+          <div id="lesson-items" class="lesson-list"></div>
+        </div>
+        <p id="lesson-empty" class="lesson-empty" hidden>没有匹配的讲义。</p>
       </div>
     </div>
     <div class="panel">
@@ -378,17 +388,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           </div>
           <div id="lesson-verdict" class="lesson-verdict" role="status" aria-live="polite" hidden></div>
           <pre id="lesson-code"><code></code></pre>
-        </div>
-        <div id="lesson-quiz-wrap">
-          <h3>动手试一试</h3>
-          <div class="quiz-score" id="lesson-quiz-score" hidden>
-            <span id="lesson-quiz-count">0 / 0</span>
-            <span class="quiz-score-bar"><i id="lesson-quiz-fill"></i></span>
-            <span id="lesson-quiz-best"></span>
-            <span class="sp"></span>
-            <button type="button" id="lesson-quiz-reset" class="ghost sm">重做</button>
-          </div>
-          <div id="lesson-quiz" class="quiz"></div>
         </div>
       </div>
     </div>
@@ -601,7 +600,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </div>
   </section>
 
-  <!-- ==================== 页面 3：电路实验台（实验台 / 画板模拟 / 参数计算器 / 自测练习） ==================== -->
+  <!-- ==================== 页面 3：电路实验台（实验台 / 面包板 / 画板模拟 / 参数计算器） ==================== -->
   <section class="page page-circuit" id="page-circuit">
     <div class="circuit-bar">
       <div class="seg seg-sm" id="circuit-tabs" role="tablist" aria-label="电路实验台工具">
@@ -609,7 +608,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <button type="button" role="tab" data-view="ban">面包板</button>
         <button type="button" role="tab" data-view="eda">画板模拟</button>
         <button type="button" role="tab" data-view="calc">参数计算器</button>
-        <button type="button" role="tab" data-view="quiz">自测练习</button>
       </div>
       <span class="sp"></span>
     </div>

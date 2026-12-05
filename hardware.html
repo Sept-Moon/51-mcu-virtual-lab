@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="description" content="51 单片机硬件虚拟实验室：电路实验台、引脚级仿真板、画板模拟、参数计算器与自测练习，纯前端离线可用。">
+<meta name="description" content="51 单片机硬件虚拟实验室：电路实验台、引脚级仿真板、画板模拟与参数计算器，纯前端离线可用。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="51 单片机 · 硬件虚拟实验室">
 <meta property="og:description" content="拖元件、拉连线、实时算电压电流；从原理图到 PCB 的双视图与 DRC 检查。">
@@ -388,35 +388,6 @@ html.ban-mode #btn-reset-ckt { display: none; }
 .calc-formula { margin-top: 9px; font-family: var(--mono); font-size: 9px; color: var(--faint); }
 .calc-warn { color: var(--warn); }
 
-/* ========== 自测 ========== */
-.quiz-layout { display: grid; grid-template-columns: minmax(0,1fr) 240px; gap: 12px; width: 100%; min-height: 0; }
-.quiz-q { padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
-.quiz-q:last-child { border-bottom: 0; }
-.quiz-q .qhead { display: flex; gap: 9px; margin-bottom: 9px; }
-.quiz-q .qnum { font-family: var(--mono); font-size: 10px; color: var(--faint); padding-top: 2px; }
-.quiz-q .qtext { font-size: 11.5px; line-height: 1.7; flex: 1; }
-.quiz-q .qchapter { font-size: 9px; color: var(--faint); }
-.opts { display: flex; flex-direction: column; gap: 5px; margin-left: 28px; }
-.opt {
-  display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border-radius: 8px;
-  border: 1px solid var(--line-soft); background: rgba(255,255,255,.025); cursor: pointer;
-  font-size: 10.5px; line-height: 1.5; transition: all .16s;
-}
-.opt:hover { background: rgba(255,255,255,.07); }
-.opt input { margin-top: 3px; accent-color: var(--accent); }
-.opt.correct { border-color: rgba(143,211,176,.5); background: rgba(143,211,176,.1); }
-.opt.wrong { border-color: rgba(255,122,107,.5); background: rgba(255,122,107,.1); }
-.explain {
-  margin: 8px 0 0 28px; padding: 9px 11px; border-radius: 8px; font-size: 10px; line-height: 1.7;
-  background: rgba(143,211,176,.07); border-left: 2px solid var(--ok); color: rgba(246,241,234,.65);
-}
-.explain[hidden] { display: none; }
-.score-big { font-family: var(--mono); font-size: 46px; font-weight: 600; color: var(--accent); line-height: 1; }
-.score-big span { font-size: 18px; color: var(--faint); }
-.score-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.08); margin: 16px 0 10px; overflow: hidden; }
-.score-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s var(--ease); }
-.score-note { font-size: 10px; color: var(--faint); line-height: 1.7; }
-
 /* 滚动条 */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -432,7 +403,6 @@ html.ban-mode #btn-reset-ckt { display: none; }
   main { padding: 0 12px 16px; }
   .lab-layout { grid-template-columns: 1fr; }
   .canvas-panel { min-height: 460px; }
-  .quiz-layout { grid-template-columns: 1fr; }
   .appbar-right { display: none; }
   .page-head { flex-wrap: wrap; row-gap: 4px; }
   .brand em { display: none; }
@@ -1090,29 +1060,6 @@ html.ios .calc-result .sub, html.ios .calc-formula { color: var(--faint); }
 html.ios .field input, html.ios .field select { text-align: right; }
 html.ios .field select { text-align: left; }
 
-html.ios .opt {
-  border: 0;
-  border-radius: 10px;
-  background: var(--panel-soft);
-  color: var(--muted);
-  font-size: 11px;
-}
-html.ios .opt:hover { background: var(--control); }
-html.ios .opt.correct { background: rgba(52, 199, 89, .12); }
-html.ios .opt.wrong { background: rgba(255, 59, 48, .12); }
-html.ios .explain {
-  border-left: 3px solid var(--ok);
-  border-radius: 9px;
-  background: rgba(52, 199, 89, .10);
-  color: var(--muted);
-  font-size: 10.5px;
-}
-html.ios .score-big { color: var(--accent); font-family: var(--mono); }
-html.ios .score-big span { color: var(--faint); }
-html.ios .score-bar { background: var(--control); border-radius: 4px; }
-html.ios .score-bar i { background: var(--accent); border-radius: 4px; }
-html.ios .score-note { color: var(--faint); font-size: 10.5px; }
-
 html.ios .pin-stage {
   background: radial-gradient(ellipse at 50% 38%, #123a5a 0%, #081827 58%, #02060b 100%);
 }
@@ -1252,13 +1199,6 @@ html.ios .field .unit { font-size: 10.5px; color: var(--faint); }
 html.ios .calc-result .sub { font-size: 11px; color: var(--muted); }
 html.ios .calc-formula { font-size: 10.5px; color: var(--muted); }
 
-html.ios .quiz-q .qtext { font-size: 12.5px; }
-html.ios .quiz-q .qnum { font-size: 10.5px; color: var(--faint); }
-html.ios .quiz-q .qchapter { font-size: 10px; color: var(--faint); }
-html.ios .opt { font-size: 11.5px; color: var(--muted); }
-html.ios .explain { font-size: 11px; color: var(--muted); }
-html.ios .score-note { font-size: 11px; color: var(--faint); }
-
 html.ios .pin-controls .speed-lbl { font-size: 10.5px; color: var(--faint); }
 html.ios .pin-status .ps-row { font-size: 10.5px; }
 html.ios .pin-info-sub { font-size: 10.5px; }
@@ -1367,13 +1307,6 @@ html.ios .field .unit { font-size: 11px; }
 html.ios .calc-result .sub { font-size: 12px; }
 html.ios .calc-formula { font-size: 11.5px; }
 
-html.ios .quiz-q .qtext { font-size: 13px; }
-html.ios .quiz-q .qnum { font-size: 11px; }
-html.ios .quiz-q .qchapter { font-size: 10.5px; }
-html.ios .opt { font-size: 12.5px; }
-html.ios .explain { font-size: 12px; }
-html.ios .score-note { font-size: 12px; }
-
 html.ios .pin-controls .speed-lbl { font-size: 11px; }
 html.ios .pin-status .ps-row { font-size: 11px; }
 html.ios .pin-info-sub { font-size: 11px; }
@@ -1426,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-05 15:20</span>
+    <span class="build-tag" id="build-tag">构建 12-05 16:13</span>
   </div>
 </header>
 
@@ -1438,7 +1371,6 @@ window.addEventListener('message', function (e) {
     <button class="nav-item" type="button" data-page="pindemo">引脚级仿真板</button>
     <button class="nav-item" type="button" data-page="eda">画板模拟</button>
     <button class="nav-item" type="button" data-page="calc">参数计算器</button>
-    <button class="nav-item" type="button" data-page="quiz">自测练习</button>
   </nav>
   <div class="sp"></div>
   <div class="appbar-right"></div>
@@ -1776,29 +1708,6 @@ window.addEventListener('message', function (e) {
   <section class="page page-calc" id="page-calc">
     <div class="calc-grid" id="calc-grid">
       <!-- 由 app.js 生成各个计算器卡片 -->
-    </div>
-  </section>
-
-  <!-- ==================== 自测练习 ==================== -->
-  <section class="page page-quiz" id="page-quiz">
-    <div class="quiz-layout">
-      <div class="panel quiz-panel">
-        <div class="panel-h">
-          <span class="idx">01</span><h2>硬件基础自测</h2>
-          <span class="hint" id="quiz-progress">0 / 0 已答</span>
-          <span class="sp"></span>
-          <button id="btn-quiz-reset" class="ghost" type="button">重做</button>
-        </div>
-        <div class="panel-b" id="quiz-list"></div>
-      </div>
-      <div class="panel score-panel">
-        <div class="panel-h"><span class="idx">02</span><h2>得分</h2></div>
-        <div class="panel-b">
-          <div class="score-big" id="score-big">0<span>/0</span></div>
-          <div class="score-bar"><i id="score-fill"></i></div>
-          <div class="score-note" id="score-note">每题答对得 1 分，答错会给出解析</div>
-        </div>
-      </div>
     </div>
   </section>
 </main>
@@ -11442,74 +11351,6 @@ window.addEventListener('message', function (e) {
     });
   })();
 
-  /* ================= 自测题 ================= */
-  var QUIZ = [
-    { ch: '限流电阻', q: '5V 电源点亮一颗 Vf=2.1V、If=8mA 的 LED，限流电阻大约取多少？', opts: ['240 Ω', '360 Ω', '600 Ω', '1 kΩ'], ans: 1, why: 'R=(VCC−Vf)/If=(5−2.1)/0.008≈362.5Ω，取 360Ω。' },
-    { ch: '去耦电容', q: '为什么去耦电容要放在芯片电源脚附近，而不是板子边缘？', opts: ['靠近更好看', '缩短回流路径，减小寄生电感，滤波才有效', '边缘温度低', '电容怕热'], ans: 1, why: '去耦靠低阻抗回路；走线越长寄生电感越大，高频噪声滤不掉，所以必须贴近电源脚。' },
-    { ch: 'Buck 电感', q: 'Buck 电路里电感饱和电流选小了会怎样？', opts: ['效率略降', '电感量骤降，电流失控可能烧管', '输出纹波变小', '没有影响'], ans: 1, why: '超过饱和电流后电感量骤降，储能能力崩溃，开关管电流尖峰失控。' },
-    { ch: '二极管', q: '肖特基二极管和普通整流二极管最大的差别是什么？', opts: ['耐压更高', '正向压降更低、反向恢复极快', '更便宜', '体积更大'], ans: 1, why: '肖特基 Vf≈0.3~0.4V、trr 极短，适合高频整流和续流；但耐压一般较低。' },
-    { ch: '三极管驱动', q: 'NPN 驱动 5V 继电器，Ic=80mA、β=100，基极电阻大致取多少（k=3）？', opts: ['约 470 Ω', '约 1.8 kΩ', '约 10 kΩ', '约 100 kΩ'], ans: 1, why: 'Ib>Ic/β×k=0.08/100×3=2.4mA，Rb=(5−0.7)/0.0024≈1.79kΩ。' },
-    { ch: 'MOSFET', q: 'MOSFET 的 Rds(on) 与功耗是什么关系？', opts: ['无关', '导通功耗 P≈I²×Rds(on)，越小越省电', 'Rds(on) 越大越省电', '只影响开关速度'], ans: 1, why: '导通损耗 P=I²·Rds(on)；Rds(on) 越大发热越严重，选型要留余量。' },
-    { ch: 'LDO 选型', q: '拿到一颗陌生的 LDO，最先看哪四个参数？', opts: ['颜色、封装、价格、品牌', '输出电压、最大电流、压差、输入输出电容要求', '重量、高度、材质、产地', '引脚数量、丝印、订货号、交期'], ans: 1, why: '以 AMS1117 为例，先看输出版本、最大电流、压差、外围电容，再看典型电路。' },
-    { ch: '极限参数', q: '为什么"绝对最大额定值"不能当正常工作条件？', opts: ['因为写错了', '那是极限值，超过就损坏；正常工作要按推荐范围留裕量', '因为只是建议值', '因为只适用于高温'], ans: 1, why: '绝对最大额定值是"任何时刻都不能超过"的极限，长期贴近它工作会显著降低可靠性。' },
-    { ch: '原理图', q: '原理图中两条线交叉但没有圆点，表示什么？', opts: ['相连', '不相连', '电源网络', '接地'], ans: 1, why: '几条线相交且有小圆点才表示电气连接；没有圆点的交叉不相连。' },
-    { ch: 'KCL', q: '用 KCL 解释"流进结点的电流等于流出结点的电流"', opts: ['因为电阻相同', '电荷守恒：任意结点电流代数和为零 ΣI=0', '因为电压相等', '因为导线很短'], ans: 1, why: 'KCL 实质是电荷守恒，任意时刻结点不会堆积电荷，流入=流出。' },
-    { ch: '分压', q: '设计 5V→3.3V 分压，要求电流不超过 1mA，R1 至少取多少？', opts: ['1.7 kΩ', '约 1.7 kΩ（总 5k，R2≈3.3k）', '100 Ω', '10 Ω'], ans: 1, why: 'R总≥5V/1mA=5kΩ，R2=5k×3.3/5=3.3kΩ，R1≈1.7kΩ（实际取标称值再校核）。' }
-  ];
-  var answers = {};
-  (function initQuiz() {
-    var host = $('quiz-list');
-    QUIZ.forEach(function (q, i) {
-      var box = el('div', 'quiz-q', null, host);
-      var head = el('div', 'qhead', null, box);
-      el('span', 'qnum', 'Q' + (i + 1), head);
-      var t = el('span', 'qtext', q.q, head);
-      el('span', 'qchapter', q.ch, t);
-      var opts = el('div', 'opts', null, box);
-      q.opts.forEach(function (o, oi) {
-        var lab = el('label', 'opt', null, opts);
-        var r = el('input', null, null, lab);
-        r.type = 'radio'; r.name = 'q' + i; r.value = oi;
-        el('span', null, o, lab);
-        r.addEventListener('change', function () {
-          answers[i] = oi;
-          var explain = box.querySelector('.explain');
-          if (!explain) explain = el('div', 'explain', null, box);
-          explain.hidden = false;
-          var right = oi === q.ans;
-          explain.innerHTML = (right ? '✓ 正确。' : '✗ 正确答案：' + String.fromCharCode(65 + q.ans) + '。') + q.why;
-          var all = opts.querySelectorAll('.opt');
-          for (var k = 0; k < all.length; k++) {
-            all[k].classList.remove('correct', 'wrong');
-            if (k === q.ans) all[k].classList.add('correct');
-            else if (k === oi) all[k].classList.add('wrong');
-          }
-          updateScore();
-        });
-      });
-      el('div', 'explain', null, box).hidden = true;
-    });
-    updateScore();
-  })();
-  function updateScore() {
-    var total = QUIZ.length, right = 0;
-    QUIZ.forEach(function (q, i) { if (answers[i] === q.ans) right++; });
-    $('score-big').innerHTML = right + '<span>/' + total + '</span>';
-    $('score-fill').style.width = (right / total * 100) + '%';
-    $('quiz-progress').textContent = Object.keys(answers).length + ' / ' + total + ' 已答';
-    $('score-note').textContent = right === total && total > 0 ? '全对！硬件篇基础扎实。' : '每题答对得 1 分，答错会给出解析';
-  }
-  $('btn-quiz-reset').onclick = function () {
-    answers = {};
-    var radios = document.querySelectorAll('.quiz-q input[type=radio]');
-    for (var i = 0; i < radios.length; i++) radios[i].checked = false;
-    var opts = document.querySelectorAll('.quiz-q .opt');
-    for (var j = 0; j < opts.length; j++) opts[j].classList.remove('correct', 'wrong');
-    var ex = document.querySelectorAll('.quiz-q .explain');
-    for (var k = 0; k < ex.length; k++) ex[k].hidden = true;
-    updateScore();
-  };
-
   /* ================= 启动 ================= */
   if (!restoreCircuit()) loadPreset('led');
   setPage('lab');
@@ -11525,7 +11366,7 @@ window.addEventListener('message', function (e) {
   alignNav();
   if (window.addEventListener) window.addEventListener('resize', alignNav);
   setTimeout(alignNav, 60);
-  if (window.console && console.log) console.log('硬件虚拟实验室就绪：电路实验台 / 参数计算器 / 自测练习');
+  if (window.console && console.log) console.log('硬件虚拟实验室就绪：电路实验台 / 参数计算器');
   window.__hwLab = { setPage: setPage, current: function () { return curPage; } };
 })();
 
@@ -15081,7 +14922,7 @@ window.addEventListener('message', function (e) {
 (function () {
   'use strict';
   if (window.parent === window) return;   /* 独立打开时不用桥接 */
-  var VIEWS = { lab: 1, ban: 1, pindemo: 1, eda: 1, calc: 1, quiz: 1 };
+  var VIEWS = { lab: 1, ban: 1, pindemo: 1, eda: 1, calc: 1 };
   function applyView(v) {
     if (!VIEWS[v] || !window.__hwLab) return;
     document.documentElement.classList.toggle('pin-bridged', v === 'pindemo');

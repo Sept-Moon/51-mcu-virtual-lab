@@ -143,6 +143,15 @@ const VERSION = require('./package.json').version;
     /* 面包板页：实物元件必须能删（面板按钮 + Delete 键，包含滑杆抢焦点的情况） */
     await page.goto('file:///' + path.join(__dirname, 'hardware.html').replace(/\\/g, '/'), { waitUntil: 'load' });
     await page.waitForSelector('.nav-item[data-page="ban"]');
+    const hwNav = await page.evaluate(() => ({
+      items: [...document.querySelectorAll('.nav-item')].map(b => b.getAttribute('data-page')),
+      quizPage: !!document.getElementById('page-quiz'),
+      quizNav: !!document.querySelector('.nav-item[data-page="quiz"]'),
+      quizWidgets: document.querySelectorAll('#quiz-list, .quiz-q, #btn-quiz-reset').length,
+    }));
+    assert.strictEqual(hwNav.items.join(','), 'lab,ban,pindemo,eda,calc', '硬件篇导航应为五个入口');
+    assert.ok(!hwNav.quizNav && !hwNav.quizPage && hwNav.quizWidgets === 0, '硬件篇不应再有自测练习入口与题目');
+    pass('硬件篇导航五个入口，自测练习已移除');
     await page.evaluate(() => document.querySelector('.nav-item[data-page="ban"]').click());
     await page.waitForFunction(() => document.documentElement.classList.contains('ban-mode'));
 

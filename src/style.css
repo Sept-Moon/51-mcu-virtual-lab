@@ -759,6 +759,7 @@ main {
 /* 讲义：左目录 / 右要点。只读，不挂例程，也不载入编辑器。 */
 .page-notes { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); }
 .lesson-list { display: flex; flex-direction: column; gap: 2px; }
+.lesson-scroll-x { min-width: 0; }
 .lesson-btn {
   appearance: none;
   display: flex;
@@ -788,6 +789,108 @@ main {
 }
 .lesson-btn.active .n { color: var(--accent); }
 .lesson-btn .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 讲义目录：顶部搜索常驻，下面按芯片分组；25 讲不再一列排到底 */
+.lesson-tools {
+  position: sticky;
+  top: -12px;
+  z-index: 3;
+  margin: -12px -15px 4px;
+  padding: 12px 15px 8px;
+  background: var(--panel);
+}
+.lesson-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--inset);
+  color: rgba(var(--fg-rgb), .48);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.lesson-search:focus-within {
+  border-color: rgba(63, 154, 214, .5);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.lesson-search svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.lesson-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 12.5px var(--sans);
+  outline: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.lesson-search input::placeholder { color: rgba(var(--fg-rgb), .40); }
+.lesson-search input::-webkit-search-cancel-button { display: none; }
+.lesson-search-clear {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--control);
+  color: rgba(var(--fg-rgb), .70);
+  font: 13px/18px var(--sans);
+  text-align: center;
+  cursor: pointer;
+}
+.lesson-search-clear:hover { background: var(--hover); color: var(--ink); }
+.lesson-search-clear[hidden] { display: none; }
+.lesson-group { margin: 0 0 3px; }
+.lesson-group-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(var(--fg-rgb), .54);
+  font: 600 10.5px var(--sans);
+  letter-spacing: .06em;
+  text-align: left;
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease;
+}
+.lesson-group-h:hover { color: var(--ink); background: var(--hover); }
+.lesson-group-h .gname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lesson-group-h .gcount { flex: none; font: 10px var(--mono); letter-spacing: .02em; color: rgba(var(--fg-rgb), .40); }
+.lesson-group-h .chev {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .18s var(--ease);
+}
+.lesson-group-h[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.lesson-group-b { display: flex; flex-direction: column; gap: 2px; }
+.lesson-group-b[hidden] { display: none; }
+.lesson-group[hidden] { display: none; }
+.lesson-btn[hidden] { display: none; }
+.lesson-empty { margin: 16px 2px; font-size: 12.5px; color: rgba(var(--fg-rgb), .52); }
+.lesson-empty[hidden] { display: none; }
 #lesson-scroll .chapter {
   margin-bottom: 9px;
   color: rgba(var(--fg-rgb), .64);
@@ -806,89 +909,7 @@ main {
 #lesson-scroll h3:first-of-type { margin-top: 0; }
 #lesson-scroll li { margin: 6px 0; font-size: 13px; line-height: 1.75; color: rgba(var(--fg-rgb), .78); }
 #lesson-scroll li::marker { color: rgba(var(--fg-rgb), .48); }
-#lesson-scroll .quiz li { color: rgba(var(--fg-rgb), .70); }
 
-/* 讲义自测：带选项的选择题，答完立即判分并给解析 */
-#lesson-scroll .quiz { display: flex; flex-direction: column; }
-.quiz-score {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 10px;
-  font-size: 11px;
-  color: rgba(var(--fg-rgb), .62);
-}
-.quiz-score[hidden] { display: none; }
-.quiz-score .sp { flex: 1; }
-.quiz-score-bar {
-  width: 88px;
-  height: 4px;
-  border-radius: 2px;
-  overflow: hidden;
-  background: rgba(var(--fg-rgb), .12);
-}
-.quiz-score-bar i {
-  display: block;
-  width: 0;
-  height: 100%;
-  background: var(--accent);
-  transition: width .18s ease;
-}
-#lesson-quiz-best { color: rgba(var(--fg-rgb), .50); }
-.quiz-q { padding: 12px 0; border-bottom: 1px solid rgba(var(--fg-rgb), .08); }
-.quiz-q:last-child { padding-bottom: 0; border-bottom: 0; }
-.quiz-q .qhead { display: flex; gap: 8px; margin-bottom: 9px; }
-.quiz-q .qnum {
-  padding-top: 3px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: rgba(var(--fg-rgb), .42);
-}
-.quiz-q .qtext {
-  flex: 1;
-  font-family: var(--serif);
-  font-size: 13.5px;
-  line-height: 1.8;
-  color: rgba(var(--fg-rgb), .86);
-}
-.quiz-q .opts { display: flex; flex-direction: column; gap: 6px; margin-left: 22px; }
-.quiz-q .opt {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 1px solid rgba(var(--fg-rgb), .12);
-  border-radius: 8px;
-  background: transparent;
-  color: rgba(var(--fg-rgb), .80);
-  font-family: var(--serif);
-  font-size: 13px;
-  line-height: 1.6;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color .15s ease, background .15s ease;
-}
-.quiz-q .opt:hover:not(:disabled) { border-color: rgba(var(--fg-rgb), .30); background: rgba(var(--fg-rgb), .04); }
-.quiz-q .opt:disabled { cursor: default; }
-.quiz-q .opt .k { padding-top: 2px; font-family: var(--mono); font-size: 10.5px; color: rgba(var(--fg-rgb), .45); }
-.quiz-q .opt .v { flex: 1; }
-.quiz-q .opt.correct { border-color: rgba(63, 185, 120, .55); background: rgba(63, 185, 120, .10); }
-.quiz-q .opt.correct .k { color: rgba(63, 185, 120, .95); }
-.quiz-q .opt.wrong { border-color: rgba(235, 90, 90, .55); background: rgba(235, 90, 90, .10); }
-.quiz-q .opt.wrong .k { color: rgba(235, 90, 90, .95); }
-.quiz-q .opt.dim { opacity: .55; }
-.quiz-q .explain {
-  margin: 9px 0 0 22px;
-  padding-left: 9px;
-  border-left: 2px solid rgba(var(--fg-rgb), .18);
-  font-size: 12px;
-  line-height: 1.8;
-  color: rgba(var(--fg-rgb), .68);
-}
-.quiz-q .explain[hidden] { display: none; }
-.quiz-q .explain.ok { border-left-color: rgba(63, 185, 120, .60); }
-.quiz-q .explain.no { border-left-color: rgba(235, 90, 90, .60); }
 /* 讲义正文换成宋体，字号略放大一点，读起来更像教材；代码块不受影响 */
 #lesson-scroll .goal,
 #lesson-scroll li {
@@ -2710,13 +2731,23 @@ html.ios .dev-hex { border-radius: 9px; }
 /* 讲义：手机上目录改成横向滑动的胶囊，要点紧跟其后 */
 @media (max-width: 760px) {
   .page-notes { gap: 12px; }
-  /* 右侧留一道渐隐，提示这一排还能往右滑 */
   #lesson-list {
-    flex: none; padding: 8px 12px; overflow-x: auto; overflow-y: hidden;
+    flex: none; padding: 8px 12px; overflow: visible;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .lesson-tools { position: static; margin: 0 0 8px; padding: 0; background: transparent; }
+  /* 右侧留一道渐隐，提示这一排还能往右滑 */
+  #lesson-scroll-x {
+    overflow-x: auto; overflow-y: hidden;
+    margin: 0 -12px; padding: 0 12px 2px;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
     mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
   }
   .lesson-list { flex-direction: row; gap: 6px; }
+  /* 手机上收起组头，25 讲仍是一排胶囊；分组信息靠搜索和桌面端 */
+  .lesson-group, .lesson-group-b { display: contents; }
+  .lesson-group-h { display: none; }
+  .lesson-group[hidden], .lesson-group-b[hidden] { display: none; }
   .lesson-btn { flex: none; width: auto; white-space: nowrap; padding: 7px 10px; }
   .lesson-btn .t { flex: none; max-width: 50vw; }
 }

@@ -68,6 +68,16 @@ async function shot(browser, file, hash, width, height, dpr, out, after) {
   /* 1. 写代码页：首次打开的空白 main.c，能看到树 / 编辑器 / 编译输出 */
   await shot(browser, 'index.html', '#page=code', 1440, 900, 1, 'code.png');
 
+  /* 2. 讲义页：按芯片分组的目录 + 搜索 PWM 的过滤结果 */
+  await shot(browser, 'index.html', '#page=notes', 1440, 900, 1, 'lesson-nav.png', async p => {
+    await p.evaluate(() => {
+      const input = document.getElementById('lesson-search');
+      input.value = 'PWM';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await new Promise(r => setTimeout(r, 300));
+  });
+
   /* 2. 开发板页：点亮 D1 */
   await shot(browser, 'index.html', '#page=board', 1440, 900, 1, 'board.png', async p => {
     await setCode(p, LED_ON);

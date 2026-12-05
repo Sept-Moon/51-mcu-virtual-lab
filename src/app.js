@@ -1483,7 +1483,7 @@
   var boardViewRestored = false;
 
   /* ==================== 电路实验台页：整屏 iframe + 页内工具条 ==================== */
-  var TOOL_LABELS = { lab: '电路实验台', ban: '面包板', eda: '画板模拟', calc: '参数计算器', quiz: '自测练习' };
+  var TOOL_LABELS = { lab: '电路实验台', ban: '面包板', eda: '画板模拟', calc: '参数计算器' };
   var HW_TOOL_KEY = 'mcu51.hwtool.v1';
   var hwTool = 'lab';
   var labReady = false;
@@ -1741,136 +1741,6 @@
   ---------------------------------------------------------------- */
   var lessonRunPending = '', lessonRunTimer = 0, lessonCurrentId = '';
 
-  /* ---- 讲义自测：选项判分 + 每讲最好成绩 ---- */
-  var QUIZ_STORE = 'mcu51.quiz.v1';
-
-  function quizBestAll() {
-    try { return JSON.parse(window.localStorage.getItem(QUIZ_STORE) || '{}') || {}; } catch (e) { return {}; }
-  }
-
-  function quizSaveBest(id, right, total) {
-    var all = quizBestAll();
-    var old = all[id];
-    if (old && old.right >= right) return;
-    all[id] = { right: right, total: total };
-    try { window.localStorage.setItem(QUIZ_STORE, JSON.stringify(all)); } catch (e) { /* 隐私模式忽略 */ }
-  }
-
-  function renderLessonQuiz(ls) {
-    var host = $('lesson-quiz'), score = $('lesson-quiz-score');
-    if (!host) return;
-    var items = ls.quiz || [];
-    host.innerHTML = '';
-    if (!items.length) { if (score) score.hidden = true; return; }
-    var answered = {};
-
-    items.forEach(function (item, i) {
-      var box = document.createElement('div');
-      box.className = 'quiz-q';
-      box.setAttribute('data-q', String(i));
-
-      var head = document.createElement('div');
-      head.className = 'qhead';
-      var num = document.createElement('span');
-      num.className = 'qnum';
-      num.textContent = 'Q' + (i + 1);
-      var text = document.createElement('span');
-      text.className = 'qtext';
-      text.textContent = item.q;
-      head.appendChild(num);
-      head.appendChild(text);
-      box.appendChild(head);
-
-      var opts = document.createElement('div');
-      opts.className = 'opts';
-      item.opts.forEach(function (o, oi) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'opt';
-        btn.setAttribute('data-i', String(oi));
-        var k = document.createElement('span');
-        k.className = 'k';
-        k.textContent = String.fromCharCode(65 + oi);
-        var v = document.createElement('span');
-        v.className = 'v';
-        v.textContent = o;
-        btn.appendChild(k);
-        btn.appendChild(v);
-        btn.addEventListener('click', function () { answer(i, oi); });
-        opts.appendChild(btn);
-      });
-      box.appendChild(opts);
-
-      var ex = document.createElement('div');
-      ex.className = 'explain';
-      ex.hidden = true;
-      box.appendChild(ex);
-      host.appendChild(box);
-    });
-
-    function update() {
-      var right = 0, done = 0;
-      items.forEach(function (item, i) {
-        if (answered[i] === undefined) return;
-        done++;
-        if (answered[i] === item.ans) right++;
-      });
-      var count = $('lesson-quiz-count'), fill = $('lesson-quiz-fill'), best = $('lesson-quiz-best');
-      if (count) count.textContent = done ? right + ' / ' + items.length + ' 分' : '共 ' + items.length + ' 题';
-      if (fill) fill.style.width = (done ? right / items.length * 100 : 0) + '%';
-      var b = quizBestAll()[ls.id];
-      if (best) best.textContent = b ? '最好 ' + b.right + ' / ' + b.total : '';
-      if (done === items.length) {
-        quizSaveBest(ls.id, right, items.length);
-        var nb = quizBestAll()[ls.id];
-        if (best && nb) best.textContent = '最好 ' + nb.right + ' / ' + nb.total;
-      }
-    }
-
-    function answer(qi, oi) {
-      if (answered[qi] !== undefined) return;
-      answered[qi] = oi;
-      var box = host.querySelector('.quiz-q[data-q="' + qi + '"]');
-      if (!box) return;
-      var item = items[qi];
-      var btns = box.querySelectorAll('.opt');
-      for (var k = 0; k < btns.length; k++) {
-        btns[k].disabled = true;
-        var ki = +btns[k].getAttribute('data-i');
-        if (ki === item.ans) btns[k].classList.add('correct');
-        else if (ki === oi) btns[k].classList.add('wrong');
-        else btns[k].classList.add('dim');
-      }
-      var ex = box.querySelector('.explain');
-      if (ex) {
-        var ok = oi === item.ans;
-        ex.hidden = false;
-        ex.className = 'explain ' + (ok ? 'ok' : 'no');
-        ex.textContent = (ok ? '正确。' : '正确答案 ' + String.fromCharCode(65 + item.ans) + '。') + item.why;
-      }
-      update();
-    }
-
-    function reset() {
-      answered = {};
-      Array.prototype.forEach.call(host.querySelectorAll('.quiz-q'), function (box) {
-        var btns = box.querySelectorAll('.opt');
-        for (var k = 0; k < btns.length; k++) {
-          btns[k].disabled = false;
-          btns[k].classList.remove('correct', 'wrong', 'dim');
-        }
-        var ex = box.querySelector('.explain');
-        if (ex) { ex.hidden = true; ex.className = 'explain'; ex.textContent = ''; }
-      });
-      update();
-    }
-
-    var resetBtn = $('lesson-quiz-reset');
-    if (resetBtn) resetBtn.onclick = reset;
-    if (score) score.hidden = false;
-    update();
-  }
-
   function updateLessonFade() {
     var el = $('lesson-scroll');
     if (!el || !el.classList) return;
@@ -1887,14 +1757,12 @@
     lessonRunPending = '';
     if (lessonRunTimer) { clearTimeout(lessonRunTimer); lessonRunTimer = 0; }
     var chapter = $('lesson-chapter'), goal = $('lesson-goal');
-    var points = $('lesson-points'), quiz = $('lesson-quiz'), quizWrap = $('lesson-quiz-wrap');
+    var points = $('lesson-points');
     var codeWrap = $('lesson-code-wrap'), codeEl = $('lesson-code'), codeFile = $('lesson-code-file');
     var codeCopy = $('lesson-code-copy'), codeRun = $('lesson-code-run'), verdict = $('lesson-verdict');
     if (chapter) chapter.textContent = ls.chapter;
     if (goal) goal.textContent = '预期现象：' + ls.goal;
     if (points) points.innerHTML = ls.points.map(function (p) { return '<li>' + p + '</li>'; }).join('');
-    if (quiz) renderLessonQuiz(ls);
-    if (quizWrap) quizWrap.style.display = ls.quiz.length ? '' : 'none';
     if (codeWrap) codeWrap.hidden = !ls.code;
     if (codeEl) codeEl.textContent = ls.code || '';
     if (codeFile) codeFile.textContent = ls.fileName || '';
@@ -1927,6 +1795,13 @@
       b.classList.toggle('active', +b.dataset.i === idx);
       b.setAttribute('aria-current', +b.dataset.i === idx ? 'true' : 'false');
     });
+    /* 程序化切换（例如从搜索里选中）时，把所在芯片组展开 */
+    var activeBtn = document.querySelector('.lesson-btn[data-i="' + idx + '"]');
+    var groupBody = activeBtn && activeBtn.parentNode;
+    if (groupBody && groupBody.classList && groupBody.classList.contains('lesson-group-b') && groupBody.hidden) {
+      groupBody.hidden = false;
+      if (groupBody.previousElementSibling) groupBody.previousElementSibling.setAttribute('aria-expanded', 'true');
+    }
     var scroll = $('lesson-scroll');
     if (scroll) scroll.scrollTop = 0;
     updateLessonFade();
@@ -2858,12 +2733,52 @@
     var host = $('lesson-items');
     var list = window.LESSONS || [];
     if (!host || !list.length) return;
+
+    var search = $('lesson-search'), clearBtn = $('lesson-search-clear'), empty = $('lesson-empty');
+    var groups = [], byChip = {};
+    host.innerHTML = '';
+
+    /* 按 chipId 分组：组头显示芯片名和讲数，点一下折叠；搜索时跨组过滤并自动展开 */
     list.forEach(function (ls, i) {
+      var key = ls.chipId || 'other';
+      var g = byChip[key];
+      if (!g) {
+        g = { key: key, name: lessonChipName(key), items: [], want: true };
+        byChip[key] = g;
+        groups.push(g);
+
+        var wrap = document.createElement('div');
+        wrap.className = 'lesson-group';
+        wrap.setAttribute('data-chip', key);
+
+        var head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'lesson-group-h';
+        head.setAttribute('aria-expanded', 'true');
+        head.innerHTML = '<span class="gname"></span><span class="gcount"></span>' +
+          '<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"></path></svg>';
+        head.querySelector('.gname').textContent = g.name;
+
+        var body = document.createElement('div');
+        body.className = 'lesson-group-b';
+
+        head.addEventListener('click', function () { setOpen(g, g.body.hidden, true); });
+        wrap.appendChild(head);
+        wrap.appendChild(body);
+        host.appendChild(wrap);
+
+        g.el = wrap;
+        g.head = head;
+        g.body = body;
+        g.count = head.querySelector('.gcount');
+      }
+
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'lesson-btn';
       b.dataset.i = i;
       b.dataset.id = ls.id;
+      b.dataset.search = (ls.title + ' ' + ls.chapter + ' ' + g.name).toLowerCase();
       var n = document.createElement('span');
       n.className = 'n';
       n.textContent = (i + 1 < 10 ? '0' : '') + (i + 1);
@@ -2873,13 +2788,67 @@
       b.appendChild(n);
       b.appendChild(t);
       b.addEventListener('click', function () { selectLesson(i); });
-      host.appendChild(b);
+      g.body.appendChild(b);
+      g.items.push(b);
     });
-    var count = $('lesson-count');
-    if (count) count.textContent = list.length + ' 讲';
+
+    function setOpen(g, open, remember) {
+      g.body.hidden = !open;
+      g.head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (remember) g.want = open;
+    }
+
+    function applyFilter() {
+      var q = search ? search.value.trim().toLowerCase() : '';
+      var shown = 0;
+      groups.forEach(function (g) {
+        var hit = 0;
+        g.items.forEach(function (b) {
+          var match = !q || b.dataset.search.indexOf(q) >= 0;
+          b.hidden = !match;
+          if (match) hit++;
+        });
+        g.el.hidden = hit === 0;
+        g.count.textContent = (q ? hit : g.items.length) + ' 讲';
+        setOpen(g, q ? true : g.want);
+        shown += hit;
+      });
+      if (empty) empty.hidden = shown > 0;
+      if (clearBtn) clearBtn.hidden = !q;
+      var count = $('lesson-count');
+      if (count) count.textContent = q ? shown + ' / ' + list.length + ' 讲' : list.length + ' 讲';
+      /* 搜索把当前这讲过滤掉时，直接跳到第一条命中，避免右边还停在不相关的讲义 */
+      if (q) {
+        var active = document.querySelector('.lesson-btn.active');
+        if (!active || active.hidden) {
+          var first = document.querySelector('.lesson-btn:not([hidden])');
+          if (first) selectLesson(+first.dataset.i);
+        }
+      }
+      updateLessonFade();
+    }
+
+    if (search) {
+      search.addEventListener('input', applyFilter);
+      search.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !search.value) return;
+        search.value = '';
+        applyFilter();
+        e.preventDefault();
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (search) { search.value = ''; search.focus(); }
+        applyFilter();
+      });
+    }
+
     var scroll = $('lesson-scroll');
     if (scroll) scroll.addEventListener('scroll', updateLessonFade);
     window.addEventListener('resize', updateLessonFade);
+
+    applyFilter();
     selectLesson(0);
   })();
 

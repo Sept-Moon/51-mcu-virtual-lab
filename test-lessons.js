@@ -321,38 +321,23 @@ if (s25) {
   ok(v25.serial2.indexOf('[Z]') >= 0, '第二帧 0x5A 回显 [Z]，实际 ' + JSON.stringify(v25.serial2));
 }
 
-/* 讲义自测题：结构、选项唯一性、答案分布 */
-const quizAll = [];
-let quizBad = [];
-let quizPlain = [];
+/* 讲义数据：字段完整、不再带题目，三颗芯片都有课 */
+const missing = [];
 window.LESSONS.forEach(ls => {
-  if (!Array.isArray(ls.quiz) || !ls.quiz.length) { quizPlain.push(ls.id + ' 没有自测题'); return; }
-  ls.quiz.forEach((q, i) => {
-    const tag = ls.id + ' Q' + (i + 1);
-    quizAll.push({ tag, q });
-    if (typeof q === 'string') { quizBad.push(tag + ' 仍是字符串'); return; }
-    if (!q.q || !q.q.trim()) quizBad.push(tag + ' 题干为空');
-    if (!Array.isArray(q.opts) || q.opts.length !== 4) quizBad.push(tag + ' 选项不是 4 个');
-    else if (new Set(q.opts).size !== 4) quizBad.push(tag + ' 选项有重复');
-    else if (q.opts.some(o => !o || !String(o).trim())) quizBad.push(tag + ' 有空选项');
-    if (!Number.isInteger(q.ans) || q.ans < 0 || q.ans > 3) quizBad.push(tag + ' 答案下标非法');
-    if (!q.why || !String(q.why).trim()) quizBad.push(tag + ' 缺解析');
+  ['id', 'title', 'chapter', 'goal', 'fileName', 'chipId', 'check'].forEach(k => {
+    if (!ls[k]) missing.push(ls.id + ' 缺 ' + k);
   });
+  if (!Array.isArray(ls.points) || ls.points.length < 3) missing.push(ls.id + ' 要点少于 3 条');
+  if (typeof ls.code !== 'string' || !ls.code.trim()) missing.push(ls.id + ' 缺配套代码');
 });
-ok(window.LESSONS.every(ls => Array.isArray(ls.quiz) && ls.quiz.length >= 2), window.LESSONS.length + ' 讲每讲至少 2 道自测题');
-ok(quizBad.length === 0, quizAll.length + ' 道题结构合法' + (quizBad.length ? '：' + quizBad.join('；') : ''));
-ok(quizPlain.length === 0, '每讲都有自测题' + (quizPlain.length ? '：' + quizPlain.join('；') : ''));
+ok(missing.length === 0, window.LESSONS.length + ' 讲字段完整' + (missing.length ? '：' + missing.join('；') : ''));
+ok(window.LESSONS.every(ls => !('quiz' in ls)), '讲义数据不再包含题目字段');
 
-const dist = [0, 0, 0, 0];
-quizAll.forEach(x => { if (x.q && Number.isInteger(x.q.ans)) dist[x.q.ans]++; });
-const maxShare = Math.max.apply(null, dist) / quizAll.length;
-ok(maxShare <= 0.45, '答案位置分散（' + dist.join('/') + '，最多占 ' + (maxShare * 100).toFixed(0) + '%）');
+const lessonChips = Array.from(new Set(window.LESSONS.map(ls => ls.chipId)));
+ok(lessonChips.length === 3, '讲义覆盖 3 颗芯片：' + lessonChips.join(' / '));
 
-const stems = quizAll.map(x => x.q && x.q.q).filter(Boolean);
-ok(new Set(stems).size === stems.length, '题干没有重复（' + stems.length + ' 道）');
-
-const noMetaOpts = quizAll.every(x => !x.q || !x.q.opts || x.q.opts.every(o => !/以上都|都不对|全部正确/.test(o)));
-ok(noMetaOpts, '选项里没有「以上都对」这类偷懒项');
+const titles = window.LESSONS.map(ls => ls.title);
+ok(new Set(titles).size === titles.length, '讲义标题没有重复（' + titles.length + ' 讲）');
 
 console.log('\n' + (failed ? '失败 ' + failed + ' 项' : '全部通过（' + passed + ' 项）'));
 process.exit(failed ? 1 : 0);
