@@ -321,6 +321,81 @@ if (s25) {
   ok(v25.serial2.indexOf('[Z]') >= 0, '第二帧 0x5A 回显 [Z]，实际 ' + JSON.stringify(v25.serial2));
 }
 
+/* STC12 新增四讲：SPI / LVD / PCA 比较 / 时钟输出 + FE */
+const s26 = window.LESSONS.filter(x => x.id === 'stc12-spi-master')[0];
+ok(!!s26 && s26.chipId === 'stc12c5a60s2', '讲义里存在 stc12-spi-master，芯片为 STC12C5A60S2');
+ok(!!s26 && /SPCTL\s*=\s*0xD0/.test(s26.code) && /SPSTAT\s*=\s*0xC0/.test(s26.code),
+  '第 26 讲配置 SPCTL=0xD0 并写 1 清 SPSTAT');
+ok(!!s26 && /0x9F/.test(s26.code) && /SpiXfer\(0x00\)/.test(s26.code), '第 26 讲用 0x9F + 空字节读 JEDEC ID');
+if (s26) {
+  const hw26 = C51HW.createHardware();
+  const v26 = bootChip(s26.code, hw26, 'stc12c5a60s2', 30);
+  ok(!v26.error, '第 26 讲例程无运行错误' + (v26.error ? '：' + v26.error : ''));
+  ok(v26.serial.indexOf('SPI MASTER') >= 0, 'SPI 打印启动行，实际 ' + JSON.stringify(v26.serial));
+  ok(v26.serial.indexOf('ID EF 40 18') >= 0, '读回 JEDEC ID EF 40 18，实际 ' + JSON.stringify(v26.serial));
+  ok(v26.spi.transfers >= 4, 'SPI 共交换 4 次以上，实际 ' + v26.spi.transfers);
+  ok((v26.sfr.SPCTL & 0x50) === 0x50, 'SPEN 与 MSTR 都已置 1，实际 SPCTL=0x' + v26.sfr.SPCTL.toString(16).toUpperCase());
+}
+
+const s27 = window.LESSONS.filter(x => x.id === 'stc12-lvd-int')[0];
+ok(!!s27 && s27.chipId === 'stc12c5a60s2', '讲义里存在 stc12-lvd-int，芯片为 STC12C5A60S2');
+ok(!!s27 && /interrupt\s+6/.test(s27.code) && /ELVD\s*=\s*1/.test(s27.code),
+  '第 27 讲使用中断 6 并打开 ELVD');
+ok(!!s27 && /PCON\s*&=\s*~0x20/.test(s27.code) && /LVDF\s*=\s*0/.test(s27.code),
+  '第 27 讲先清上电 LVDF，ISR 内再清 LVDF');
+if (s27) {
+  const v27 = bootChip(s27.code, C51HW.createHardware(), 'stc12c5a60s2', 20);
+  ok(!v27.error, '第 27 讲例程无运行错误' + (v27.error ? '：' + v27.error : ''));
+  ok(v27.serial.indexOf('LVD READY') >= 0, 'LVD 打印启动行，实际 ' + JSON.stringify(v27.serial));
+  ok((v27.sfr.PCON & 0x20) === 0, '启动后 LVDF 已清，实际 PCON=0x' + v27.sfr.PCON.toString(16).toUpperCase());
+  v27.setLvd(true); pump(v27, 8);
+  ok(v27.serial.indexOf('LVD 1') >= 0 && v27.globals.lvdCnt === 1,
+    '第一次注入进中断 6 并打印 LVD 1，实际 ' + JSON.stringify(v27.serial));
+  ok((v27.sfr.PCON & 0x20) === 0, 'ISR 返回后 LVDF 保持 0，实际 PCON=0x' + v27.sfr.PCON.toString(16).toUpperCase());
+  v27.setLvd(true); pump(v27, 8);
+  ok(v27.serial.indexOf('LVD 2') >= 0 && v27.globals.lvdCnt === 2,
+    '第二次注入继续进中断并打印 LVD 2，实际 ' + JSON.stringify(v27.serial));
+}
+
+const s28 = window.LESSONS.filter(x => x.id === 'stc12-pca-compare')[0];
+ok(!!s28 && s28.chipId === 'stc12c5a60s2', '讲义里存在 stc12-pca-compare，芯片为 STC12C5A60S2');
+ok(!!s28 && /CMOD\s*=\s*0x00/.test(s28.code) && /CCAPM0\s*=\s*0x49/.test(s28.code)
+  && /interrupt\s+7/.test(s28.code), '第 28 讲配置 CMOD=0x00、CCAPM0=0x49、中断 7');
+ok(!!s28 && /PCA_STEP\s+10000/.test(s28.code) && /next\s*\+=\s*PCA_STEP/.test(s28.code),
+  '第 28 讲比较步长 10000 并在 ISR 里重装');
+if (s28) {
+  const v28 = bootChip(s28.code, C51HW.createHardware(), 'stc12c5a60s2', 120);
+  ok(!v28.error, '第 28 讲例程无运行错误' + (v28.error ? '：' + v28.error : ''));
+  ok(v28.serial.indexOf('PCA 10MS') >= 0, 'PCA 打印启动行，实际 ' + JSON.stringify(v28.serial));
+  ok(Math.abs(v28.pcaClockHz() - 1e6) < 1, 'PCA 时钟 1 MHz，实际 ' + v28.pcaClockHz());
+  ok(v28.globals.ticks >= 10 && v28.globals.ticks <= 14,
+    '120 ms 内约命中 12 次，实际 ' + v28.globals.ticks);
+  const s28snap = v28.pcaSnapshot()[0];
+  ok(s28snap && s28snap.compare === true && s28snap.pin === 'P1.3'
+    && s28snap.capture === false, '板级快照识别 P1.3 比较模式，实际 ' + JSON.stringify(s28snap && { pin: s28snap.pin, compare: s28snap.compare }));
+  ok(v28.sfr.CCAP0H === 251 && v28.sfr.CCAP0L === 208,
+    '比较值已重装到 64464，实际 0x' + v28.sfr.CCAP0H.toString(16).toUpperCase() + v28.sfr.CCAP0L.toString(16).toUpperCase());
+}
+
+const s29 = window.LESSONS.filter(x => x.id === 'stc12-clkout-fe')[0];
+ok(!!s29 && s29.chipId === 'stc12c5a60s2', '讲义里存在 stc12-clkout-fe，芯片为 STC12C5A60S2');
+ok(!!s29 && /WAKE_CLKO\s*\|=\s*0x01/.test(s29.code) && /TH0\s*=\s*0x38/.test(s29.code),
+  '第 29 讲打开 T0CLKO 并把 T0 初值设为 0x38');
+ok(!!s29 && /PCON\s*\|=\s*0x40/.test(s29.code) && /if\s*\(FE\)/.test(s29.code),
+  '第 29 讲置 SMOD0 并轮询 FE');
+if (s29) {
+  const v29 = bootChip(s29.code, C51HW.createHardware(), 'stc12c5a60s2', 20);
+  ok(!v29.error, '第 29 讲例程无运行错误' + (v29.error ? '：' + v29.error : ''));
+  ok(v29.serial.indexOf('CLK 2500') >= 0, '时钟输出例程打印 CLK 2500，实际 ' + JSON.stringify(v29.serial));
+  const co29 = v29.clockOutInfo('T0');
+  ok(co29 && co29.on && co29.pin === 'P3.4' && Math.abs(co29.hz - 2500) < 1,
+    'T0 在 P3.4 输出 2500 Hz，实际 ' + JSON.stringify(co29));
+  v29.receive(0x00, { fe: true }); pump(v29, 8);
+  ok(v29.serial.indexOf('FE') >= 0, '注入错误帧后打印 FE，实际 ' + JSON.stringify(v29.serial));
+  ok((v29.sfr.SCON & 0x80) === 0 && (v29.sfr.SCON & 0x01) === 0,
+    'FE 与 RI 都已清 0，实际 SCON=0x' + v29.sfr.SCON.toString(16).toUpperCase());
+}
+
 /* 讲义数据：字段完整、不再带题目，三颗芯片都有课 */
 const missing = [];
 window.LESSONS.forEach(ls => {

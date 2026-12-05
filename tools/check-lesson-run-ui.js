@@ -1,5 +1,5 @@
-/* 讲义例程闭环验收：25 讲「载入并运行」都能自动切芯、运行并给出判定。
-   入门十五讲（第 1~15 讲，STC89C52RC）+ STC15 七讲（第 16~22 讲）+ STC12 三讲（第 23~25 讲）。
+/* 讲义例程闭环验收：29 讲「载入并运行」都能自动切芯、运行并给出判定。
+   入门十五讲（第 1~15 讲，STC89C52RC）+ STC15 七讲（第 16~22 讲）+ STC12 七讲（第 23~29 讲）。
    同时覆盖：例程之间一键直达、学生代码先确认、390 宽不溢出、无 JS 异常。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
@@ -45,7 +45,11 @@ const STC15 = [
 const STC12 = [
   { i: 22, name: 'STC12 ADC 8 档灯柱', want: ['判定通过', '0xE0', '0x80'] },
   { i: 23, name: 'STC12 PCA 9 位 PWM', want: ['判定通过', '9 位', '46875'] },
-  { i: 24, name: 'STC12 UART2 + BRT', want: ['判定通过', '9615', '[A]', '[Z]'] }
+  { i: 24, name: 'STC12 UART2 + BRT', want: ['判定通过', '9615', '[A]', '[Z]'] },
+  { i: 25, name: 'STC12 硬件 SPI 主机', want: ['判定通过', 'EF 40 18', '2 MB'] },
+  { i: 26, name: 'STC12 LVD 中断 6', want: ['判定通过', 'LVD 1', 'LVD 2'] },
+  { i: 27, name: 'STC12 PCA 比较定时', want: ['判定通过', '比较模式', 'ms 一次'] },
+  { i: 28, name: 'STC12 时钟输出 + FE', want: ['判定通过', '2500 Hz', 'FE'] }
 ];
 
 async function openNotes(page) {

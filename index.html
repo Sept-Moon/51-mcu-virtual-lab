@@ -12580,6 +12580,341 @@ void main(void)
         }
     }
 }`
+  },
+  {
+    id: "stc12-spi-master",
+    title: "硬件 SPI 主机：读 Flash 的 JEDEC ID",
+    chapter: "STC12 硬件 SPI 主机",
+    goal: "把 SPCTL 配成主机模式（SSIG=1、SPEN=1、MSTR=1、模式 0、fosc/4=3 MHz），先发 0x9F 读 JEDEC ID，再连发 3 个空字节收回 EF 40 18，用串口打印出来。",
+    points: [
+      "STC12 的硬件 SPI 默认占 P1.4(SS)、P1.5(MOSI)、P1.6(MISO)、P1.7(SCLK)；AUXR1 的 SPI_P4=1 时整组切到 P4.0~P4.3。切脚前先确认这几个引脚没有被 UART2、PCA 或普通 IO 占用。",
+      "SPCTL=0xD0 的位含义：SSIG(0x80)=1 忽略 SS 引脚、SPEN(0x40)=1 使能、MSTR(0x10)=1 主机、CPOL/CPHA=00 模式 0、SPR1:SPR0=00 时钟 fosc/4。12 MHz 下 SCLK=3 MHz。",
+      "SPSTAT 只有两个有效位：SPIF(0x80) 表示一个字节收发完成，WCOL(0x40) 表示上一字节还没发完又写了 SPDAT。两位都是写 1 清零，所以每收完一字节写 SPSTAT=0xC0。",
+      "写 SPDAT 就启动一次 8 位交换；同一个寄存器读出来是从机送回的字节。发送缓冲只有一级，接收还有一级暂存：连发多个字节时要在下一次写之前把上一字节读走，否则会丢。",
+      "虚拟从机默认是一颗 2 MB 的 SPI Flash。0x9F 是读 JEDEC ID 的命令，后面跟 3 个空字节把 ID 移出来：EF 是厂商码，40 是存储类型，18 是容量码（2 的 24 次方字节 = 16 Mbit = 2 MB）。",
+      "板级 SPI 卡可以把从机切成「回环」：这时发什么就收回什么。做 ID 识别必须保持在 Flash 模式，否则 0x9F 会被原样回传，读出来是 9F 00 00，看起来像「ID 全错」。",
+      "SSIG=1 时硬件不会自动拉低片选，单从机可以省掉 SS；一条总线上挂多个从机时，必须用普通 IO 分别控制各自的 SS，并在每条命令前后拉低/拉高。",
+      "SPI 也有中断（向量 9，IE2.1 的 ESPI），但一次只交换一字节，轮询 SPIF 已经够快；中断更适合主循环忙、需要后台搬数据的场景。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-spi-master",
+    code: `#include <REGX52.H>
+
+void UartInit(void)
+{
+    SCON = 0x50;
+    TMOD = 0x20;
+    TH1 = 0xFD;
+    TL1 = 0xFD;
+    TR1 = 1;
+}
+
+void PutChar(unsigned char c)
+{
+    SBUF = c;
+    while (!TI) {
+    }
+    TI = 0;
+}
+
+void Puts(char *s)
+{
+    while (*s) {
+        PutChar(*s);
+        s++;
+    }
+}
+
+void PutHex(unsigned char v)
+{
+    unsigned char h;
+    h = v >> 4;
+    if (h < 10) {
+        PutChar('0' + h);
+    } else {
+        PutChar('A' + h - 10);
+    }
+    h = v & 0x0F;
+    if (h < 10) {
+        PutChar('0' + h);
+    } else {
+        PutChar('A' + h - 10);
+    }
+}
+
+unsigned char SpiXfer(unsigned char d)
+{
+    SPDAT = d;
+    while (!(SPSTAT & 0x80)) {
+    }
+    SPSTAT = 0xC0;
+    return SPDAT;
+}
+
+void main(void)
+{
+    unsigned char a;
+    unsigned char b;
+    unsigned char c;
+
+    UartInit();
+    SPCTL = 0xD0;
+    SPSTAT = 0xC0;
+
+    Puts("SPI MASTER\\r\\n");
+    SpiXfer(0x9F);
+    a = SpiXfer(0x00);
+    b = SpiXfer(0x00);
+    c = SpiXfer(0x00);
+
+    Puts("ID ");
+    PutHex(a);
+    PutChar(' ');
+    PutHex(b);
+    PutChar(' ');
+    PutHex(c);
+    Puts("\\r\\n");
+
+    for (;;) {
+    }
+}`
+  },
+  {
+    id: "stc12-lvd-int",
+    title: "LVD 低压检测：中断 6 与 LVDF",
+    chapter: "STC12 电源监控",
+    goal: "先清掉上电默认的 PCON.LVDF，再打开 ELVD 和 EA；板上注入一次低电压后进 interrupt 6，ISR 里清 LVDF 并打印序号，连续两次注入能看到 LVD 1、LVD 2。",
+    points: [
+      "LVD 是电源电压监测：VCC 跌到芯片固定阈值以下时硬件把 PCON.LVDF(bit5) 置 1。阈值由芯片内部设定，不能像 ADC 那样改点；它只回答「电压够不够」，不给具体电压值。",
+      "中断向量是 6，使能位是 IE.6 的 ELVD，优先级位是 IP.6 的 PLVD，总开关仍是 EA。只开 ELVD 不开 EA，标志会置位但不会进 ISR。",
+      "STC12 的 PCON 复位值是 0x30：LVDF=1、POF=1。也就是说上电时低电压标志本来就是 1，必须先写 PCON &= ~0x20 清掉，再开 ELVD，否则一开中断就立刻进一次「假低电压」。",
+      "LVDF 是锁存标志，硬件不会自动清；电压恢复也不会清。ISR 里必须写 LVDF=0，否则中断返回后会马上再次进入，主程序像卡死一样。",
+      "清标志建议用 PCON &= ~0x20，只动 bit5；直接写 PCON=0 会顺手改掉 SMOD、POF 等位，串口波特率可能跟着变。",
+      "本例用板上「低电压检测 LVD」卡的注入按钮产生事件；虚拟板只负责置 LVDF，电压恢复要再点「清 LVDF」或由程序清。",
+      "ISR 要短：只做清标志、计数、置一个「掉电前要保存」的标记，真正的保存放到主循环。LVD 触发时电压已经在阈值附近，ISR 里做耗时操作可能撑不到写完。",
+      "PCON.6 是 SMOD0、PCON.4 是 POF，和 LVDF 共用一个字节；读 PCON 时别把 0x30 当成「低电压一直存在」，先分清这三位。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-lvd-int",
+    code: `#include <REGX52.H>
+
+unsigned char lvdCnt;
+
+void UartInit(void)
+{
+    SCON = 0x50;
+    TMOD = 0x20;
+    TH1 = 0xFD;
+    TL1 = 0xFD;
+    TR1 = 1;
+}
+
+void PutChar(unsigned char c)
+{
+    SBUF = c;
+    while (!TI) {
+    }
+    TI = 0;
+}
+
+void Puts(char *s)
+{
+    while (*s) {
+        PutChar(*s);
+        s++;
+    }
+}
+
+void LvdISR(void) interrupt 6
+{
+    LVDF = 0;
+    lvdCnt++;
+    Puts("LVD ");
+    PutChar('0' + lvdCnt);
+    Puts("\\r\\n");
+}
+
+void main(void)
+{
+    UartInit();
+    PCON &= ~0x20;
+    ELVD = 1;
+    EA = 1;
+    Puts("LVD READY\\r\\n");
+    for (;;) {
+    }
+}`
+  },
+  {
+    id: "stc12-pca-compare",
+    title: "PCA 16 位比较：10 ms 节拍与中断 7",
+    chapter: "STC12 PCA 捕获/比较",
+    goal: "CMOD=0x00 让 PCA 跑 SYSclk/12=1 MHz，CCAP0 比较值设 10000，每命中一次进 interrupt 7 并把比较值再加 10000，得到稳定 10 ms 节拍；每 10 次打印一次计数值。",
+    points: [
+      "PCA 只有一个 16 位计数器 CH:CL，两个模块共用：CCP0 默认 P1.3，CCP1 默认 P1.4；AUXR1 的 PCA_P4=1 时 ECI/CCP0/CCP1 整组切到 P4.1/P4.2/P4.3。",
+      "CMOD 的 CPS 位在 STC12 上和 STC15 不一样：000=SYSclk/12、001=/2、010=T0 溢出、011=ECI、100=/1、101=/4、110=/6、111=/8。CMOD=0x00 → 12 MHz/12=1 MHz，一个计数正好 1 µs。",
+      "比较模式 CCAPM0=0x49：ECOM0(0x40) 允许比较、MAT0(0x08) 命中时置 CCF0、ECCF0(0x01) 允许 CCF0 进中断 7。只写 CCAPM0 不置 CR，计数器不跑，永远等不到命中。",
+      "命中一次只置一次 CCF0，计数器不会停。ISR 里要把 CCAP0 的 16 位比较值加上 10000 重新装载，否则要等计数器从 0 数到 65535 回绕后才会再次命中，节拍会变成约 65.5 ms。",
+      "CCF0 必须软件写 0；CF（CCON.7）是 16 位计数器溢出标志，两者共用中断 7。ISR 里先判断是哪一个，别把 CF 当成比较命中。",
+      "16 位比较值分两个字节写：先写 CCAP0H 再写 CCAP0L。读回时也要按高字节、低字节的顺序拼，单读一个字节只能得到一半。",
+      "捕获模式和比较模式共用 CCAPMn：CAPP0(0x20)/CAPN0(0x10) 选上升沿/下降沿，ECCF0 允许中断；边沿到来时硬件把当前 CH:CL 拷进 CCAP0H:CCAP0L，CCF0 置 1。捕获要求 CCP 引脚上真有外部信号，本实验台没有把信号源接到 CCP0/CCP1，所以这一讲用比较模式做可复现的 10 ms 节拍，捕获只保留寄存器配置方法。",
+      "10 ms 的算法：1 MHz 计数 × 10000 = 10 ms；要 1 ms 就把步长改成 1000，要 100 ms 改成 100000，但别超过 65535，超过就要在 ISR 里分多次累加。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-pca-compare",
+    code: `#include <REGX52.H>
+
+#define PCA_STEP 10000
+
+unsigned int ticks;
+
+void UartInit(void)
+{
+    SCON = 0x50;
+    TMOD = 0x20;
+    TH1 = 0xFD;
+    TL1 = 0xFD;
+    TR1 = 1;
+}
+
+void PutChar(unsigned char c)
+{
+    SBUF = c;
+    while (!TI) {
+    }
+    TI = 0;
+}
+
+void Puts(char *s)
+{
+    while (*s) {
+        PutChar(*s);
+        s++;
+    }
+}
+
+void PutHex(unsigned char v)
+{
+    unsigned char h;
+    h = v >> 4;
+    if (h < 10) {
+        PutChar('0' + h);
+    } else {
+        PutChar('A' + h - 10);
+    }
+    h = v & 0x0F;
+    if (h < 10) {
+        PutChar('0' + h);
+    } else {
+        PutChar('A' + h - 10);
+    }
+}
+
+void PcaISR(void) interrupt 7
+{
+    unsigned char hi;
+    unsigned char lo;
+    unsigned int next;
+
+    if (CCF0) {
+        CCF0 = 0;
+        ticks++;
+        hi = CCAP0H;
+        lo = CCAP0L;
+        next = ((unsigned int)hi << 8) | lo;
+        next += PCA_STEP;
+        CCAP0H = next >> 8;
+        CCAP0L = next & 0xFF;
+        if ((ticks % 10) == 0) {
+            Puts("T");
+            PutHex(ticks >> 8);
+            PutHex(ticks & 0xFF);
+            Puts("\\r\\n");
+        }
+    }
+}
+
+void main(void)
+{
+    UartInit();
+    CMOD = 0x00;
+    CCAP0H = PCA_STEP >> 8;
+    CCAP0L = PCA_STEP & 0xFF;
+    CCAPM0 = 0x49;
+    EA = 1;
+    CR = 1;
+    Puts("PCA 10MS\\r\\n");
+    for (;;) {
+    }
+}`
+  },
+  {
+    id: "stc12-clkout-fe",
+    title: "T0 时钟输出 + UART1 帧错误 FE",
+    chapter: "STC12 时钟输出与串口诊断",
+    goal: "T0 方式 2、初值 0x38，每 200 µs 溢出一次，WAKE_CLKO.T0CLKO 让 P3.4 输出 2.5 kHz 方波；UART1 打开 SMOD0 后把 SCON.7 当 FE 用，收到错误帧就打印 FE 并清标志。",
+    points: [
+      "STC12 的可编程时钟输出寄存器是 WAKE_CLKO（STC15 是 INT_CLKO）：T0CLKO=bit0 输出到 P3.4，T1CLKO=bit1 输出到 P3.5。写这两位只负责「把溢出接到引脚」，定时器本身还要 TR0/TR1 启动。",
+      "输出频率是定时器溢出率的一半：每次溢出翻转一次引脚，两个半周期才组成一个完整方波。T0 方式 2、TH0=TL0=0x38 时，12T 下每个计数 1 µs，256-0x38=200 个计数溢出一次，溢出率 5 kHz，引脚输出 2.5 kHz。",
+      "时钟输出不需要开 ET0 或 EA：不开定时器中断也能输出，因为翻转是硬件做的。开了 ET0 反而会让 CPU 每 200 µs 进一次中断，除非确实要计数，否则没必要。",
+      "UART1 的帧错误 FE 和 SM0 共用 SCON.7：PCON 的 SMOD0=0 时这一位是 SM0，SMOD0=1 时变成 FE。切换 SMOD0 前后要先确认工作方式，VM 和真芯片都会把方式锁存起来，不会因为 FE 置位就改方式。",
+      "FE 由硬件在停止位采样失败时置 1，和 RI 同时出现；软件必须自己清 FE，并读走 SBUF、清 RI，否则下一帧进不来。本例在轮询里先看 FE，再清 RI。",
+      "SMOD0 和 SMOD 同在 PCON：SMOD0=PCON.6，SMOD=PCON.7。置 SMOD0 的同时如果也置了 SMOD，UART1 波特率会翻倍；12 MHz、TH1=0xFD 原本是 9600，翻倍后约 19200，要精确波特率就得重算 TH1。",
+      "板级串口卡有「帧错误」勾选框：勾上后发送的每个字节都按错误帧注入，用来验证 FE 分支；不勾就是正常帧。本例只打印 FE，不打印数据，方便看清错误帧和正常帧的区别。",
+      "T0 的时钟输出和 UART1 的波特率都用 T0/T1 时要注意分工：本例 UART1 用 T1 方式 2 产生波特率，T0 只负责输出方波，两个定时器互不影响。"
+    ],
+    fileName: "main.c · STC12C5A60S2",
+    chipId: "stc12c5a60s2",
+    check: "stc12-clkout-fe",
+    code: `#include <REGX52.H>
+
+void UartInit(void)
+{
+    SCON = 0x50;
+    TMOD = 0x20;
+    TH1 = 0xFD;
+    TL1 = 0xFD;
+    TR1 = 1;
+}
+
+void PutChar(unsigned char c)
+{
+    SBUF = c;
+    while (!TI) {
+    }
+    TI = 0;
+}
+
+void Puts(char *s)
+{
+    while (*s) {
+        PutChar(*s);
+        s++;
+    }
+}
+
+void main(void)
+{
+    UartInit();
+    PCON |= 0x40;
+    TMOD = (TMOD & 0xF0) | 0x02;
+    TH0 = 0x38;
+    TL0 = 0x38;
+    WAKE_CLKO |= 0x01;
+    TR0 = 1;
+
+    Puts("CLK 2500\\r\\n");
+    for (;;) {
+        if (FE) {
+            FE = 0;
+            RI = 0;
+            Puts("FE\\r\\n");
+        }
+    }
+}`
   }
 ];
 
@@ -15893,6 +16228,191 @@ void main(void)
     ]);
   }
 
+  function checkStc12Spi(ls) {
+    if (!vm || !vm.sfr) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    if (!(vm.sfr.SPCTL & 0x40)) {
+      lessonFail('SPCTL=0x' + lessonHex(vm.sfr.SPCTL, 2) + '，SPEN=0：'
+        + '先写 SPCTL = 0xD0 打开 SPI 并使能主机模式。');
+      return;
+    }
+    if (!(vm.sfr.SPCTL & 0x10)) {
+      lessonFail('SPCTL=0x' + lessonHex(vm.sfr.SPCTL, 2) + '，MSTR=0：'
+        + '本讲要主机模式，SPCTL 的 bit4 必须是 1。');
+      return;
+    }
+    var out = lessonSerial();
+    if (out.indexOf('SPI MASTER') < 0) {
+      lessonFail('没等到启动行 SPI MASTER：检查 UART1 的 SCON=0x50、TH1=0xFD、TR1=1。');
+      return;
+    }
+    if (out.indexOf('EF 40 18') < 0) {
+      if (hw && hw.spi && hw.spi.mode === 'loop') {
+        lessonFail('读到的不是 Flash ID：板级 SPI 卡现在在「回环」模式，0x9F 会被原样送回。'
+          + '把从机切回 Flash 模式再运行。');
+      } else {
+        lessonFail('没读到 EF 40 18：先发 0x9F，再连发 3 个空字节，每个字节都要等 SPIF 并写 SPSTAT=0xC0。');
+      }
+      return;
+    }
+    if (!vm.spi || vm.spi.transfers < 4) {
+      lessonFail('SPI 只交换了 ' + (vm.spi ? vm.spi.transfers : 0) + ' 次：'
+        + '读 ID 需要 1 条命令 + 3 个空字节，共 4 次。');
+      return;
+    }
+    lessonPass('判定通过：SPCTL=0xD0 进入主机模式，SPI 共交换 ' + vm.spi.transfers
+      + ' 次，读回 JEDEC ID EF 40 18（2 MB Flash）。');
+  }
+
+  function checkStc12Lvd(ls) {
+    if (!vm || !vm.sfr || !vm.setLvd) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    if (vm.sfr.PCON & 0x20) {
+      lessonFail('PCON=0x' + lessonHex(vm.sfr.PCON, 2) + '，LVDF 还是 1：'
+        + 'STC12 上电默认就是 1，先写 PCON &= ~0x20，再开 ELVD。');
+      return;
+    }
+    if (!(vm.sfr.IE & 0x40)) {
+      lessonFail('IE=0x' + lessonHex(vm.sfr.IE, 2) + '，ELVD=0：'
+        + '要进中断 6，必须 ELVD=1 且 EA=1。');
+      return;
+    }
+    if (!(vm.sfr.IE & 0x80)) {
+      lessonFail('IE=0x' + lessonHex(vm.sfr.IE, 2) + '，EA=0：'
+        + '只开 ELVD 不会进 ISR，总开关 EA 也要置 1。');
+      return;
+    }
+    if (lessonSerial().indexOf('LVD READY') < 0) {
+      lessonFail('没等到 LVD READY：检查 UART1 初始化，以及清 LVDF、开 ELVD 的顺序。');
+      return;
+    }
+    lessonProbe(ls, [
+      { run: function () { vm.setLvd(true); }, wait: 260, check: function () {
+          if (lessonSerial().indexOf('LVD 1') < 0) {
+            lessonFail('注入低电压后没打印 LVD 1：确认 ISR 写的是 interrupt 6，'
+              + '并且 ELVD、EA 都已打开。');
+            return false;
+          }
+          if (vm.sfr.PCON & 0x20) {
+            lessonFail('ISR 返回后 LVDF 仍是 1：中断里必须写 LVDF = 0，'
+              + '否则会立刻再次进入。');
+            return false;
+          }
+        } },
+      { run: function () { vm.setLvd(true); }, wait: 260, check: function () {
+          if (lessonSerial().indexOf('LVD 2') < 0) {
+            lessonFail('第二次注入没打印 LVD 2：检查 ISR 是否每次都清 LVDF，'
+              + '并让 lvdCnt 继续累加。');
+            return false;
+          }
+          lessonPass('判定通过：清掉上电默认的 LVDF 后开 ELVD+EA，'
+            + '两次注入分别进中断 6，打印 LVD 1 / LVD 2，每次返回前都把 LVDF 清 0。');
+        } }
+    ]);
+  }
+
+  function checkStc12PcaCompare(ls) {
+    if (!vm || !vm.sfr || !vm.pcaSnapshot) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    if (!(vm.sfr.CCON & 0x40)) {
+      lessonFail('CCON=0x' + lessonHex(vm.sfr.CCON, 2) + '，CR=0：'
+        + 'PCA 计数器没启动，比较永远不会命中；写完 CCAPM0 后要置 CR=1。');
+      return;
+    }
+    if (vm.sfr.CCAPM0 !== 0x49) {
+      lessonFail('CCAPM0=0x' + lessonHex(vm.sfr.CCAPM0, 2) + '，不是 0x49：'
+        + '需要 ECOM0(0x40)+MAT0(0x08)+ECCF0(0x01)。');
+      return;
+    }
+    var hz = vm.pcaClockHz ? vm.pcaClockHz() : 0;
+    if (Math.abs(hz - 1e6) > 1) {
+      lessonFail('PCA 计数时钟 ' + Math.round(hz) + ' Hz，不是 1 MHz：'
+        + 'CMOD=0x00 在 STC12 上是 SYSclk/12，12 MHz 晶振正好 1 MHz。');
+      return;
+    }
+    var snap = vm.pcaSnapshot()[0];
+    if (!snap || !snap.compare || snap.pin !== 'P1.3') {
+      lessonFail('CCP0 没有工作在 P1.3 比较模式：检查 CCAPM0=0x49 和 AUXR1 的 PCA_P4 是否为 0。');
+      return;
+    }
+    var t0 = vm.vtime;
+    var k0 = Number(lessonGlobal('ticks')) || 0;
+    lessonProbe(ls, [
+      { run: function () { t0 = vm.vtime; k0 = Number(lessonGlobal('ticks')) || 0; },
+        wait: 320, check: function () {
+          var dk = (Number(lessonGlobal('ticks')) || 0) - k0;
+          var dt = vm.vtime - t0;
+          if (dk < 20) {
+            lessonFail('320 ms 里只命中 ' + dk + ' 次：检查 ISR 是否把 CCAP0 加上 10000 重新装载，'
+              + '只清 CCF0 不重装会掉到约 65.5 ms 一次。');
+            return false;
+          }
+          var ms = dt / dk;
+          if (Math.abs(ms - 10) > 2.5) {
+            lessonFail('实测节拍 ' + ms.toFixed(1) + ' ms，不是 10 ms：'
+              + '确认 PCA 时钟 1 MHz、步长 10000。');
+            return false;
+          }
+          lessonPass('判定通过：CCP0/P1.3 工作在 16 位比较模式，'
+            + '320 ms 内命中 ' + dk + ' 次，平均 ' + ms.toFixed(1) + ' ms 一次，CCF0 每次都已清。');
+        } }
+    ]);
+  }
+
+  function checkStc12ClkFe(ls) {
+    if (!vm || !vm.sfr || !vm.clockOutInfo) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var info = vm.clockOutInfo('T0');
+    if (!info || !info.on) {
+      lessonFail('P3.4 没有时钟输出：检查 WAKE_CLKO |= 0x01（T0CLKO）和 TR0=1，'
+        + '只配定时器不置 T0CLKO 引脚不会动。');
+      return;
+    }
+    if (info.pin !== 'P3.4') {
+      lessonFail('T0 时钟输出跑到了 ' + info.pin + '，不是 P3.4：STC12 的 T0CLKO 固定在 P3.4。');
+      return;
+    }
+    if (Math.abs(info.hz - 2500) > 25) {
+      lessonFail('T0 输出 ' + Math.round(info.hz) + ' Hz，不是 2500 Hz：'
+        + '方式 2、TH0=0x38 时 200 µs 溢出一次，引脚翻转后是 2.5 kHz。');
+      return;
+    }
+    if (!(vm.sfr.PCON & 0x40)) {
+      lessonFail('PCON=0x' + lessonHex(vm.sfr.PCON, 2) + '，SMOD0=0：'
+        + '不置 SMOD0，SCON.7 还是 SM0，读到的不是 FE。');
+      return;
+    }
+    if (lessonSerial().indexOf('CLK 2500') < 0) {
+      lessonFail('没等到启动行 CLK 2500：检查 UART1 初始化与串口打印。');
+      return;
+    }
+    lessonProbe(ls, [
+      { run: function () { vm.receive(0x00, { fe: true }); }, wait: 260, check: function () {
+          var t = lessonSerial();
+          if (t.indexOf('FE') < 0) {
+            lessonFail('注入错误帧后没打印 FE：确认先置 SMOD0=1，'
+              + '并在主循环里检查 FE、清 FE 和 RI。');
+            return false;
+          }
+          if (vm.sfr.SCON & 0x80) {
+            lessonFail('打印 FE 后 SCON.7 仍是 1：FE 要软件写 0，'
+              + '并且把 SBUF 读走、清 RI，下一帧才进得来。');
+            return false;
+          }
+          lessonPass('判定通过：T0 方式 2 每 200 µs 溢出，P3.4 输出 2500 Hz 方波；'
+            + 'SMOD0=1 时注入一帧错误，程序打印 FE 并清掉 FE/RI。');
+        } }
+    ]);
+  }
+
   /* ---- 89C52 主线四讲 ---- */
   function checkLessonLedOn() {
     var p2 = vm && vm.ports ? vm.ports.P2 : 0xFF;
@@ -16311,6 +16831,26 @@ void main(void)
         lessonWaitFor(ls, function () {
           return lessonSerial2().indexOf('UART2') >= 0;
         }, function () { checkStc12Uart2(ls); }, 3000);
+        break;
+      case 'stc12-spi-master':
+        lessonWaitFor(ls, function () {
+          return lessonSerial().indexOf('ID ') >= 0;
+        }, function () { checkStc12Spi(ls); }, 3000);
+        break;
+      case 'stc12-lvd-int':
+        lessonWaitFor(ls, function () {
+          return lessonSerial().indexOf('LVD READY') >= 0;
+        }, function () { checkStc12Lvd(ls); }, 2600);
+        break;
+      case 'stc12-pca-compare':
+        lessonWaitFor(ls, function () {
+          return (Number(lessonGlobal('ticks')) || 0) >= 3;
+        }, function () { checkStc12PcaCompare(ls); }, 3000);
+        break;
+      case 'stc12-clkout-fe':
+        lessonWaitFor(ls, function () {
+          return lessonSerial().indexOf('CLK') >= 0;
+        }, function () { checkStc12ClkFe(ls); }, 2600);
         break;
       default:
         lessonPass('已载入并开始运行。');
