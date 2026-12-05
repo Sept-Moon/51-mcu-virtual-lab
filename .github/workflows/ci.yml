@@ -46,5 +46,9 @@ jobs:
       - name: 静态检查
         run: npm run lint
 
+      # 纯文本断言，不装浏览器：拦住旧教程/旧课程字样重新混进源码或文档
+      - name: 文案断言
+        run: npm run test:wording
+
       - name: 回归测试
         run: npm test
