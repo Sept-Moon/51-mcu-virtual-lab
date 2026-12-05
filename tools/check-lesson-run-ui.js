@@ -48,7 +48,7 @@ const STC12 = [
   { i: 24, name: 'STC12 UART2 + BRT', want: ['判定通过', '9615', '[A]', '[Z]'] },
   { i: 25, name: 'STC12 硬件 SPI 主机', want: ['判定通过', 'EF 40 18', '2 MB'] },
   { i: 26, name: 'STC12 LVD 中断 6', want: ['判定通过', 'LVD 1', 'LVD 2'] },
-  { i: 27, name: 'STC12 PCA 比较定时', want: ['判定通过', '比较模式', 'ms 一次'] },
+  { i: 27, name: 'STC12 PCA 真实捕获', want: ['判定通过', '捕获模式', '5000', '10000'] },
   { i: 28, name: 'STC12 时钟输出 + FE', want: ['判定通过', '2500 Hz', 'FE'] }
 ];
 

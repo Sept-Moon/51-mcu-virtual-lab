@@ -1802,27 +1802,34 @@ void main(void)
   },
   {
     id: "stc12-pca-compare",
-    title: "PCA 16 位比较：10 ms 节拍与中断 7",
+    title: "PCA 16 位捕获：实测高电平与周期",
     chapter: "STC12 PCA 捕获/比较",
-    goal: "CMOD=0x00 让 PCA 跑 SYSclk/12=1 MHz，CCAP0 比较值设 10000，每命中一次进 interrupt 7 并把比较值再加 10000，得到稳定 10 ms 节拍；每 10 次打印一次计数值。",
+    goal: "CMOD=0x00 让 PCA 跑 SYSclk/12=1 MHz，CCAPM0=0x31 同时打开 CCP0 的上升沿与下降沿捕获；板级「波形源」从 P1.3 输入 100 Hz 方波，中断 7 里按边沿算出高电平 5000 个计数、周期 10000 个计数。",
     points: [
       "PCA 只有一个 16 位计数器 CH:CL，两个模块共用：CCP0 默认 P1.3，CCP1 默认 P1.4；AUXR1 的 PCA_P4=1 时 ECI/CCP0/CCP1 整组切到 P4.1/P4.2/P4.3。",
       "CMOD 的 CPS 位在 STC12 上和 STC15 不一样：000=SYSclk/12、001=/2、010=T0 溢出、011=ECI、100=/1、101=/4、110=/6、111=/8。CMOD=0x00 → 12 MHz/12=1 MHz，一个计数正好 1 µs。",
-      "比较模式 CCAPM0=0x49：ECOM0(0x40) 允许比较、MAT0(0x08) 命中时置 CCF0、ECCF0(0x01) 允许 CCF0 进中断 7。只写 CCAPM0 不置 CR，计数器不跑，永远等不到命中。",
-      "命中一次只置一次 CCF0，计数器不会停。ISR 里要把 CCAP0 的 16 位比较值加上 10000 重新装载，否则要等计数器从 0 数到 65535 回绕后才会再次命中，节拍会变成约 65.5 ms。",
-      "CCF0 必须软件写 0；CF（CCON.7）是 16 位计数器溢出标志，两者共用中断 7。ISR 里先判断是哪一个，别把 CF 当成比较命中。",
-      "16 位比较值分两个字节写：先写 CCAP0H 再写 CCAP0L。读回时也要按高字节、低字节的顺序拼，单读一个字节只能得到一半。",
-      "捕获模式和比较模式共用 CCAPMn：CAPP0(0x20)/CAPN0(0x10) 选上升沿/下降沿，ECCF0 允许中断；边沿到来时硬件把当前 CH:CL 拷进 CCAP0H:CCAP0L，CCF0 置 1。捕获要求 CCP 引脚上真有外部信号，本实验台没有把信号源接到 CCP0/CCP1，所以这一讲用比较模式做可复现的 10 ms 节拍，捕获只保留寄存器配置方法。",
-      "10 ms 的算法：1 MHz 计数 × 10000 = 10 ms；要 1 ms 就把步长改成 1000，要 100 ms 改成 100000，但别超过 65535，超过就要在 ISR 里分多次累加。"
+      "捕获模式 CCAPM0=0x31：CAPP0(0x20) 选上升沿、CAPN0(0x10) 选下降沿、ECCF0(0x01) 允许 CCF0 进中断 7；不要置 ECOM0(0x40)，那是比较/PWM 才用的位。",
+      "边沿到来时硬件把当时的 CH:CL 锁进 CCAP0H:CCAP0L，并置 CCF0；捕获值在边沿那一刻就固定了，ISR 晚几条指令再读也不会丢精度。读完先清 CCF0，否则下一跳不会再进中断。",
+      "一个引脚要同时认上升沿和下降沿，就在 ISR 里读 P1.3 的当前电平：高电平说明刚发生上升沿，记下起点；低电平说明刚发生下降沿，用本次捕获值减起点得到高电平宽度。",
+      "周期用相邻两个下降沿相减：100 Hz 方波周期 10 ms，1 MHz 计数就是 10000；高电平占一半，所以高电平宽度 5000。这两个数都能直接从 CCAP0H:CCAP0L 的差值算出来，不需要额外定时器。",
+      "CCF0 必须软件写 0；CF（CCON.7）是 16 位计数器溢出标志，两者共用中断 7。ISR 里先判断 CCF0，别把 CF 当成捕获命中。",
+      "16 位捕获值分两个字节读：先读 CCAP0H 再读 CCAP0L，拼成 unsigned int；单读一个字节只能得到一半。",
+      "实验台的 CCP 卡新增「波形源」：选 CCP0/CCP1、100 Hz 或 1 kHz，打开开关就从对应引脚输入方波，不需要飞线。本例默认 CCP0/P1.3、100 Hz，正好落在 16 位捕获范围内。",
+      "1 MHz 计数下，16 位最多量到 65.535 ms；测更慢的信号会溢出回绕，必须降低 PCA 时钟或在 ISR 里累计溢出次数。比较模式 CCAPM0=0x49 仍然保留：ECOM0+MAT0 在 CH:CL 等于比较值时置 CCF0，适合做 10 ms 节拍。"
     ],
     fileName: "main.c · STC12C5A60S2",
     chipId: "stc12c5a60s2",
     check: "stc12-pca-compare",
     code: `#include <REGX52.H>
 
-#define PCA_STEP 10000
-
-unsigned int ticks;
+unsigned int riseAt;
+unsigned int fallAt;
+unsigned int highCnt;
+unsigned int periodCnt;
+unsigned char edges;
+unsigned char haveRise;
+unsigned char haveFall;
+unsigned char printed;
 
 void UartInit(void)
 {
@@ -1849,43 +1856,39 @@ void Puts(char *s)
     }
 }
 
-void PutHex(unsigned char v)
+void PutDigit(unsigned char d)
 {
-    unsigned char h;
-    h = v >> 4;
-    if (h < 10) {
-        PutChar('0' + h);
-    } else {
-        PutChar('A' + h - 10);
-    }
-    h = v & 0x0F;
-    if (h < 10) {
-        PutChar('0' + h);
-    } else {
-        PutChar('A' + h - 10);
-    }
+    PutChar('0' + d);
+}
+
+void PutU16(unsigned int v)
+{
+    PutDigit(v / 10000 % 10);
+    PutDigit(v / 1000 % 10);
+    PutDigit(v / 100 % 10);
+    PutDigit(v / 10 % 10);
+    PutDigit(v % 10);
 }
 
 void PcaISR(void) interrupt 7
 {
-    unsigned char hi;
-    unsigned char lo;
-    unsigned int next;
+    unsigned int now;
 
     if (CCF0) {
         CCF0 = 0;
-        ticks++;
-        hi = CCAP0H;
-        lo = CCAP0L;
-        next = ((unsigned int)hi << 8) | lo;
-        next += PCA_STEP;
-        CCAP0H = next >> 8;
-        CCAP0L = next & 0xFF;
-        if ((ticks % 10) == 0) {
-            Puts("T");
-            PutHex(ticks >> 8);
-            PutHex(ticks & 0xFF);
-            Puts("\\r\\n");
+        now = ((unsigned int)CCAP0H << 8) | CCAP0L;
+        edges++;
+        if (P1 & 0x08) {
+            riseAt = now;
+            haveRise = 1;
+        } else if (haveRise) {
+            highCnt = now - riseAt;
+            if (haveFall) {
+                periodCnt = now - fallAt;
+            }
+            fallAt = now;
+            haveFall = 1;
+            haveRise = 0;
         }
     }
 }
@@ -1893,14 +1896,22 @@ void PcaISR(void) interrupt 7
 void main(void)
 {
     UartInit();
+    P1 |= 0x08;
     CMOD = 0x00;
-    CCAP0H = PCA_STEP >> 8;
-    CCAP0L = PCA_STEP & 0xFF;
-    CCAPM0 = 0x49;
+    CCAPM0 = 0x31;
     EA = 1;
     CR = 1;
-    Puts("PCA 10MS\\r\\n");
+
+    Puts("PCA CAP\\r\\n");
     for (;;) {
+        if (edges >= 20 && printed == 0) {
+            printed = 1;
+            Puts("H ");
+            PutU16(highCnt);
+            Puts(" P ");
+            PutU16(periodCnt);
+            Puts("\\r\\n");
+        }
     }
 }`
   },

@@ -502,6 +502,24 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
             <div class="dev-card" id="dev-ccp-card">
               <div class="dev-head"><b>CCP 捕获 / 定时器</b><span id="ccp-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-row pca-sig-row">
+                <span class="pca-sig-label">波形源</span>
+                <select id="pca-sig-ch" aria-label="波形源通道">
+                  <option value="0">CCP0</option>
+                  <option value="1">CCP1</option>
+                  <option value="2">CCP2</option>
+                </select>
+                <select id="pca-sig-hz" aria-label="波形源频率">
+                  <option value="100">100 Hz</option>
+                  <option value="1000">1 kHz</option>
+                </select>
+                <label class="dev-switch" title="往所选 CCP 引脚注入方波">
+                  <input id="pca-sig-on" type="checkbox" />
+                  <i aria-hidden="true"></i>
+                  <span id="pca-sig-state">停</span>
+                </label>
+              </div>
+              <div class="dev-note" id="pca-sig-note">未接波形源</div>
               <div class="dev-ccp-row"><span>CCP0</span><b id="ccp-p0">P1.1</b><em id="ccp-m0">—</em><b id="ccp-v0">—</b></div>
               <div class="dev-ccp-row"><span>CCP1</span><b id="ccp-p1">P1.0</b><em id="ccp-m1">—</em><b id="ccp-v1">—</b></div>
               <div class="dev-ccp-row"><span>CCP2</span><b id="ccp-p2">P3.7</b><em id="ccp-m2">—</em><b id="ccp-v2">—</b></div>

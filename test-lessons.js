@@ -359,22 +359,38 @@ if (s27) {
 
 const s28 = window.LESSONS.filter(x => x.id === 'stc12-pca-compare')[0];
 ok(!!s28 && s28.chipId === 'stc12c5a60s2', '讲义里存在 stc12-pca-compare，芯片为 STC12C5A60S2');
-ok(!!s28 && /CMOD\s*=\s*0x00/.test(s28.code) && /CCAPM0\s*=\s*0x49/.test(s28.code)
-  && /interrupt\s+7/.test(s28.code), '第 28 讲配置 CMOD=0x00、CCAPM0=0x49、中断 7');
-ok(!!s28 && /PCA_STEP\s+10000/.test(s28.code) && /next\s*\+=\s*PCA_STEP/.test(s28.code),
-  '第 28 讲比较步长 10000 并在 ISR 里重装');
+ok(!!s28 && /CMOD\s*=\s*0x00/.test(s28.code) && /CCAPM0\s*=\s*0x31/.test(s28.code)
+  && /interrupt\s+7/.test(s28.code), '第 28 讲配置 CMOD=0x00、CCAPM0=0x31 捕获、中断 7');
+ok(!!s28 && /CCAPM0\s*=\s*0x31/.test(s28.code) && !/CCAPM0\s*=\s*0x49/.test(s28.code),
+  '第 28 讲用捕获模式，不再把比较模式 0x49 当主例程');
 if (s28) {
-  const v28 = bootChip(s28.code, C51HW.createHardware(), 'stc12c5a60s2', 120);
+  const hw28 = C51HW.createHardware();
+  const v28 = new C51.VM(s28.code, hw28, null, { chipId: 'stc12c5a60s2' });
+  v28.setPcaSignal({ channel: 0, hz: 100, on: true });
+  pump(v28, 140);
   ok(!v28.error, '第 28 讲例程无运行错误' + (v28.error ? '：' + v28.error : ''));
-  ok(v28.serial.indexOf('PCA 10MS') >= 0, 'PCA 打印启动行，实际 ' + JSON.stringify(v28.serial));
+  ok(v28.serial.indexOf('PCA CAP') >= 0, 'PCA 打印捕获启动行，实际 ' + JSON.stringify(v28.serial));
+  ok(v28.serial.indexOf('H 05000') >= 0 && v28.serial.indexOf('P 10000') >= 0,
+    '串口打印高电平 5000、周期 10000，实际 ' + JSON.stringify(v28.serial));
   ok(Math.abs(v28.pcaClockHz() - 1e6) < 1, 'PCA 时钟 1 MHz，实际 ' + v28.pcaClockHz());
-  ok(v28.globals.ticks >= 10 && v28.globals.ticks <= 14,
-    '120 ms 内约命中 12 次，实际 ' + v28.globals.ticks);
+  ok(v28.globals.edges >= 20, '140 ms 内捕获到至少 20 个边沿，实际 ' + v28.globals.edges);
+  ok(v28.globals.highCnt === 5000 && v28.globals.periodCnt === 10000,
+    '实测高电平 5000、周期 10000，实际 ' + v28.globals.highCnt + ' / ' + v28.globals.periodCnt);
   const s28snap = v28.pcaSnapshot()[0];
-  ok(s28snap && s28snap.compare === true && s28snap.pin === 'P1.3'
-    && s28snap.capture === false, '板级快照识别 P1.3 比较模式，实际 ' + JSON.stringify(s28snap && { pin: s28snap.pin, compare: s28snap.compare }));
-  ok(v28.sfr.CCAP0H === 251 && v28.sfr.CCAP0L === 208,
-    '比较值已重装到 64464，实际 0x' + v28.sfr.CCAP0H.toString(16).toUpperCase() + v28.sfr.CCAP0L.toString(16).toUpperCase());
+  ok(s28snap && s28snap.capture === true && s28snap.compare === false && s28snap.pin === 'P1.3',
+    '板级快照识别 P1.3 捕获模式，实际 ' + JSON.stringify(s28snap && { pin: s28snap.pin, capture: s28snap.capture }));
+  const sig28 = v28.pcaSignalInfo();
+  ok(sig28 && sig28.on && sig28.pin === 'P1.3' && sig28.hz === 100,
+    '波形源接在 P1.3、100 Hz，实际 ' + JSON.stringify(sig28));
+  const e28 = v28.globals.edges;
+  v28.setPcaSignal({ channel: 0, hz: 100, on: true });
+  pump(v28, 30);
+  ok(v28.globals.edges > e28, '重复写入同一波形设置不会把定时事件清掉，实际 '
+    + e28 + '→' + v28.globals.edges);
+
+  const v28off = bootChip(s28.code, C51HW.createHardware(), 'stc12c5a60s2', 40);
+  ok(!v28off.error && v28off.globals.edges === 0,
+    '不打开波形源时捕获不到边沿（不会凭空造信号），实际 ' + v28off.globals.edges);
 }
 
 const s29 = window.LESSONS.filter(x => x.id === 'stc12-clkout-fe')[0];

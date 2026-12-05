@@ -1359,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-05 17:49</span>
+    <span class="build-tag" id="build-tag">构建 12-05 19:05</span>
   </div>
 </header>
 
@@ -3202,7 +3202,10 @@ window.addEventListener('message', function (e) {
     /* PCA：last 用于把虚拟时间换成 PCA 计数，frac 存不足一拍的零头。
        mods 记录每个模块上次通知给界面的占空比/引脚，避免每 tick 重复回调。
        CCF0~2 直接存在 CCON 里，和真芯片一样由程序写 0 清除。 */
-    this.pca = { last: 0, frac: 0, mods: [], edges: [], groupWarned: false };
+    this.pca = {
+      last: 0, frac: 0, mods: [], edges: [], groupWarned: false,
+      signal: { channel: 0, hz: 100, on: false, level: 0, next: Infinity, edges: 0, gen: 0 }
+    };
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
     if (!this.ast.body.some(function (d) { return d.t === 'func' && d.name === 'main'; })) {
       throw new VmError('没有找到 main 函数：程序需要有 void main() { ... } 作为入口', 0);
@@ -3332,11 +3335,11 @@ window.addEventListener('message', function (e) {
   };
   /* 输入（按键等）只改电平，不触发“程序写端口”的硬件动作，
      但 CCP 捕获看的是引脚边沿，所以这里也要检查。 */
-  VM.prototype.setInputBit = function (port, bit, v) {
+  VM.prototype.setInputBit = function (port, bit, v, pcaValue) {
     var old = this.portValue(port);
     var nv = v ? (old | (1 << bit)) : (old & ~(1 << bit));
     this.setPortValue(port, nv);
-    this.notePcaEdge(port, old, nv);
+    this.notePcaEdge(port, old, nv, pcaValue);
   };
   /* 读端口：矩阵键盘这类外设会在"读"的瞬间把某些位拉低，
      所以读到的值不一定等于程序写进去的值。 */
@@ -4126,6 +4129,85 @@ window.addEventListener('message', function (e) {
     var g = this.core.pca.groups[group];
     return g ? g.eci : null;
   };
+  /* 板级信号源：在选定的 CCP 引脚上注入方波。
+     和按键不同，方波按虚拟时间精确翻转，因此捕获到的是边沿时刻的
+     CH:CL，而不是下一次 servicePca 才读到的滞后值。 */
+  VM.prototype.setPcaSignal = function (opt) {
+    if (!this.core.pca || !this.pca) return false;
+    opt = opt || {};
+    var p = this.pca, sig = p.signal;
+    var channel = opt.channel != null ? (opt.channel | 0) : sig.channel;
+    if (channel < 0) channel = 0;
+    if (channel >= this.core.pca.modules.length) channel = this.core.pca.modules.length - 1;
+    var hz = opt.hz != null ? +opt.hz : sig.hz;
+    if (!isFinite(hz) || hz <= 0) hz = 100;
+    var wasOn = sig.on;
+    var changed = !wasOn || channel !== sig.channel || hz !== sig.hz;
+    sig.channel = channel;
+    sig.hz = hz;
+    sig.on = !!opt.on;
+    if (!sig.on) {
+      if (wasOn) sig.gen = (sig.gen || 0) + 1;
+      sig.next = Infinity;
+      return true;
+    }
+    if (changed) {
+      sig.gen = (sig.gen || 0) + 1;
+      if (!wasOn) {
+        sig.level = 0;
+        sig.edges = 0;
+      }
+      sig.next = this.vtime + 1000 / (2 * hz);
+      this.schedulePcaSignal();
+    }
+    return true;
+  };
+  VM.prototype.schedulePcaSignal = function () {
+    var p = this.pca, sig = p.signal;
+    if (!sig || !sig.on) return;
+    var at = sig.next, gen = sig.gen, self = this;
+    this.scheduleEvent(at, function () {
+      if (self.pca.signal.gen !== gen) return;
+      self.pcaSignalEdge(at);
+    });
+  };
+  /* 边沿时刻的计数值：不推进 p.last/p.frac，只按已累计的小数部分
+     估算，保证 servicePca 之后仍会从原位置继续计数。 */
+  VM.prototype.pcaCountAt = function (t) {
+    var s = this.sfr, p = this.pca;
+    var dt = t - p.last;
+    if (dt < 0) dt = 0;
+    var hz = this.pcaClockHz ? this.pcaClockHz() : 0;
+    if (!(hz > 0)) return ((s.CH & 0xFF) << 8) | (s.CL & 0xFF);
+    var ticks = Math.floor(p.frac + dt * hz / 1000);
+    return ((((s.CH & 0xFF) << 8) | (s.CL & 0xFF)) + ticks) & 0xFFFF;
+  };
+  VM.prototype.pcaSignalEdge = function (t) {
+    var p = this.pca, sig = p && p.signal;
+    if (!sig || !sig.on) return;
+    sig.level = sig.level ? 0 : 1;
+    sig.edges++;
+    var pin = this.pcaPin(sig.channel);
+    var m = /^P([0-5])\.([0-7])$/.exec(String(pin || ''));
+    if (m) {
+      this.setInputBit('P' + m[1], +m[2], sig.level, this.pcaCountAt(t));
+    }
+    var half = 1000 / (2 * sig.hz);
+    sig.next = t + half;
+    this.schedulePcaSignal();
+  };
+  VM.prototype.pcaSignalInfo = function () {
+    if (!this.core.pca || !this.pca) return null;
+    var sig = this.pca.signal;
+    return {
+      on: !!sig.on,
+      hz: sig.hz,
+      channel: sig.channel,
+      pin: this.pcaPin(sig.channel),
+      level: sig.level,
+      edges: sig.edges
+    };
+  };
   /* ECI 外部时钟：每个上升沿让 PCA 计数器加 1。这里只把待处理的计数
      记进 p.frac，由下一步 servicePca 统一做比较/重装/中断，避免在
      端口写入路径里直接递归进 ISR。 */
@@ -4147,13 +4229,14 @@ window.addEventListener('message', function (e) {
     }
     this.pca.eciLast = now;
   };
-  VM.prototype.notePcaEdge = function (port, old, nv) {
+  VM.prototype.notePcaEdge = function (port, old, nv, captureValue) {
     if (!this.core.pca) return;
     var pins = this.pcaPins();
     if (!pins) return;
     var pn = String(port);
     if (pn.charAt(0) !== 'P') pn = 'P' + pn;
     this.notePcaEci(pn, old, nv);
+    if (!(this.sfr.CCON & 0x40)) return;              /* CR=0：捕获不锁存 */
     for (var i = 0; i < this.core.pca.modules.length; i++) {
       var bit = -1;
       for (var b = 0; b < 8; b++) {
@@ -4165,8 +4248,10 @@ window.addEventListener('message', function (e) {
       var fall = ((old >> bit) & 1) && !((nv >> bit) & 1);
       var rise = !((old >> bit) & 1) && ((nv >> bit) & 1);
       if ((fall && (mode & 0x10)) || (rise && (mode & 0x20))) {
-        this.sfr[m.l] = this.sfr.CL;
-        this.sfr[m.h] = this.sfr.CH;
+        var cap = captureValue != null ? (captureValue & 0xFFFF)
+          : (((this.sfr.CH & 0xFF) << 8) | (this.sfr.CL & 0xFF));
+        this.sfr[m.l] = cap & 0xFF;
+        this.sfr[m.h] = (cap >> 8) & 0xFF;
         this.sfr.CCON |= (1 << i);                /* CCF0~2 */
       }
     }

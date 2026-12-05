@@ -2511,6 +2511,27 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dev-ccp-row > b:last-child { text-align: right; }
+/* CCP 波形源：通道 + 频率 + 开关，挤在一行里，窄侧栏也不换行 */
+.pca-sig-row { gap: 6px; margin: 6px 0 2px; }
+.pca-sig-label {
+  flex: none; width: 34px; font: 11px var(--mono); letter-spacing: .02em;
+  color: rgba(var(--fg-rgb), .76); white-space: nowrap;
+}
+.pca-sig-row select {
+  flex: 1 1 0; min-width: 0; height: 24px; padding: 0 18px 0 6px;
+  border: 1px solid var(--line-soft); border-radius: 6px;
+  background-color: var(--panel); color: var(--ink);
+  font: 10.5px var(--mono); appearance: none;
+  font-variant-numeric: tabular-nums;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--faint) 50%),
+    linear-gradient(135deg, var(--faint) 50%, transparent 50%);
+  background-position: calc(100% - 10px) 9px, calc(100% - 7px) 9px;
+  background-size: 3px 3px, 3px 3px; background-repeat: no-repeat;
+}
+.pca-sig-row select:hover { border-color: rgba(var(--fg-rgb), .16); }
+.pca-sig-row select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pca-sig-row .dev-switch { flex: none; gap: 4px; font: 10.5px var(--mono); }
 .dev-pin {
   display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px;
   margin: 5px 0; font: 11px var(--mono); letter-spacing: .02em; color: rgba(var(--fg-rgb), .76);
@@ -5179,6 +5200,24 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
             <div class="dev-card" id="dev-ccp-card">
               <div class="dev-head"><b>CCP 捕获 / 定时器</b><span id="ccp-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-row pca-sig-row">
+                <span class="pca-sig-label">波形源</span>
+                <select id="pca-sig-ch" aria-label="波形源通道">
+                  <option value="0">CCP0</option>
+                  <option value="1">CCP1</option>
+                  <option value="2">CCP2</option>
+                </select>
+                <select id="pca-sig-hz" aria-label="波形源频率">
+                  <option value="100">100 Hz</option>
+                  <option value="1000">1 kHz</option>
+                </select>
+                <label class="dev-switch" title="往所选 CCP 引脚注入方波">
+                  <input id="pca-sig-on" type="checkbox" />
+                  <i aria-hidden="true"></i>
+                  <span id="pca-sig-state">停</span>
+                </label>
+              </div>
+              <div class="dev-note" id="pca-sig-note">未接波形源</div>
               <div class="dev-ccp-row"><span>CCP0</span><b id="ccp-p0">P1.1</b><em id="ccp-m0">—</em><b id="ccp-v0">—</b></div>
               <div class="dev-ccp-row"><span>CCP1</span><b id="ccp-p1">P1.0</b><em id="ccp-m1">—</em><b id="ccp-v1">—</b></div>
               <div class="dev-ccp-row"><span>CCP2</span><b id="ccp-p2">P3.7</b><em id="ccp-m2">—</em><b id="ccp-v2">—</b></div>
@@ -6972,7 +7011,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     /* PCA：last 用于把虚拟时间换成 PCA 计数，frac 存不足一拍的零头。
        mods 记录每个模块上次通知给界面的占空比/引脚，避免每 tick 重复回调。
        CCF0~2 直接存在 CCON 里，和真芯片一样由程序写 0 清除。 */
-    this.pca = { last: 0, frac: 0, mods: [], edges: [], groupWarned: false };
+    this.pca = {
+      last: 0, frac: 0, mods: [], edges: [], groupWarned: false,
+      signal: { channel: 0, hz: 100, on: false, level: 0, next: Infinity, edges: 0, gen: 0 }
+    };
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
     if (!this.ast.body.some(function (d) { return d.t === 'func' && d.name === 'main'; })) {
       throw new VmError('没有找到 main 函数：程序需要有 void main() { ... } 作为入口', 0);
@@ -7102,11 +7144,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   };
   /* 输入（按键等）只改电平，不触发“程序写端口”的硬件动作，
      但 CCP 捕获看的是引脚边沿，所以这里也要检查。 */
-  VM.prototype.setInputBit = function (port, bit, v) {
+  VM.prototype.setInputBit = function (port, bit, v, pcaValue) {
     var old = this.portValue(port);
     var nv = v ? (old | (1 << bit)) : (old & ~(1 << bit));
     this.setPortValue(port, nv);
-    this.notePcaEdge(port, old, nv);
+    this.notePcaEdge(port, old, nv, pcaValue);
   };
   /* 读端口：矩阵键盘这类外设会在"读"的瞬间把某些位拉低，
      所以读到的值不一定等于程序写进去的值。 */
@@ -7896,6 +7938,85 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     var g = this.core.pca.groups[group];
     return g ? g.eci : null;
   };
+  /* 板级信号源：在选定的 CCP 引脚上注入方波。
+     和按键不同，方波按虚拟时间精确翻转，因此捕获到的是边沿时刻的
+     CH:CL，而不是下一次 servicePca 才读到的滞后值。 */
+  VM.prototype.setPcaSignal = function (opt) {
+    if (!this.core.pca || !this.pca) return false;
+    opt = opt || {};
+    var p = this.pca, sig = p.signal;
+    var channel = opt.channel != null ? (opt.channel | 0) : sig.channel;
+    if (channel < 0) channel = 0;
+    if (channel >= this.core.pca.modules.length) channel = this.core.pca.modules.length - 1;
+    var hz = opt.hz != null ? +opt.hz : sig.hz;
+    if (!isFinite(hz) || hz <= 0) hz = 100;
+    var wasOn = sig.on;
+    var changed = !wasOn || channel !== sig.channel || hz !== sig.hz;
+    sig.channel = channel;
+    sig.hz = hz;
+    sig.on = !!opt.on;
+    if (!sig.on) {
+      if (wasOn) sig.gen = (sig.gen || 0) + 1;
+      sig.next = Infinity;
+      return true;
+    }
+    if (changed) {
+      sig.gen = (sig.gen || 0) + 1;
+      if (!wasOn) {
+        sig.level = 0;
+        sig.edges = 0;
+      }
+      sig.next = this.vtime + 1000 / (2 * hz);
+      this.schedulePcaSignal();
+    }
+    return true;
+  };
+  VM.prototype.schedulePcaSignal = function () {
+    var p = this.pca, sig = p.signal;
+    if (!sig || !sig.on) return;
+    var at = sig.next, gen = sig.gen, self = this;
+    this.scheduleEvent(at, function () {
+      if (self.pca.signal.gen !== gen) return;
+      self.pcaSignalEdge(at);
+    });
+  };
+  /* 边沿时刻的计数值：不推进 p.last/p.frac，只按已累计的小数部分
+     估算，保证 servicePca 之后仍会从原位置继续计数。 */
+  VM.prototype.pcaCountAt = function (t) {
+    var s = this.sfr, p = this.pca;
+    var dt = t - p.last;
+    if (dt < 0) dt = 0;
+    var hz = this.pcaClockHz ? this.pcaClockHz() : 0;
+    if (!(hz > 0)) return ((s.CH & 0xFF) << 8) | (s.CL & 0xFF);
+    var ticks = Math.floor(p.frac + dt * hz / 1000);
+    return ((((s.CH & 0xFF) << 8) | (s.CL & 0xFF)) + ticks) & 0xFFFF;
+  };
+  VM.prototype.pcaSignalEdge = function (t) {
+    var p = this.pca, sig = p && p.signal;
+    if (!sig || !sig.on) return;
+    sig.level = sig.level ? 0 : 1;
+    sig.edges++;
+    var pin = this.pcaPin(sig.channel);
+    var m = /^P([0-5])\.([0-7])$/.exec(String(pin || ''));
+    if (m) {
+      this.setInputBit('P' + m[1], +m[2], sig.level, this.pcaCountAt(t));
+    }
+    var half = 1000 / (2 * sig.hz);
+    sig.next = t + half;
+    this.schedulePcaSignal();
+  };
+  VM.prototype.pcaSignalInfo = function () {
+    if (!this.core.pca || !this.pca) return null;
+    var sig = this.pca.signal;
+    return {
+      on: !!sig.on,
+      hz: sig.hz,
+      channel: sig.channel,
+      pin: this.pcaPin(sig.channel),
+      level: sig.level,
+      edges: sig.edges
+    };
+  };
   /* ECI 外部时钟：每个上升沿让 PCA 计数器加 1。这里只把待处理的计数
      记进 p.frac，由下一步 servicePca 统一做比较/重装/中断，避免在
      端口写入路径里直接递归进 ISR。 */
@@ -7917,13 +8038,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     }
     this.pca.eciLast = now;
   };
-  VM.prototype.notePcaEdge = function (port, old, nv) {
+  VM.prototype.notePcaEdge = function (port, old, nv, captureValue) {
     if (!this.core.pca) return;
     var pins = this.pcaPins();
     if (!pins) return;
     var pn = String(port);
     if (pn.charAt(0) !== 'P') pn = 'P' + pn;
     this.notePcaEci(pn, old, nv);
+    if (!(this.sfr.CCON & 0x40)) return;              /* CR=0：捕获不锁存 */
     for (var i = 0; i < this.core.pca.modules.length; i++) {
       var bit = -1;
       for (var b = 0; b < 8; b++) {
@@ -7935,8 +8057,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       var fall = ((old >> bit) & 1) && !((nv >> bit) & 1);
       var rise = !((old >> bit) & 1) && ((nv >> bit) & 1);
       if ((fall && (mode & 0x10)) || (rise && (mode & 0x20))) {
-        this.sfr[m.l] = this.sfr.CL;
-        this.sfr[m.h] = this.sfr.CH;
+        var cap = captureValue != null ? (captureValue & 0xFFFF)
+          : (((this.sfr.CH & 0xFF) << 8) | (this.sfr.CL & 0xFF));
+        this.sfr[m.l] = cap & 0xFF;
+        this.sfr[m.h] = (cap >> 8) & 0xFF;
         this.sfr.CCON |= (1 << i);                /* CCF0~2 */
       }
     }
@@ -12749,27 +12873,34 @@ void main(void)
   },
   {
     id: "stc12-pca-compare",
-    title: "PCA 16 位比较：10 ms 节拍与中断 7",
+    title: "PCA 16 位捕获：实测高电平与周期",
     chapter: "STC12 PCA 捕获/比较",
-    goal: "CMOD=0x00 让 PCA 跑 SYSclk/12=1 MHz，CCAP0 比较值设 10000，每命中一次进 interrupt 7 并把比较值再加 10000，得到稳定 10 ms 节拍；每 10 次打印一次计数值。",
+    goal: "CMOD=0x00 让 PCA 跑 SYSclk/12=1 MHz，CCAPM0=0x31 同时打开 CCP0 的上升沿与下降沿捕获；板级「波形源」从 P1.3 输入 100 Hz 方波，中断 7 里按边沿算出高电平 5000 个计数、周期 10000 个计数。",
     points: [
       "PCA 只有一个 16 位计数器 CH:CL，两个模块共用：CCP0 默认 P1.3，CCP1 默认 P1.4；AUXR1 的 PCA_P4=1 时 ECI/CCP0/CCP1 整组切到 P4.1/P4.2/P4.3。",
       "CMOD 的 CPS 位在 STC12 上和 STC15 不一样：000=SYSclk/12、001=/2、010=T0 溢出、011=ECI、100=/1、101=/4、110=/6、111=/8。CMOD=0x00 → 12 MHz/12=1 MHz，一个计数正好 1 µs。",
-      "比较模式 CCAPM0=0x49：ECOM0(0x40) 允许比较、MAT0(0x08) 命中时置 CCF0、ECCF0(0x01) 允许 CCF0 进中断 7。只写 CCAPM0 不置 CR，计数器不跑，永远等不到命中。",
-      "命中一次只置一次 CCF0，计数器不会停。ISR 里要把 CCAP0 的 16 位比较值加上 10000 重新装载，否则要等计数器从 0 数到 65535 回绕后才会再次命中，节拍会变成约 65.5 ms。",
-      "CCF0 必须软件写 0；CF（CCON.7）是 16 位计数器溢出标志，两者共用中断 7。ISR 里先判断是哪一个，别把 CF 当成比较命中。",
-      "16 位比较值分两个字节写：先写 CCAP0H 再写 CCAP0L。读回时也要按高字节、低字节的顺序拼，单读一个字节只能得到一半。",
-      "捕获模式和比较模式共用 CCAPMn：CAPP0(0x20)/CAPN0(0x10) 选上升沿/下降沿，ECCF0 允许中断；边沿到来时硬件把当前 CH:CL 拷进 CCAP0H:CCAP0L，CCF0 置 1。捕获要求 CCP 引脚上真有外部信号，本实验台没有把信号源接到 CCP0/CCP1，所以这一讲用比较模式做可复现的 10 ms 节拍，捕获只保留寄存器配置方法。",
-      "10 ms 的算法：1 MHz 计数 × 10000 = 10 ms；要 1 ms 就把步长改成 1000，要 100 ms 改成 100000，但别超过 65535，超过就要在 ISR 里分多次累加。"
+      "捕获模式 CCAPM0=0x31：CAPP0(0x20) 选上升沿、CAPN0(0x10) 选下降沿、ECCF0(0x01) 允许 CCF0 进中断 7；不要置 ECOM0(0x40)，那是比较/PWM 才用的位。",
+      "边沿到来时硬件把当时的 CH:CL 锁进 CCAP0H:CCAP0L，并置 CCF0；捕获值在边沿那一刻就固定了，ISR 晚几条指令再读也不会丢精度。读完先清 CCF0，否则下一跳不会再进中断。",
+      "一个引脚要同时认上升沿和下降沿，就在 ISR 里读 P1.3 的当前电平：高电平说明刚发生上升沿，记下起点；低电平说明刚发生下降沿，用本次捕获值减起点得到高电平宽度。",
+      "周期用相邻两个下降沿相减：100 Hz 方波周期 10 ms，1 MHz 计数就是 10000；高电平占一半，所以高电平宽度 5000。这两个数都能直接从 CCAP0H:CCAP0L 的差值算出来，不需要额外定时器。",
+      "CCF0 必须软件写 0；CF（CCON.7）是 16 位计数器溢出标志，两者共用中断 7。ISR 里先判断 CCF0，别把 CF 当成捕获命中。",
+      "16 位捕获值分两个字节读：先读 CCAP0H 再读 CCAP0L，拼成 unsigned int；单读一个字节只能得到一半。",
+      "实验台的 CCP 卡新增「波形源」：选 CCP0/CCP1、100 Hz 或 1 kHz，打开开关就从对应引脚输入方波，不需要飞线。本例默认 CCP0/P1.3、100 Hz，正好落在 16 位捕获范围内。",
+      "1 MHz 计数下，16 位最多量到 65.535 ms；测更慢的信号会溢出回绕，必须降低 PCA 时钟或在 ISR 里累计溢出次数。比较模式 CCAPM0=0x49 仍然保留：ECOM0+MAT0 在 CH:CL 等于比较值时置 CCF0，适合做 10 ms 节拍。"
     ],
     fileName: "main.c · STC12C5A60S2",
     chipId: "stc12c5a60s2",
     check: "stc12-pca-compare",
     code: `#include <REGX52.H>
 
-#define PCA_STEP 10000
-
-unsigned int ticks;
+unsigned int riseAt;
+unsigned int fallAt;
+unsigned int highCnt;
+unsigned int periodCnt;
+unsigned char edges;
+unsigned char haveRise;
+unsigned char haveFall;
+unsigned char printed;
 
 void UartInit(void)
 {
@@ -12796,43 +12927,39 @@ void Puts(char *s)
     }
 }
 
-void PutHex(unsigned char v)
+void PutDigit(unsigned char d)
 {
-    unsigned char h;
-    h = v >> 4;
-    if (h < 10) {
-        PutChar('0' + h);
-    } else {
-        PutChar('A' + h - 10);
-    }
-    h = v & 0x0F;
-    if (h < 10) {
-        PutChar('0' + h);
-    } else {
-        PutChar('A' + h - 10);
-    }
+    PutChar('0' + d);
+}
+
+void PutU16(unsigned int v)
+{
+    PutDigit(v / 10000 % 10);
+    PutDigit(v / 1000 % 10);
+    PutDigit(v / 100 % 10);
+    PutDigit(v / 10 % 10);
+    PutDigit(v % 10);
 }
 
 void PcaISR(void) interrupt 7
 {
-    unsigned char hi;
-    unsigned char lo;
-    unsigned int next;
+    unsigned int now;
 
     if (CCF0) {
         CCF0 = 0;
-        ticks++;
-        hi = CCAP0H;
-        lo = CCAP0L;
-        next = ((unsigned int)hi << 8) | lo;
-        next += PCA_STEP;
-        CCAP0H = next >> 8;
-        CCAP0L = next & 0xFF;
-        if ((ticks % 10) == 0) {
-            Puts("T");
-            PutHex(ticks >> 8);
-            PutHex(ticks & 0xFF);
-            Puts("\\r\\n");
+        now = ((unsigned int)CCAP0H << 8) | CCAP0L;
+        edges++;
+        if (P1 & 0x08) {
+            riseAt = now;
+            haveRise = 1;
+        } else if (haveRise) {
+            highCnt = now - riseAt;
+            if (haveFall) {
+                periodCnt = now - fallAt;
+            }
+            fallAt = now;
+            haveFall = 1;
+            haveRise = 0;
         }
     }
 }
@@ -12840,14 +12967,22 @@ void PcaISR(void) interrupt 7
 void main(void)
 {
     UartInit();
+    P1 |= 0x08;
     CMOD = 0x00;
-    CCAP0H = PCA_STEP >> 8;
-    CCAP0L = PCA_STEP & 0xFF;
-    CCAPM0 = 0x49;
+    CCAPM0 = 0x31;
     EA = 1;
     CR = 1;
-    Puts("PCA 10MS\\r\\n");
+
+    Puts("PCA CAP\\r\\n");
     for (;;) {
+        if (edges >= 20 && printed == 0) {
+            printed = 1;
+            Puts("H ");
+            PutU16(highCnt);
+            Puts(" P ");
+            PutU16(periodCnt);
+            Puts("\\r\\n");
+        }
     }
 }`
   },
@@ -14754,7 +14889,8 @@ void main(void)
 
   /* ---------------- 板载器件：DS1302 时钟 / XPT2046 模数 ---------------- */
   var devState = { pot: 50, ntc: 25, ldr: 500, ext: 2.5, temp: 25, batt: true,
-    adc: [0, 0, 0, 0, 0, 0, 0, 0], spiMode: 'flash' };   /* STC15 片内 ADC 8 路，0~1023；SPI 从机默认 Flash */
+    adc: [0, 0, 0, 0, 0, 0, 0, 0], spiMode: 'flash',
+    pcaSignal: { channel: 0, hz: 100, on: false } };   /* STC15 片内 ADC 8 路，0~1023；SPI 从机默认 Flash */
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -14841,6 +14977,23 @@ void main(void)
     hw.setRtcBattery(devState.batt, vm);
     hw.setSpiMode(devState.spiMode);
     for (var i = 0; i < 8; i++) hw.setAdc(i, devState.adc[i] || 0);
+    applyPcaSignal();
+  }
+  /* 波形源属于虚拟板，不属于某次编译；新建 VM 后按面板设置重新接上 */
+  function applyPcaSignal() {
+    if (vm && vm.setPcaSignal) vm.setPcaSignal(devState.pcaSignal);
+  }
+  function setPcaSignal(channel, hz, on) {
+    var s = devState.pcaSignal;
+    if (channel != null) s.channel = channel | 0;
+    if (hz != null) s.hz = +hz;
+    if (on != null) s.on = !!on;
+    applyPcaSignal();
+    var ch = $('pca-sig-ch'), fr = $('pca-sig-hz'), sw = $('pca-sig-on');
+    if (ch && String(ch.value) !== String(s.channel)) ch.value = String(s.channel);
+    if (fr && String(fr.value) !== String(s.hz)) fr.value = String(s.hz);
+    if (sw && sw.checked !== s.on) sw.checked = s.on;
+    renderDevices();
   }
   function renderDevices() {
     function fmtHz(hz) {
@@ -14922,6 +15075,18 @@ void main(void)
           }
           if (cp.capture || cp.compare) anyCcp = true;
           if (cp.ccf) anyCcf = true;
+        }
+        /* 波形源：开关状态、实际落到的引脚、频率 */
+        var sigEl = $('pca-sig-on'), sigState = $('pca-sig-state'), sigNote = $('pca-sig-note');
+        var sig = vm && vm.pcaSignalInfo ? vm.pcaSignalInfo() : null;
+        if (sigEl && sigEl.checked !== devState.pcaSignal.on) sigEl.checked = devState.pcaSignal.on;
+        if (sigState) sigState.textContent = devState.pcaSignal.on ? '开' : '停';
+        if (sigNote) {
+          if (!devState.pcaSignal.on) sigNote.textContent = '未接波形源 · 打开后从所选 CCP 引脚输入方波';
+          else if (sig && sig.pin) {
+            sigNote.textContent = sig.pin + ' · ' + (sig.hz >= 1000 ? (sig.hz / 1000) + ' kHz' : sig.hz + ' Hz')
+              + (sig.edges ? ' · ' + sig.edges + ' 个边沿' : '');
+          } else sigNote.textContent = '波形源已开，但当前引脚组合无效';
         }
         var co = $('ccp-out');
         if (co) {
@@ -15189,6 +15354,36 @@ void main(void)
         if (!vm || !vm.sfr) return;
         vm.sfr.PCON = (vm.sfr.PCON || 0) & ~0x20;
         log('已手动清 PCON.LVDF；低电压恢复本身不会自动清这个标志。', 'dim');
+        renderDevices();
+      });
+    }
+
+    /* CCP 波形源：通道、频率、开关都直接写进当前 VM，运行中改也立刻生效 */
+    var pcaSigOn = $('pca-sig-on');
+    if (pcaSigOn && pcaSigOn.addEventListener) {
+      pcaSigOn.checked = !!devState.pcaSignal.on;
+      pcaSigOn.addEventListener('change', function () {
+        setPcaSignal(null, null, pcaSigOn.checked);
+        var s = devState.pcaSignal;
+        log(s.on
+          ? '波形源已接上：' + (vm && vm.pcaSignalInfo ? vm.pcaSignalInfo().pin : 'CCP') + ' 输入 '
+            + (s.hz >= 1000 ? (s.hz / 1000) + ' kHz' : s.hz + ' Hz') + ' 方波。'
+          : '波形源已断开，CCP 引脚恢复由程序驱动。', 'dim');
+      });
+    }
+    var pcaSigCh = $('pca-sig-ch');
+    if (pcaSigCh && pcaSigCh.addEventListener) {
+      pcaSigCh.value = String(devState.pcaSignal.channel);
+      pcaSigCh.addEventListener('change', function () {
+        setPcaSignal(+pcaSigCh.value, null, null);
+        renderDevices();
+      });
+    }
+    var pcaSigHz = $('pca-sig-hz');
+    if (pcaSigHz && pcaSigHz.addEventListener) {
+      pcaSigHz.value = String(devState.pcaSignal.hz);
+      pcaSigHz.addEventListener('change', function () {
+        setPcaSignal(null, +pcaSigHz.value, null);
         renderDevices();
       });
     }
@@ -15678,6 +15873,8 @@ void main(void)
     var ls = list[idx];
     lessonCurrentId = ls.id;
     lessonRunPending = '';
+    /* 离开捕获例程时断开波形源，避免它继续顶住别的例程要用的 CCP 引脚 */
+    if (devState.pcaSignal.on && ls.id !== 'stc12-pca-compare') setPcaSignal(null, null, false);
     if (lessonRunTimer) { clearTimeout(lessonRunTimer); lessonRunTimer = 0; }
     var chapter = $('lesson-chapter'), goal = $('lesson-goal');
     var points = $('lesson-points');
@@ -16322,12 +16519,12 @@ void main(void)
     }
     if (!(vm.sfr.CCON & 0x40)) {
       lessonFail('CCON=0x' + lessonHex(vm.sfr.CCON, 2) + '，CR=0：'
-        + 'PCA 计数器没启动，比较永远不会命中；写完 CCAPM0 后要置 CR=1。');
+        + 'PCA 计数器没启动，捕获永远不会锁存；写完 CCAPM0 后要置 CR=1。');
       return;
     }
-    if (vm.sfr.CCAPM0 !== 0x49) {
-      lessonFail('CCAPM0=0x' + lessonHex(vm.sfr.CCAPM0, 2) + '，不是 0x49：'
-        + '需要 ECOM0(0x40)+MAT0(0x08)+ECCF0(0x01)。');
+    if (vm.sfr.CCAPM0 !== 0x31) {
+      lessonFail('CCAPM0=0x' + lessonHex(vm.sfr.CCAPM0, 2) + '，不是 0x31：'
+        + '捕获需要 CAPP0(0x20)+CAPN0(0x10)+ECCF0(0x01)，不要置 ECOM0。');
       return;
     }
     var hz = vm.pcaClockHz ? vm.pcaClockHz() : 0;
@@ -16337,30 +16534,37 @@ void main(void)
       return;
     }
     var snap = vm.pcaSnapshot()[0];
-    if (!snap || !snap.compare || snap.pin !== 'P1.3') {
-      lessonFail('CCP0 没有工作在 P1.3 比较模式：检查 CCAPM0=0x49 和 AUXR1 的 PCA_P4 是否为 0。');
+    if (!snap || !snap.capture || snap.pin !== 'P1.3') {
+      lessonFail('CCP0 没有工作在 P1.3 捕获模式：检查 CCAPM0=0x31 和 AUXR1 的 PCA_P4 是否为 0。');
       return;
     }
-    var t0 = vm.vtime;
-    var k0 = Number(lessonGlobal('ticks')) || 0;
+    /* 例程依赖板级波形源；学生只点「载入并运行」时自动接上，省得先去找开关 */
+    if (!vm.pcaSignalInfo || !vm.pcaSignalInfo().on) setPcaSignal(0, 100, true);
+    var e0 = Number(lessonGlobal('edges')) || 0;
     lessonProbe(ls, [
-      { run: function () { t0 = vm.vtime; k0 = Number(lessonGlobal('ticks')) || 0; },
-        wait: 320, check: function () {
-          var dk = (Number(lessonGlobal('ticks')) || 0) - k0;
-          var dt = vm.vtime - t0;
-          if (dk < 20) {
-            lessonFail('320 ms 里只命中 ' + dk + ' 次：检查 ISR 是否把 CCAP0 加上 10000 重新装载，'
-              + '只清 CCF0 不重装会掉到约 65.5 ms 一次。');
+      { run: function () { e0 = Number(lessonGlobal('edges')) || 0; },
+        wait: 700, check: function () {
+          var de = (Number(lessonGlobal('edges')) || 0) - e0;
+          var hi = Number(lessonGlobal('highCnt'));
+          var per = Number(lessonGlobal('periodCnt'));
+          if (de < 30) {
+            lessonFail('700 ms 里只捕获到 ' + de + ' 个边沿：确认板级「波形源」已打开，'
+              + '通道 CCP0/P1.3、频率 100 Hz，并且 CCAPM0=0x31。');
             return false;
           }
-          var ms = dt / dk;
-          if (Math.abs(ms - 10) > 2.5) {
-            lessonFail('实测节拍 ' + ms.toFixed(1) + ' ms，不是 10 ms：'
-              + '确认 PCA 时钟 1 MHz、步长 10000。');
+          if (!(hi > 4500 && hi < 5500)) {
+            lessonFail('实测高电平 ' + hi + ' 个计数，不是 5000 左右：'
+              + '1 MHz 下 100 Hz 方波的高电平应为 5 ms = 5000 个计数。');
             return false;
           }
-          lessonPass('判定通过：CCP0/P1.3 工作在 16 位比较模式，'
-            + '320 ms 内命中 ' + dk + ' 次，平均 ' + ms.toFixed(1) + ' ms 一次，CCF0 每次都已清。');
+          if (!(per > 9500 && per < 10500)) {
+            lessonFail('实测周期 ' + per + ' 个计数，不是 10000 左右：'
+              + '确认波形源频率是 100 Hz，PCA 时钟是 1 MHz。');
+            return false;
+          }
+          lessonPass('判定通过：CCP0/P1.3 工作在 16 位捕获模式，700 ms 内捕获 ' + de
+            + ' 个边沿；高电平 ' + hi + ' 个计数，周期 ' + per
+            + ' 个计数（1 MHz，即 5 ms / 10 ms）。');
         } }
     ]);
   }
@@ -16843,8 +17047,9 @@ void main(void)
         }, function () { checkStc12Lvd(ls); }, 2600);
         break;
       case 'stc12-pca-compare':
+        setPcaSignal(0, 100, true);
         lessonWaitFor(ls, function () {
-          return (Number(lessonGlobal('ticks')) || 0) >= 3;
+          return (Number(lessonGlobal('edges')) || 0) >= 3;
         }, function () { checkStc12PcaCompare(ls); }, 3000);
         break;
       case 'stc12-clkout-fe':

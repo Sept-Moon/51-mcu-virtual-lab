@@ -831,7 +831,8 @@
 
   /* ---------------- 板载器件：DS1302 时钟 / XPT2046 模数 ---------------- */
   var devState = { pot: 50, ntc: 25, ldr: 500, ext: 2.5, temp: 25, batt: true,
-    adc: [0, 0, 0, 0, 0, 0, 0, 0], spiMode: 'flash' };   /* STC15 片内 ADC 8 路，0~1023；SPI 从机默认 Flash */
+    adc: [0, 0, 0, 0, 0, 0, 0, 0], spiMode: 'flash',
+    pcaSignal: { channel: 0, hz: 100, on: false } };   /* STC15 片内 ADC 8 路，0~1023；SPI 从机默认 Flash */
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -918,6 +919,23 @@
     hw.setRtcBattery(devState.batt, vm);
     hw.setSpiMode(devState.spiMode);
     for (var i = 0; i < 8; i++) hw.setAdc(i, devState.adc[i] || 0);
+    applyPcaSignal();
+  }
+  /* 波形源属于虚拟板，不属于某次编译；新建 VM 后按面板设置重新接上 */
+  function applyPcaSignal() {
+    if (vm && vm.setPcaSignal) vm.setPcaSignal(devState.pcaSignal);
+  }
+  function setPcaSignal(channel, hz, on) {
+    var s = devState.pcaSignal;
+    if (channel != null) s.channel = channel | 0;
+    if (hz != null) s.hz = +hz;
+    if (on != null) s.on = !!on;
+    applyPcaSignal();
+    var ch = $('pca-sig-ch'), fr = $('pca-sig-hz'), sw = $('pca-sig-on');
+    if (ch && String(ch.value) !== String(s.channel)) ch.value = String(s.channel);
+    if (fr && String(fr.value) !== String(s.hz)) fr.value = String(s.hz);
+    if (sw && sw.checked !== s.on) sw.checked = s.on;
+    renderDevices();
   }
   function renderDevices() {
     function fmtHz(hz) {
@@ -999,6 +1017,18 @@
           }
           if (cp.capture || cp.compare) anyCcp = true;
           if (cp.ccf) anyCcf = true;
+        }
+        /* 波形源：开关状态、实际落到的引脚、频率 */
+        var sigEl = $('pca-sig-on'), sigState = $('pca-sig-state'), sigNote = $('pca-sig-note');
+        var sig = vm && vm.pcaSignalInfo ? vm.pcaSignalInfo() : null;
+        if (sigEl && sigEl.checked !== devState.pcaSignal.on) sigEl.checked = devState.pcaSignal.on;
+        if (sigState) sigState.textContent = devState.pcaSignal.on ? '开' : '停';
+        if (sigNote) {
+          if (!devState.pcaSignal.on) sigNote.textContent = '未接波形源 · 打开后从所选 CCP 引脚输入方波';
+          else if (sig && sig.pin) {
+            sigNote.textContent = sig.pin + ' · ' + (sig.hz >= 1000 ? (sig.hz / 1000) + ' kHz' : sig.hz + ' Hz')
+              + (sig.edges ? ' · ' + sig.edges + ' 个边沿' : '');
+          } else sigNote.textContent = '波形源已开，但当前引脚组合无效';
         }
         var co = $('ccp-out');
         if (co) {
@@ -1266,6 +1296,36 @@
         if (!vm || !vm.sfr) return;
         vm.sfr.PCON = (vm.sfr.PCON || 0) & ~0x20;
         log('已手动清 PCON.LVDF；低电压恢复本身不会自动清这个标志。', 'dim');
+        renderDevices();
+      });
+    }
+
+    /* CCP 波形源：通道、频率、开关都直接写进当前 VM，运行中改也立刻生效 */
+    var pcaSigOn = $('pca-sig-on');
+    if (pcaSigOn && pcaSigOn.addEventListener) {
+      pcaSigOn.checked = !!devState.pcaSignal.on;
+      pcaSigOn.addEventListener('change', function () {
+        setPcaSignal(null, null, pcaSigOn.checked);
+        var s = devState.pcaSignal;
+        log(s.on
+          ? '波形源已接上：' + (vm && vm.pcaSignalInfo ? vm.pcaSignalInfo().pin : 'CCP') + ' 输入 '
+            + (s.hz >= 1000 ? (s.hz / 1000) + ' kHz' : s.hz + ' Hz') + ' 方波。'
+          : '波形源已断开，CCP 引脚恢复由程序驱动。', 'dim');
+      });
+    }
+    var pcaSigCh = $('pca-sig-ch');
+    if (pcaSigCh && pcaSigCh.addEventListener) {
+      pcaSigCh.value = String(devState.pcaSignal.channel);
+      pcaSigCh.addEventListener('change', function () {
+        setPcaSignal(+pcaSigCh.value, null, null);
+        renderDevices();
+      });
+    }
+    var pcaSigHz = $('pca-sig-hz');
+    if (pcaSigHz && pcaSigHz.addEventListener) {
+      pcaSigHz.value = String(devState.pcaSignal.hz);
+      pcaSigHz.addEventListener('change', function () {
+        setPcaSignal(null, +pcaSigHz.value, null);
         renderDevices();
       });
     }
@@ -1755,6 +1815,8 @@
     var ls = list[idx];
     lessonCurrentId = ls.id;
     lessonRunPending = '';
+    /* 离开捕获例程时断开波形源，避免它继续顶住别的例程要用的 CCP 引脚 */
+    if (devState.pcaSignal.on && ls.id !== 'stc12-pca-compare') setPcaSignal(null, null, false);
     if (lessonRunTimer) { clearTimeout(lessonRunTimer); lessonRunTimer = 0; }
     var chapter = $('lesson-chapter'), goal = $('lesson-goal');
     var points = $('lesson-points');
@@ -2399,12 +2461,12 @@
     }
     if (!(vm.sfr.CCON & 0x40)) {
       lessonFail('CCON=0x' + lessonHex(vm.sfr.CCON, 2) + '，CR=0：'
-        + 'PCA 计数器没启动，比较永远不会命中；写完 CCAPM0 后要置 CR=1。');
+        + 'PCA 计数器没启动，捕获永远不会锁存；写完 CCAPM0 后要置 CR=1。');
       return;
     }
-    if (vm.sfr.CCAPM0 !== 0x49) {
-      lessonFail('CCAPM0=0x' + lessonHex(vm.sfr.CCAPM0, 2) + '，不是 0x49：'
-        + '需要 ECOM0(0x40)+MAT0(0x08)+ECCF0(0x01)。');
+    if (vm.sfr.CCAPM0 !== 0x31) {
+      lessonFail('CCAPM0=0x' + lessonHex(vm.sfr.CCAPM0, 2) + '，不是 0x31：'
+        + '捕获需要 CAPP0(0x20)+CAPN0(0x10)+ECCF0(0x01)，不要置 ECOM0。');
       return;
     }
     var hz = vm.pcaClockHz ? vm.pcaClockHz() : 0;
@@ -2414,30 +2476,37 @@
       return;
     }
     var snap = vm.pcaSnapshot()[0];
-    if (!snap || !snap.compare || snap.pin !== 'P1.3') {
-      lessonFail('CCP0 没有工作在 P1.3 比较模式：检查 CCAPM0=0x49 和 AUXR1 的 PCA_P4 是否为 0。');
+    if (!snap || !snap.capture || snap.pin !== 'P1.3') {
+      lessonFail('CCP0 没有工作在 P1.3 捕获模式：检查 CCAPM0=0x31 和 AUXR1 的 PCA_P4 是否为 0。');
       return;
     }
-    var t0 = vm.vtime;
-    var k0 = Number(lessonGlobal('ticks')) || 0;
+    /* 例程依赖板级波形源；学生只点「载入并运行」时自动接上，省得先去找开关 */
+    if (!vm.pcaSignalInfo || !vm.pcaSignalInfo().on) setPcaSignal(0, 100, true);
+    var e0 = Number(lessonGlobal('edges')) || 0;
     lessonProbe(ls, [
-      { run: function () { t0 = vm.vtime; k0 = Number(lessonGlobal('ticks')) || 0; },
-        wait: 320, check: function () {
-          var dk = (Number(lessonGlobal('ticks')) || 0) - k0;
-          var dt = vm.vtime - t0;
-          if (dk < 20) {
-            lessonFail('320 ms 里只命中 ' + dk + ' 次：检查 ISR 是否把 CCAP0 加上 10000 重新装载，'
-              + '只清 CCF0 不重装会掉到约 65.5 ms 一次。');
+      { run: function () { e0 = Number(lessonGlobal('edges')) || 0; },
+        wait: 700, check: function () {
+          var de = (Number(lessonGlobal('edges')) || 0) - e0;
+          var hi = Number(lessonGlobal('highCnt'));
+          var per = Number(lessonGlobal('periodCnt'));
+          if (de < 30) {
+            lessonFail('700 ms 里只捕获到 ' + de + ' 个边沿：确认板级「波形源」已打开，'
+              + '通道 CCP0/P1.3、频率 100 Hz，并且 CCAPM0=0x31。');
             return false;
           }
-          var ms = dt / dk;
-          if (Math.abs(ms - 10) > 2.5) {
-            lessonFail('实测节拍 ' + ms.toFixed(1) + ' ms，不是 10 ms：'
-              + '确认 PCA 时钟 1 MHz、步长 10000。');
+          if (!(hi > 4500 && hi < 5500)) {
+            lessonFail('实测高电平 ' + hi + ' 个计数，不是 5000 左右：'
+              + '1 MHz 下 100 Hz 方波的高电平应为 5 ms = 5000 个计数。');
             return false;
           }
-          lessonPass('判定通过：CCP0/P1.3 工作在 16 位比较模式，'
-            + '320 ms 内命中 ' + dk + ' 次，平均 ' + ms.toFixed(1) + ' ms 一次，CCF0 每次都已清。');
+          if (!(per > 9500 && per < 10500)) {
+            lessonFail('实测周期 ' + per + ' 个计数，不是 10000 左右：'
+              + '确认波形源频率是 100 Hz，PCA 时钟是 1 MHz。');
+            return false;
+          }
+          lessonPass('判定通过：CCP0/P1.3 工作在 16 位捕获模式，700 ms 内捕获 ' + de
+            + ' 个边沿；高电平 ' + hi + ' 个计数，周期 ' + per
+            + ' 个计数（1 MHz，即 5 ms / 10 ms）。');
         } }
     ]);
   }
@@ -2920,8 +2989,9 @@
         }, function () { checkStc12Lvd(ls); }, 2600);
         break;
       case 'stc12-pca-compare':
+        setPcaSignal(0, 100, true);
         lessonWaitFor(ls, function () {
-          return (Number(lessonGlobal('ticks')) || 0) >= 3;
+          return (Number(lessonGlobal('edges')) || 0) >= 3;
         }, function () { checkStc12PcaCompare(ls); }, 3000);
         break;
       case 'stc12-clkout-fe':

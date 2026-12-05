@@ -2488,6 +2488,27 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dev-ccp-row > b:last-child { text-align: right; }
+/* CCP 波形源：通道 + 频率 + 开关，挤在一行里，窄侧栏也不换行 */
+.pca-sig-row { gap: 6px; margin: 6px 0 2px; }
+.pca-sig-label {
+  flex: none; width: 34px; font: 11px var(--mono); letter-spacing: .02em;
+  color: rgba(var(--fg-rgb), .76); white-space: nowrap;
+}
+.pca-sig-row select {
+  flex: 1 1 0; min-width: 0; height: 24px; padding: 0 18px 0 6px;
+  border: 1px solid var(--line-soft); border-radius: 6px;
+  background-color: var(--panel); color: var(--ink);
+  font: 10.5px var(--mono); appearance: none;
+  font-variant-numeric: tabular-nums;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--faint) 50%),
+    linear-gradient(135deg, var(--faint) 50%, transparent 50%);
+  background-position: calc(100% - 10px) 9px, calc(100% - 7px) 9px;
+  background-size: 3px 3px, 3px 3px; background-repeat: no-repeat;
+}
+.pca-sig-row select:hover { border-color: rgba(var(--fg-rgb), .16); }
+.pca-sig-row select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pca-sig-row .dev-switch { flex: none; gap: 4px; font: 10.5px var(--mono); }
 .dev-pin {
   display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px;
   margin: 5px 0; font: 11px var(--mono); letter-spacing: .02em; color: rgba(var(--fg-rgb), .76);

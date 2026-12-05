@@ -164,6 +164,72 @@ async function loadCode(page, src) {
     ok(bad.pwmPin === '无效' && bad.ccpPin === '无效', 'P_SW1=11 时两张卡都显示引脚无效');
     ok(bad.pwmOut === '停', 'P_SW1=11 时 PWM 停止输出');
 
+    /* 波形源：不写翻转代码，只靠板级输入也要能捕获；通道/频率/开关同步 */
+    await loadCode(page, [
+      '#include <REGX52.H>',
+      'void main() {',
+      '  P1 = 0xFF; CMOD = 0x00; CCAPM0 = 0x30;',
+      '  CR = 1;',
+      '  while (1) { }',
+      '}'
+    ].join('\n'));
+    const sigOff = await page.evaluate(() => ({
+      state: document.getElementById('pca-sig-state').textContent,
+      note: document.getElementById('pca-sig-note').textContent
+    }));
+    ok(sigOff.state === '停' && sigOff.note.indexOf('未接波形源') >= 0,
+      '波形源默认关闭，实际 ' + sigOff.state + ' / ' + sigOff.note);
+
+    await page.evaluate(() => {
+      const ch = document.getElementById('pca-sig-ch');
+      ch.value = '0';
+      ch.dispatchEvent(new Event('change', { bubbles: true }));
+      const hz = document.getElementById('pca-sig-hz');
+      hz.value = '100';
+      hz.dispatchEvent(new Event('change', { bubbles: true }));
+      const on = document.getElementById('pca-sig-on');
+      on.checked = true;
+      on.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await sleep(180);
+    const sigOn = await page.evaluate(() => ({
+      state: document.getElementById('pca-sig-state').textContent,
+      note: document.getElementById('pca-sig-note').textContent,
+      mode: document.getElementById('ccp-m0').textContent,
+      value: document.getElementById('ccp-v0').textContent,
+      out: document.getElementById('ccp-out').textContent
+    }));
+    ok(sigOn.state === '开' && sigOn.note.indexOf('P1.1') >= 0 && sigOn.note.indexOf('100 Hz') >= 0,
+      '打开后显示 P1.1 · 100 Hz，实际 ' + sigOn.note);
+    ok(sigOn.mode === '捕获' && /^0x[0-9A-F]{4}$/.test(sigOn.value) && sigOn.out === 'CCF',
+      '只靠波形源也能捕获到边沿，实际 ' + sigOn.mode + ' ' + sigOn.value + ' ' + sigOn.out);
+
+    await page.evaluate(() => {
+      const ch = document.getElementById('pca-sig-ch');
+      ch.value = '1';
+      ch.dispatchEvent(new Event('change', { bubbles: true }));
+      const hz = document.getElementById('pca-sig-hz');
+      hz.value = '1000';
+      hz.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await sleep(120);
+    const sigCh1 = await page.evaluate(() => document.getElementById('pca-sig-note').textContent);
+    ok(sigCh1.indexOf('P1.0') >= 0 && sigCh1.indexOf('1 kHz') >= 0,
+      '通道切到 CCP1、频率切到 1 kHz 后提示同步，实际 ' + sigCh1);
+
+    await page.evaluate(() => {
+      const on = document.getElementById('pca-sig-on');
+      on.checked = false;
+      on.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await sleep(80);
+    const sigBack = await page.evaluate(() => ({
+      state: document.getElementById('pca-sig-state').textContent,
+      note: document.getElementById('pca-sig-note').textContent
+    }));
+    ok(sigBack.state === '停' && sigBack.note.indexOf('未接波形源') >= 0,
+      '关掉后恢复未接状态，实际 ' + sigBack.state + ' / ' + sigBack.note);
+
     /* 390 宽：新增 CCP 卡不能把页面撑出横向滚动 */
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);
