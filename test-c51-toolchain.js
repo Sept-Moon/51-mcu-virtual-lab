@@ -21,7 +21,9 @@ function ok(cond, msg) {
 
 (async function main() {
   const tool = TOOL.findC51();
-  ok(!!tool && fs.existsSync(tool.exe), '找到本机编译器：' + (tool ? tool.exe : '未安装'));
+  /* 本机没装编译器（CI 的 Linux 机器就没有）不算失败：下面只跑“未安装”分支 */
+  if (tool) ok(fs.existsSync(tool.exe), '找到本机编译器：' + tool.exe);
+  else console.log('SKIP  本机没装 C51 编译器，只跑“未安装”分支');
 
   const missing = await TOOL.compileFiles([{ path: 'main.c', content: 'void main(){}' }],
     { env: { PATH: 'C:\\nowhere' }, tool: null });
