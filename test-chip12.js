@@ -385,6 +385,44 @@ const adcSrc = [
     'EPC0H=1、CCAP0H=0 时 9 位 PWM 输出常低，实际 '
     + (pwm9.seen[0] ? (pwm9.seen[0].duty * 100).toFixed(1) + '%' : '-'));
 
+  /* 9 位 PWM 逐拍翻转引脚：比较值 0x40 -> 高电平占 75% */
+  {
+    const edges = [];
+    const hw = {
+      onPortWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {},
+      setPwm() {}
+    };
+    const vm = new C51.VM([
+      '#include <REGX52.H>',
+      'void main() {',
+      '  CMOD = 0x00; PCA_PWM0 = 0x00;',
+      '  CCAP0L = 0x40; CCAP0H = 0x40;',
+      '  CCAPM0 = 0x42; CR = 1;',
+      '  while (1) { }',
+      '}'
+    ].join('\n'), hw, null, CHIP);
+    /* 端口变化在 setPortValue 里通知，这里直接挂到 vm 上抓 P1.3 边沿。 */
+    const orig = vm.setPortValue.bind(vm);
+    vm.setPortValue = function (port, nv) {
+      const old = this.portValue(port);
+      orig(port, nv);
+      if (port === 'P1' && (((old >> 3) & 1) !== ((nv >> 3) & 1))) {
+        edges.push({ t: this.vtime, level: (nv >> 3) & 1 });
+      }
+    };
+    while (vm.vtime < 12 && !vm.error) vm.pump(1, 0.02);
+    let hi = 0, all = 0;
+    for (let i = 1; i < edges.length; i++) {
+      const dt = edges[i].t - edges[i - 1].t;
+      all += dt;
+      if (edges[i - 1].level === 1) hi += dt;
+    }
+    const ratio = all > 0 ? hi / all : NaN;
+    ok(edges.length >= 60, 'STC12 9 位 PWM 在 P1.3 上逐拍翻转，12ms 内 ' + edges.length + ' 次边沿');
+    ok(Math.abs(ratio - 0.75) < 0.05, 'EPC0L=0、CCAP0L=0x40 时高电平约占 75%，实际 '
+      + (ratio * 100).toFixed(1) + '%');
+  }
+
   const cap = paoPwm12([
     '#include <REGX52.H>',
     'void main() { CMOD = 0x00; CCAPM0 = 0x31; CR = 1; while (1) { } }'

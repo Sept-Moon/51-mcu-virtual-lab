@@ -412,7 +412,31 @@ if (s29) {
     'FE 与 RI 都已清 0，实际 SCON=0x' + v29.sfr.SCON.toString(16).toUpperCase());
 }
 
-/* 讲义数据：字段完整、不再带题目，三颗芯片都有课 */
+const s30 = window.LESSONS.filter(x => x.id === 'stc8-spi-uart2')[0];
+ok(!!s30 && s30.chipId === 'stc8a8k64s4a12', '讲义里存在 stc8-spi-uart2，芯片为 STC8A8K64S4A12');
+ok(!!s30 && s30.code.indexOf('(P_SW1 & 0xF3) | 0x0C') >= 0, '第 30 讲用读-改-写把 P_SW1 的 bit3:2 置成 11');
+ok(!!s30 && /S2CON\s*=\s*0x50/.test(s30.code) && /T2L\s*=\s*0xE6/.test(s30.code),
+  '第 30 讲写 S2CON=0x50、T2 重装 0xFFE6');
+if (s30) {
+  const hw30 = C51HW.createHardware();
+  if (hw30.spiClear) hw30.spiClear();
+  const v30 = bootChip(s30.code, hw30, 'stc8a8k64s4a12', 60);
+  ok(!v30.error, '第 30 讲例程无运行错误' + (v30.error ? '：' + v30.error : ''));
+  ok(v30.serial2.indexOf('SPI+U2') >= 0, '串口2 打印启动行 SPI+U2，实际 ' + JSON.stringify(v30.serial2));
+  ok(v30.serial2.indexOf('ID EF 40 18') >= 0, '串口2 打印 JEDEC ID EF 40 18，实际 ' + JSON.stringify(v30.serial2));
+  const p30 = v30.spiPins();
+  ok(!!p30 && p30.ss === 'P3.5' && p30.mosi === 'P3.4' && p30.miso === 'P3.3' && p30.sclk === 'P3.2',
+    'P_SW1=11 时 SPI 走 P3.5/P3.4/P3.3/P3.2，实际 ' + JSON.stringify(p30));
+  ok(Math.abs(v30.serial2Baud() - 115384.6) < 1, '串口2 波特率约 115385 bps，实际 ' + Math.round(v30.serial2Baud()));
+  ok(v30.uart2Pins().join(',') === 'P1.0,P1.1', '串口2 仍在默认 P1.0/P1.1');
+  ok(v30.spi && v30.spi.transfers === 4, 'SPI 共交换 4 次，实际 ' + (v30.spi ? v30.spi.transfers : 0));
+  v30.receive2(0x41);
+  pump(v30, 4);
+  ok(v30.serial2.indexOf('[A]') >= 0, '串口2 收到 0x41 后回显 [A]，实际 ' + JSON.stringify(v30.serial2));
+  ok(!(v30.sfr.S2CON & 0x01), '读走 S2BUF 后 S2RI 已清 0');
+}
+
+/* 讲义数据：字段完整、不再带题目，四颗芯片都有课 */
 const missing = [];
 window.LESSONS.forEach(ls => {
   ['id', 'title', 'chapter', 'goal', 'fileName', 'chipId', 'check'].forEach(k => {
@@ -425,7 +449,7 @@ ok(missing.length === 0, window.LESSONS.length + ' 讲字段完整' + (missing.l
 ok(window.LESSONS.every(ls => !('quiz' in ls)), '讲义数据不再包含题目字段');
 
 const lessonChips = Array.from(new Set(window.LESSONS.map(ls => ls.chipId)));
-ok(lessonChips.length === 3, '讲义覆盖 3 颗芯片：' + lessonChips.join(' / '));
+ok(lessonChips.length === 4, '讲义覆盖 4 颗芯片：' + lessonChips.join(' / '));
 
 const titles = window.LESSONS.map(ls => ls.title);
 ok(new Set(titles).size === titles.length, '讲义标题没有重复（' + titles.length + ' 讲）');

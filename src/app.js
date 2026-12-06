@@ -1041,7 +1041,13 @@
         }
         var adcChannels = chipExt.adc ? (chipExt.adc.channels || 8) : 0;
         var adcPins = chipExt.adc && Array.isArray(chipExt.adc.pins) ? chipExt.adc.pins : [];
-        var adcPinLabel = function (i) { return adcPins[i] || 'P1.' + i; };
+        var adcRefCh = chipExt.adc && chipExt.adc.internalRefCh != null ? chipExt.adc.internalRefCh : -1;
+        var adcRefMv = chipExt.adc && chipExt.adc.internalRefMillivolt ? chipExt.adc.internalRefMillivolt : 0;
+        var adcRefText = adcRefMv ? (adcRefMv / 1000).toFixed(3) + 'V' : '';
+        var adcPinLabel = function (i) {
+          if (i === adcRefCh) return '内部 ' + adcRefText;
+          return adcPins[i] || 'P1.' + i;
+        };
         var adcBits = chipExt.adc ? (chipExt.adc.bits || 10) : 10;
         var adcMax = (1 << adcBits) - 1;
         for (var ai = 0; ai < 16; ai++) {
@@ -1053,17 +1059,33 @@
           if (!adcVisible) continue;
           var adcSpan = adcRow ? adcRow.querySelector('span') : null;
           var adcOut = $('adc-' + ai + '-v');
+          var adcInner = ai === adcRefCh;
           if (adcSpan) adcSpan.textContent = adcPinLabel(ai);
           adcEl.max = adcMax;
+          if (adcInner) {
+            /* 通道 15 是片内基准，不给滑杆；直接显示换算出来的码值。 */
+            var refRaw = vm && vm.adcRawOf ? vm.adcRawOf(ai) : Math.round(adcRefMv * adcMax / 5000);
+            adcEl.disabled = true;
+            adcEl.value = refRaw;
+            if (adcRow) adcRow.classList.add('is-fixed');
+            if (adcOut) adcOut.textContent = refRaw;
+            continue;
+          }
+          adcEl.disabled = false;
+          if (adcRow) adcRow.classList.remove('is-fixed');
           if (+devState.adc[ai] > adcMax) devState.adc[ai] = adcMax;
           adcEl.value = devState.adc[ai] || 0;
           if (adcOut) adcOut.textContent = devState.adc[ai] || 0;
         }
         var adcNote = $('adc-note');
         if (adcNote) {
-          adcNote.textContent = adcBits === 12
-            ? '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 1.344V'
-            : '10 位 · 与矩阵键盘共用 P1';
+          if (adcBits === 12) {
+            var adcRefRaw = vm && vm.adcRawOf ? vm.adcRawOf(adcRefCh) : 0;
+            adcNote.textContent = '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 '
+              + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '');
+          } else {
+            adcNote.textContent = '10 位 · 与矩阵键盘共用 P1';
+          }
         }
         var ao = $('adc-out');
         if (ao) ao.textContent = adcPinLabel(0) + ' · ' + (devState.adc[0] || 0);
@@ -2591,6 +2613,71 @@
     ]);
   }
 
+  /* 第 30 讲：STC8 的 SPI 第 4 组引脚 + 串口2 的 T2 波特率，一次把两个外设一起验 */
+  function checkStc8SpiUart2(ls) {
+    if (!vm || !vm.sfr || !vm.spiPins) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    if (!(vm.sfr.SPCTL & 0x40)) {
+      lessonFail('SPCTL=0x' + lessonHex(vm.sfr.SPCTL, 2) + '，SPEN=0：'
+        + '先写 SPCTL = 0xD0 打开 SPI。');
+      return;
+    }
+    if (!(vm.sfr.SPCTL & 0x10)) {
+      lessonFail('SPCTL=0x' + lessonHex(vm.sfr.SPCTL, 2) + '，MSTR=0：'
+        + '本讲要主机模式，bit4 必须是 1。');
+      return;
+    }
+    var pins = vm.spiPins();
+    if (!pins || pins.ss !== 'P3.5' || pins.sclk !== 'P3.2') {
+      lessonFail('SPI 现在接在 ' + (pins ? [pins.ss, pins.mosi, pins.miso, pins.sclk].join('/') : '无效组合')
+        + '：P_SW1 的 bit3:2 要读-改-写为 11（(P_SW1 & 0xF3) | 0x0C）。');
+      return;
+    }
+    var u2 = vm.uart2Pins ? vm.uart2Pins() : null;
+    if (!u2 || u2.join(',') !== 'P1.0,P1.1') {
+      lessonFail('串口2 引脚是 ' + (u2 ? u2.join('/') : '未知') + '，不是 P1.0/P1.1：'
+        + 'P_SW2 的 bit0 保持 0 才留在默认组。');
+      return;
+    }
+    var baud = vm.serial2Baud ? vm.serial2Baud() : 0;
+    if (!(baud > 110000 && baud < 120000)) {
+      lessonFail('串口2 波特率 ' + Math.round(baud) + ' bps，不是约 115385：'
+        + 'T2 重装 0xFFE6 + AUXR 的 bit2(T2x12) 与 bit4(T2R) 都要置 1。');
+      return;
+    }
+    var out = lessonSerial2();
+    if (out.indexOf('SPI+U2') < 0) {
+      lessonFail('没等到串口2 的启动行 SPI+U2：检查 S2CON=0x50、T2 重装 0xFFE6、AUXR|=0x14。');
+      return;
+    }
+    if (out.indexOf('ID EF 40 18') < 0) {
+      if (hw && hw.spi && hw.spi.mode === 'loop') {
+        lessonFail('读到的不是 Flash ID：板级 SPI 卡在「回环」模式，0x9F 会原样送回。');
+      } else {
+        lessonFail('没读到 EF 40 18：先发 0x9F，再连发 3 个空字节，每个字节都等 SPIF 并写 SPSTAT=0xC0。');
+      }
+      return;
+    }
+    if (!vm.spi || vm.spi.transfers < 4) {
+      lessonFail('SPI 只交换了 ' + (vm.spi ? vm.spi.transfers : 0) + ' 次：读 ID 需要 1 + 3 = 4 次。');
+      return;
+    }
+    lessonSteps(ls, [
+      { send: 0x41, wait: 260 },
+      { check: function () {
+          var t = lessonSerial2();
+          if (t.indexOf('[A]') < 0) {
+            lessonFail('往串口2 发 0x41 后没有回显 [A]：读 S2BUF 后要写 S2CON &= ~0x01 清 S2RI。');
+            return;
+          }
+          lessonPass('判定通过：SPI 在 P3.5/P3.4/P3.3/P3.2 主机 3 MHz 下读回 JEDEC EF 40 18；'
+            + '串口2 用 T2 的 115385 bps 打印 ID，并回显 [A]。');
+        } }
+    ]);
+  }
+
   /* ---- 89C52 主线四讲 ---- */
   function checkLessonLedOn() {
     var p2 = vm && vm.ports ? vm.ports.P2 : 0xFF;
@@ -3030,6 +3117,11 @@
         lessonWaitFor(ls, function () {
           return lessonSerial().indexOf('CLK') >= 0;
         }, function () { checkStc12ClkFe(ls); }, 2600);
+        break;
+      case 'stc8-spi-uart2':
+        lessonWaitFor(ls, function () {
+          return lessonSerial2().indexOf('ID ') >= 0;
+        }, function () { checkStc8SpiUart2(ls); }, 3000);
         break;
       default:
         lessonPass('已载入并开始运行。');
@@ -9158,8 +9250,8 @@
   }
   /* FE 不是串口输出，单独刷新；帧循环里串口标签打开时每帧调用都只是改一两个字符 */
   function updateSerialFe() {
-    var feWrap = $('serial-fe-wrap'), feState = $('serial-fe-state');
-    if (!feWrap && !feState) return;
+    var feWrap = $('serial-fe-wrap'), feState = $('serial-fe-state'), pins = $('serial-pins');
+    if (!feWrap && !feState && !pins) return;
     var feSupported = !!(vm && vm.core && vm.core.uart1Fe);
     if (feWrap) feWrap.hidden = !feSupported;
     if (feState) {
@@ -9170,6 +9262,15 @@
         var text = (smod0 ? 'FE ' + (fe ? '1' : '0') : 'FE 隐藏')
           + (vm.uart1FePending ? ' · 待显示' : '');
         if (feState.textContent !== text) feState.textContent = text;
+      }
+    }
+    /* 只在引脚可切换的芯片上显示（当前是 STC8 的 P_SW1.B7:B6 四组） */
+    if (pins) {
+      var up = vm && vm.uart1Pins ? vm.uart1Pins() : null;
+      pins.hidden = !up;
+      if (up) {
+        var ptext = 'RxD ' + up.rxd + ' · TxD ' + up.txd;
+        if (pins.textContent !== ptext) pins.textContent = ptext;
       }
     }
   }

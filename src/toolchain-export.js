@@ -100,12 +100,13 @@
       compatInclude: 'STC8A8K64S4A12.H',
       c51Header: true,
       keilHint: '工程器件已设为 `STC8A8K64S4A12`（64 KB Flash、8 KB XRAM、256 B IRAM、12 MHz）。'
-        + '包内 `include/STC8A8K64S4A12.H` 提供 P0～P7、端口模式、T0/T1/T2、UART1、ADC、PCA/CCP/PWM、'
+        + '包内 `include/STC8A8K64S4A12.H` 提供 P0～P7、端口模式、T0/T1/T2、UART1/UART2、SPI、ADC、PCA/CCP/PWM、'
         + '`AUXR`/`IE2`/`AUXINTIF` 等常用 SFR 与位名；`include/REGX52.H` 只是转到这个头的垫片。'
         + '如果目标 IDE 仍提示找不到器件，先安装对应器件支持包，或在 Device 里选同系列型号；'
         + '若编译报 `C318`，把包内 `include` 目录加入 `Include Paths`。',
       sdccHint: 'SDCC 包附带 `include/STC8A8K64S4A12.H`，按芯片资料中的寄存器地址表提供 STC8 扩展 SFR'
-        + '（`P4`～`P7`、`P0M0/P0M1`～`P7M0/P7M1`、`AUXR`、`AUXR2`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L`、ADC 与 PCA 等）'
+        + '（`P4`～`P7`、`P0M0/P0M1`～`P7M0/P7M1`、`AUXR`、`AUXR2`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L`、'
+        + '`S2CON/S2BUF`、`SPCTL/SPSTAT/SPDAT`、ADC 与 PCA 等）'
         + '和 `P00`～`P77` 位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC8A8K64S4A12.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
     }
@@ -135,7 +136,8 @@
     ['P0', 0x80], ['SP', 0x81], ['DPL', 0x82], ['DPH', 0x83], ['PCON', 0x87],
     ['TCON', 0x88], ['TMOD', 0x89], ['TL0', 0x8A], ['TL1', 0x8B], ['TH0', 0x8C], ['TH1', 0x8D],
     ['AUXR', 0x8E], ['INTCLKO', 0x8F], ['P1', 0x90], ['AUXR2', 0x97],
-    ['SCON', 0x98], ['SBUF', 0x99], ['P2', 0xA0], ['P_SW1', 0xA2], ['IE', 0xA8],
+    ['SCON', 0x98], ['SBUF', 0x99], ['S2CON', 0x9A], ['S2BUF', 0x9B],
+    ['P2', 0xA0], ['P_SW1', 0xA2], ['IE', 0xA8],
     ['SADDR', 0xA9], ['IE2', 0xAF], ['P3', 0xB0], ['IP', 0xB8], ['IP2', 0xB5],
     ['IP2H', 0xB6], ['IPH', 0xB7], ['SADEN', 0xB9], ['P_SW2', 0xBA],
     ['P4', 0xC0], ['WDT_CONTR', 0xC1], ['P5', 0xC8], ['T2H', 0xD6], ['T2L', 0xD7],
@@ -147,6 +149,7 @@
     ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
     ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
     ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5],
+    ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
     ['P0M1', 0x93], ['P0M0', 0x94], ['P1M1', 0x91], ['P1M0', 0x92],
     ['P2M1', 0x95], ['P2M0', 0x96], ['P3M1', 0xB1], ['P3M0', 0xB2],
     ['P4M1', 0xB3], ['P4M0', 0xB4], ['P5M1', 0xC9], ['P5M0', 0xCA],
@@ -172,14 +175,14 @@
   var STC8_C51_MACROS = [
     ['T0x12', '0x80'], ['T1x12', '0x40'], ['UART_M0x6', '0x20'],
     ['T2R', '0x10'], ['T2_CT', '0x08'], ['T2x12', '0x04'], ['EXTRAM', '0x02'], ['S1ST2', '0x01'],
-    ['ET2', '0x04'], ['ES2', '0x01'], ['T2IF', '0x01'],
+    ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'], ['T2IF', '0x01'],
     ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
     ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
   ];
 
   function stc8C51Header() {
     var out = '/* 51 实验台导出：STC8A8K64S4A12 的 C51 寄存器头。\n'
-      + '   覆盖内置预览已建模的 P0～P7、端口模式、T0/T1/T2、UART1 和常用中断位；\n'
+      + '   覆盖内置预览已建模的 P0～P7、端口模式、T0/T1/T2、UART1/UART2、SPI 和常用中断位；\n'
       + '   地址按芯片资料整理。源码可直接 #include <STC8A8K64S4A12.H>。 */\n'
       + '#ifndef C51LAB_STC8A8K64S4A12_H\n'
       + '#define C51LAB_STC8A8K64S4A12_H\n\n'
@@ -564,10 +567,12 @@
         ['CCAPM2', 0xDC], ['CCAPM3', 0xDD], ['CL', 0xE9], ['CH', 0xF9],
         ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
         ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
-        ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5]
+        ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5],
+        ['S2CON', 0x9A], ['S2BUF', 0x9B], ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
-      macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
+      macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20'],
+        ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01']],
       bits: [
         ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],
         ['P04', 0x84], ['P05', 0x85], ['P06', 0x86], ['P07', 0x87],

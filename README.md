@@ -20,7 +20,7 @@
 - **不用等硬件**：没有开发板、没有 USB 线、没有烧录器，双击一个 HTML 就能开始。
 - **不用装工具链**：自带 C51 教学级解释器，编译和运行都在本地浏览器里完成，不联网。
 - **看得见波形**：每个引脚的电平变化都被记录下来，可以像逻辑分析仪那样量时间差。
-- **29 讲找得到**：讲义目录按芯片分成三组，组头可折叠、顶部可搜索标题和章节，跨 20 多讲也能两步定位。
+- **30 讲找得到**：讲义目录按芯片分成四组，组头可折叠、顶部可搜索标题和章节，跨 20 多讲也能两步定位。
 
 它不试图替代商业 IDE + 真板子，目标是**把入门的反馈回路缩短到一秒**：改一行，按 F5，立刻看到哪盏灯亮了、数码管显示什么、串口吐出了什么。
 
@@ -46,6 +46,10 @@
 | --- | --- |
 | ![SPI 判定](docs/screenshots/stc12-26-spi.png) | ![PCA 判定](docs/screenshots/stc12-28-pca-compare.png) |
 
+| 第 30 讲：STC8 硬件 SPI + 串口2 | 运行后：读回 Flash ID 并回显 |
+| --- | --- |
+| ![STC8 第 30 讲](docs/screenshots/stc8-lesson-30.png) | ![STC8 运行](docs/screenshots/stc8-lesson-30-run.png) |
+
 手机上也能用（开发板页会自适应竖屏）：
 
 <img src="docs/screenshots/mobile.png" alt="移动端" width="320">
@@ -68,10 +72,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `dist/51Lab-2.3.11-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
-| 安装版 | `dist/51Lab-Setup-2.3.11-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
+| 免安装绿色版 | `dist/51Lab-2.3.12-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
+| 安装版 | `dist/51Lab-Setup-2.3.12-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
 
-两个 2.3.11 包内 `sw.js` 均为 `c51lab-v55`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases) 页面下载。
+两个 2.3.12 包内 `sw.js` 均为 `c51lab-v56`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
@@ -95,8 +99,8 @@ npm install
 npm run desktop          # 开发模式，直接开 Electron 窗口
 npm run test:desktop     # 真实 Electron 桌面壳回归（Windows 桌面环境）
 npm run shots:desktop    # 重拍桌面版 README 截图
-npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.11-win-x64.exe
-npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.11-x64.exe
+npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.12-win-x64.exe
+npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.12-x64.exe
 ```
 
 > `dist/` 已在 `.gitignore` 里，构建产物不提交到仓库；发布时通过 GitHub Release 上传这两个 exe。
@@ -133,10 +137,10 @@ npm run test:desktop
 - **IDE 手感**：语法高亮、自动缩进、括号配对、自动补全、`Ctrl+/` 注释、断点、单步（进入/越过/跳出）、调用栈、查找替换、F12 跳转到定义；顶部「专注代码」可临时收起开发板，把宽度让给编辑器。
 - **结构化编译输出**：级别 / 文件 / 行号 / 说明，可筛选、点击跳转；不是一坨日志。
 - **工程可带走**：存成 `.c51proj.json` 换台电脑继续改；工程文件带 `chipId`，打开后按原芯片构建，旧工程缺省按 STC89C52RC；也能把当前代码压成分享链接。
-- **四颗芯片**：顶部型号下拉可在 STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 间切换。切芯不原地改旧工程：先保存并写入「快照」，再选择“新建空白工程”或“复制源码并新建”；Build target、自动补全、中断向量、功能板丝印和引脚板都会跟着当前芯片走。STC15 已支持 T0/T1 的 12T/1T、T2 自动重装（向量 12）、`AUXR` / `IE2` / `P4` / `P5`、8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、UART2（8/9 位帧）、SPI 主机/从机与 `CPOL/CPHA`、可编程时钟输出，以及 PCA 的 16 位捕获、`ECOM+MAT` 比较/软件定时器和中断 7；STC12C5A60S2 已到 L4：GPIO、T0/T1 12T·1T、INT0/INT1、UART1（含 `SMOD0=1` 的 FE、`S1BRS` 的 BRT 源）/UART2（方式 0/1/2/3，BRT 或固定波特率）、硬件 SPI、8 路 10 位 ADC、2 路 PCA（9 位 PWM、捕获、比较、软件 PWM）、P4 切脚、T0/T1 时钟输出和 LVD 中断 6。STC8A8K64S4A12 为 2.3.11 可切换预览 + 导出闭环：已接入核表、P0～P7、T0/T1/T2（T2 向量 12）、UART1（T1/T2 两种波特率源）、16 路 12 位 ADC 和 4 路 PCA/CCP/PWM，C51 / SDCC 工程可导出；SPI/UART2/比较器/EEPROM/看门狗等仍待后续版本。
+- **四颗芯片**：顶部型号下拉可在 STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 间切换。切芯不原地改旧工程：先保存并写入「快照」，再选择“新建空白工程”或“复制源码并新建”；Build target、自动补全、中断向量、功能板丝印和引脚板都会跟着当前芯片走。STC15 已支持 T0/T1 的 12T/1T、T2 自动重装（向量 12）、`AUXR` / `IE2` / `P4` / `P5`、8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、UART2（8/9 位帧）、SPI 主机/从机与 `CPOL/CPHA`、可编程时钟输出，以及 PCA 的 16 位捕获、`ECOM+MAT` 比较/软件定时器和中断 7；STC12C5A60S2 已到 L4：GPIO、T0/T1 12T·1T、INT0/INT1、UART1（含 `SMOD0=1` 的 FE、`S1BRS` 的 BRT 源）/UART2（方式 0/1/2/3，BRT 或固定波特率）、硬件 SPI、8 路 10 位 ADC、2 路 PCA（9 位 PWM、捕获、比较、软件 PWM）、P4 切脚、T0/T1 时钟输出和 LVD 中断 6。STC8A8K64S4A12 为 2.3.12 可切换预览 + 导出闭环：已接入核表、P0～P7、T0/T1/T2（T2 向量 12）、UART1（T1/T2 两种波特率源）、16 路 12 位 ADC、4 路 PCA/CCP/PWM，以及第二批 L4 外设硬件 SPI（`P_SW1` 四组引脚）和串口2（`S2SM0` 单选 8/9 位、波特率固定来自 T2、`P_SW2.0` 切到 P4.0/P4.2），C51 / SDCC 工程可导出；比较器/EEPROM/看门狗/CAN 等仍待后续版本。
 - **按芯片导出 C51（.uvproj）/ SDCC 工程**：来源菜单或桌面「文件」菜单可导出 C51 工程（`.uvproj`、源码、导入说明）和 SDCC 工程（`Makefile`、兼容头、源码）。C51 导出会按当前 `chipId` 生成：STC89C52RC 仍用 `AT89C52`（8 KB Flash、12 MHz）骨架；STC15F2K60S2 改成 `STC15F2K60S2` 器件、60 KB Flash、2 KB SRAM、`STC15F2K60S2.H` 寄存器文件和 `include/REGX52.H` 兼容垫片；STC12C5A60S2 生成 60 KB Flash、1280 B SRAM、`STC12C5A60S2.H` 寄存器文件，并提示安装 STC 器件包；STC8A8K64S4A12 生成 64 KB Flash、8 KB XRAM、256 B IRAM 的工程，包内自带 `include/STC8A8K64S4A12.H` 和转向它的 `REGX52.H`，Include Paths 指向 `.\include`，不依赖目标 IDE 的器件包头。STC-ISP 6.86 默认把头文件装在 `C51\INC\STC`；Keil 默认只查 `C51\INC`，编译报 C318 时把该子目录加入 Include Paths，或把对应型号头文件复制到 `C51\INC`。SDCC 包仍是实验性骨架，但导出时会自动生成一份改写副本：`sfr` / `sbit` / `sfr16` / `interrupt` / `using` 转成 `__sfr` / `__sbit` / `__sfr16` / `__interrupt` / `__using`，`code` / `data` / `xdata` 等转成 `__code` / `__data` / `__xdata` 等；注释和字符串不改。STC15 / STC12 / STC8 还会附带按芯片资料地址表生成的 `include/STC15F2K60S2.H` / `include/STC12C5A60S2.H` / `include/STC8A8K64S4A12.H`，并各带一个 `STC15.H` / `STC12.H` 转发头；标准 8051 SFR 由 `<8051.h>` 提供，扩展 SFR 和位才写入芯片头。生成头与芯片资料头逐项核对：STC12 为 55 个 SFR / 21 个位，STC15 为 81 个 SFR / 42 个位，STC8 覆盖 P00～P77 位名以及本版建模的 ADC/PCA 寄存器，重叠项地址全部一致。`sfr16` 会按低字节地址打包转成 `__sfr16`；STC15 头还会带入 `PWMC`、`PWMCH`、`PWMCL`、`PWMCKS` 和 `PWM2T1`~`PWM7CR` 等扩展 RAM 宏（宏体已改成 `__xdata`）。芯片头是地址表生成，不是芯片资料头文件逐字复制；芯片资料头文件里的其它自定义宏不会逐条搬运。已用导出器实际生成 STC12 / STC15 / STC8 三套 ZIP，在 SDCC 4.4.0 上 `sdcc -c`、链接、`packihx` 全通过（`firmware.hex` 440 B / 448 B / 414 B；STC8 样例访问本版建模的 ADC/PCA 寄存器）。两个包都不包含烧录器。
 - **空白起步**：首次打开不预置例程，只有一页空白的 `main.c`；直接写自己的代码，编译、运行、断点和开发板都照常使用。
-- **讲义与例程**：IDE ▸ 讲义 里有 29 节知识点（端口输出、软件延时、按键消抖、数码管、LCD1602、定时器中断、串口、外部中断、矩阵键盘、UART2 + SPI Flash、16 位软件 PWM、PCA 16 位捕获、UART2 9 位帧地址过滤、PCA 16 位比较定时器、SPI 主机 WCOL 写冲突、UART2 第 9 位奇偶校验、STC12 ADC 采样、PCA 9 位 PWM、UART2 + BRT、硬件 SPI 主机、LVD 中断 6、PCA 16 位真实捕获、T0 时钟输出 + UART1 FE 等），每节给预期现象、要点和配套例程；每节都附一段配套例程——第 1~15 讲入门例程（点灯、闪烁、流水灯、按键控制、流水+按键、按键计数、数码管、LCD1602、蜂鸣器、综合计数、矩阵键盘、定时器秒表、串口 Hello、外部中断、串口回显），第 16~22 讲 STC15（UART2 + SPI Flash、16 位软件 PWM、PCA 16 位捕获、UART2 9 位帧、PCA 16 位比较、SPI 主机 WCOL、UART2 奇偶校验），第 23~29 讲 STC12（ADC 8 档灯柱、PCA 9 位 PWM 呼吸灯、UART2 + BRT 回显、硬件 SPI 读 JEDEC ID、LVD 中断 6、PCA 真实捕获（5000/10000 计数）、T0 时钟输出 + UART1 FE），都可一键复制，也都支持「载入并运行」：先给当前工程留一份「快照」，再新建对应芯片工程写入例程，运行后按端口、数码管、串口、SPI Flash、ADC 或 PCA 的实测值给出判定，并可直接跳到开发板看结果。
+- **讲义与例程**：IDE ▸ 讲义 里有 30 节知识点（端口输出、软件延时、按键消抖、数码管、LCD1602、定时器中断、串口、外部中断、矩阵键盘、UART2 + SPI Flash、16 位软件 PWM、PCA 16 位捕获、UART2 9 位帧地址过滤、PCA 16 位比较定时器、SPI 主机 WCOL 写冲突、UART2 第 9 位奇偶校验、STC12 ADC 采样、PCA 9 位 PWM、UART2 + BRT、硬件 SPI 主机、LVD 中断 6、PCA 16 位真实捕获、T0 时钟输出 + UART1 FE 等），每节给预期现象、要点和配套例程；每节都附一段配套例程——第 1~15 讲入门例程（点灯、闪烁、流水灯、按键控制、流水+按键、按键计数、数码管、LCD1602、蜂鸣器、综合计数、矩阵键盘、定时器秒表、串口 Hello、外部中断、串口回显），第 16~22 讲 STC15（UART2 + SPI Flash、16 位软件 PWM、PCA 16 位捕获、UART2 9 位帧、PCA 16 位比较、SPI 主机 WCOL、UART2 奇偶校验），第 23~29 讲 STC12（ADC 8 档灯柱、PCA 9 位 PWM 呼吸灯、UART2 + BRT 回显、硬件 SPI 读 JEDEC ID、LVD 中断 6、PCA 真实捕获（5000/10000 计数）、T0 时钟输出 + UART1 FE），第 30 讲 STC8（SPI 读 Flash ID + 串口2 上报，P_SW1 第四组引脚、12 MHz 1T 下 T2 重装 0xFFE6 得 115385 bps），都可一键复制，也都支持「载入并运行」：先给当前工程留一份「快照」，再新建对应芯片工程写入例程，运行后按端口、数码管、串口、SPI Flash、ADC 或 PCA 的实测值给出判定，并可直接跳到开发板看结果。
 - **移动端编辑**：窄屏下编辑器正文放大到 16px（避免 iOS 聚焦时整页放大），下方有 Tab / `{}` / `()` / 引号 / 分号 / `//` / `/* */` / 方向键 / 撤销重做工具条，按钮走和键盘同一套编辑逻辑；软键 36px 高，点按时不抢编辑器焦点和选区，失焦后仍按上次记住的光标插入；末尾「收起」主动收键盘；键盘弹出/收起时光标所在行自动滚回视野。横向超出的代码右侧渐隐，并提示「↔ 横向滑动」。
 - **更新不打断编辑**：Service Worker 发现新版本时只在右下角提示，点「刷新」才切换；确认框支持 `Enter` 确认、`Esc` 取消。
 
@@ -144,7 +148,7 @@ npm run test:desktop
 
 - **功能板**：LED ×8、独立按键 K1~K4、4×4 矩阵键盘、数码管、LCD1602、蜂鸣器、直流电机（风扇）×1、AT24C02 EEPROM，1:1 矢量绘制。矩阵键盘行接 P1.7~P1.4、列接 P1.3~P1.0，列拉低读行、行拉低读列两种扫描写法都能读到键。电机默认 IN1=P3.0、IN2=P3.1、ENA 不接（避开 DS1302/XPT2046），AT24C02 默认 SCL=P3.2、SDA=P3.3。
 - **板载器件**：DS1302 三线时钟、XPT2046 三路 AD、DS18B20 单总线温度、74HC595 驱动 8×8 点阵、红外 NEC 遥控、LM358 PWM 电压表、AT24C02 I2C 掉电保存与直流电机/风扇；开发板右侧「板载器件」面板按「时钟与采集 / 执行与存储 / 扩展模块」分组，可调时间、拧滑块、按遥控器、改电机/EEPROM 引脚、清空 EEPROM；桌面侧栏 300~344px 自适应，窄屏自动排成三列 / 两列 / 单列，中文优先 Noto Sans SC、回退微软雅黑 UI，技术数值用等宽字体，深色与浅色主题都适配；讲义页与电路实验台的界面文字沿用同一套字体栈和字号档位，电路画布/SVG 丝印保留技术字体。
-- **STC15 片内串口2 / SPI**：切到 STC15 后侧栏展开「STC15 片内」分组。UART2 卡可直接从输入框往 RxD2 发字节、看程序回显，实时显示 `P_SW2.0` 切换后的 P1.0/P1.1 或 P4.6/P4.7、8/9 位帧、`RB8` 和 T2 算出的波特率；第 9 位可选 0/1，`S2SM2=1` 时只收地址帧。SPI Flash 卡内置一颗 GD25Q80（JEDEC `EF 40 18`），支持读 ID、读状态、页编程、4KB 扇区擦除和 64KB 十六进制预览，也能切成 MOSI→MISO 回环从机；`P_SW1` 可在 P1/P2/P5+P4 三组引脚间切换，选到无效的 11 组合会直接标「无效」；卡上还会显示主机/从机、`CPOL/CPHA`、采样边沿，从机模式可让外部主机发一字节并看 MISO 回读；接收按 2 级缓冲建模，连续多字节未读时按到达顺序读出，卡上显示 `RX n/2`。UART2 按 T2 波特率逐位排帧（11719 bps 下 10 位一帧约 0.85 ms，`S2TI` 到停止位才置位），SPI 主机 8 位在波形里画出 16 个带时间戳的 SCLK 边沿（375 kHz 一帧约 21.3 µs）。
+- **STC15 片内串口2 / SPI**：切到 STC15 后侧栏展开「STC15 片内」分组。UART2 卡可直接从输入框往 RxD2 发字节、看程序回显，实时显示 `P_SW2.0` 切换后的 P1.0/P1.1 或 P4.6/P4.7、8/9 位帧、`RB8` 和 T2 算出的波特率；第 9 位可选 0/1，`S2SM2=1` 时只收地址帧。SPI Flash 卡内置一颗 GD25Q80（JEDEC `EF 40 18`），支持读 ID、读状态、页编程、4KB 扇区擦除和 64KB 十六进制预览，也能切成 MOSI→MISO 回环从机；`P_SW1` 可在 P1/P2/P5+P4 三组引脚间切换，选到无效的 11 组合会直接标「无效」；卡上还会显示主机/从机、`CPOL/CPHA`、采样边沿，从机模式可让外部主机发一字节并看 MISO 回读；接收按 2 级缓冲建模，连续多字节未读时按到达顺序读出，卡上显示 `RX n/2`。UART2 按 T2 波特率逐位排帧（11719 bps 下 10 位一帧约 0.85 ms，`S2TI` 到停止位才置位），SPI 主机 8 位在波形里画出 16 个带时间戳的 SCLK 边沿（375 kHz 一帧约 21.3 µs）。切到 STC8 后同一组卡片继续可用，但按 STC8 手册取值：SPI 由 `P_SW1.B3:B2` 选四组引脚（`11` 组合 = SS P3.5 / MOSI P3.4 / MISO P3.3 / SCLK P3.2，STC15 上却是无效组合），串口2 的 8/9 位只由 `S2SM0` 一位决定（8 位方式也是带起止位的 10 位帧），`P_SW2.0=1` 切到 RXD2_2=P4.0、TXD2_2=P4.2；串口条还会按 `P_SW1.B7:B6` 显示 UART1 当前的四组引脚（P3.0/P3.1、P3.6/P3.7、P1.6/P1.7、P4.3/P4.4）。
 - **STC15 CCP 捕获 / 定时器**：同一分组有一张三行卡，显示 `CCP0~2` 的当前引脚、捕获/比较/PWM 模式和 16 位十六进制读数；程序配 `CAPP/CAPN` 后引脚边沿会把 `CH:CL` 锁存到 `CCAPnH:CCAPnL`，配 `ECOM+MAT` 后可按 `CCAPnH:CCAPnL` 比较并置 `CCF0~2`，`ECCF` + `EA` 走中断 7。`P_SW1` 的 `CCP_S1:CCP_S0` 支持 `P1/P3/P2` 三组，`11` 无效；PWM 卡显示 8/7/6 位模式和占空比。2.3.7 起卡片顶部新增「波形源」：选 CCP0/CCP1/CCP2、100 Hz 或 1 kHz，打开开关就把方波直接送到对应引脚，STC12/STC15 都能不飞线做真实捕获，边沿按虚拟时间精确锁存。
 - **STC15 16 位软件 PWM / 可编程时钟**：新增两张卡。软件 PWM 用 PCA 高速输出 `ECOM+MAT+TOG`，中断里改写 `CCAPnH:CCAPnL`，卡片显示通道、实测 16 位周期、实测占空比和翻转频率；固定比较值测不出周期时回退到寄存器比较值。可编程时钟卡显示 `T0CLKO=P3.5`、`T1CLKO=P3.4`、`T2CLKO=P3.0` 和 `SysClkO`（P5.4 或 P1.6）的开关与频率，`INT_CLKO`、`CLK_DIV` 改动后实时刷新。
 - **引脚板**：按 40 脚实物排布，同一份代码换个板面继续跑；芯片名与丝印跟随工程型号，STC15 工程会用 STC15 核；下方带 LCD1602 和串口输出窗，多文件工程会自动压平后运行。
@@ -185,7 +189,7 @@ npm run test:desktop
 │   ├── hw.js                 # 虚拟硬件模型（LED、数码管、按键、LCD、串口）
 │   ├── encoding.js           # 源码编码识别与按原编码写回
 │   ├── diagnostics.js        # 编译诊断与静态提醒
-│   ├── lessons.js            # 讲义文本（知识点 + 可选例程；29 讲可载入运行）
+│   ├── lessons.js            # 讲义文本（知识点 + 可选例程；30 讲可载入运行）
 │   ├── desktop-menu.js       # 桌面标题栏菜单（文件 / 编辑 / 视图 / 运行 / 帮助）
 │   ├── toolchain-export.js   # C51（.uvproj）/ SDCC 工程包生成器（纯函数，Node 可测）
 │   ├── app.js                # 界面、工程树、编辑器、时序图、分享
@@ -199,12 +203,12 @@ npm run test:desktop
 ├── build.py              # 把 src/ 拼成两个 HTML
 ├── test.js               # 虚拟机与硬件模型回归（135 条）
 ├── test-chip.js          # 第二颗芯片 STC15 定时器/中断/UART1 FE/UART2/SPI/CCP/时钟回归（156 条）
-├── test-chip8.js         # 第四颗芯片 STC8A8K64S4A12 核表/GPIO/定时器/UART1/ADC/PCA/导出回归（72 条）
+├── test-chip8.js         # 第四颗芯片 STC8A8K64S4A12 核表/GPIO/定时器/UART1/ADC/PCA/SPI/UART2/导出回归（108 条）
 ├── test-timing.js        # 语句耗时表、UART1/UART2 逐位帧与 TI/S2TI 时刻、串口波形边沿（13 条）
 ├── test-ui.js            # 极简 DOM 桩跑界面代码（树、编辑器、事件）
 ├── test-encoding.js      # 编码识别、写回与状态栏回归（30 条）
 ├── test-export.js        # C51 / SDCC 工程包结构回归（15 组）
-├── test-lessons.js       # 讲义 UART2 + SPI Flash / 软件 PWM / PCA 捕获 / UART2 9 位帧 / PCA 比较 / SPI WCOL / UART2 奇偶校验 / STC12 ADC·PWM·BRT·SPI·LVD·PCA 捕获·时钟输出例程（164 条）
+├── test-lessons.js       # 讲义 UART2 + SPI Flash / 软件 PWM / PCA 捕获 / UART2 9 位帧 / PCA 比较 / SPI WCOL / UART2 奇偶校验 / STC12 ADC·PWM·BRT·SPI·LVD·PCA 捕获·时钟输出例程 / STC8 SPI + 串口2 例程（176 条）
 ├── test-desktop.js       # 真实 Electron 窗口的桌面壳回归（22 项）
 ├── test-diagnostics.js   # 编译诊断与静态提醒
 ├── test-persistence.js   # 工程存档、空白启动与分享持久化
@@ -257,7 +261,7 @@ npm run test:uart2-spi  # 真实浏览器 STC15 UART2/SPI 验收
 npm run test:ccp-ui     # 真实浏览器 STC15 CCP 捕获/比较验收
 npm run test:batch3     # 真实浏览器 STC15 第三批 PWM/时钟/9 位帧/SPI 从机验收
 npm run test:export-ui  # 真实浏览器 STC15 导出确认框、chipId 快照与日志验收
-npm run test:lesson-ui  # 真实浏览器九套讲义验收（第 1~15 讲入门例程 + 第 16~22 讲 STC15 + 第 23~29 讲 STC12）
+npm run test:lesson-ui  # 真实浏览器九套讲义验收（第 1~15 讲入门例程 + 第 16~22 讲 STC15 + 第 23~29 讲 STC12 + 第 30 讲 STC8）
 npm run test:lesson-run # 只跑二十九讲「载入并运行 → 判定」闭环（入门十五讲 + STC15 七讲 + STC12 七讲）
 npm run test:softkeys-ui # 真实浏览器手机软键盘工具条验收（390 宽：焦点、选区、收起）
 npm run test:softpwm-lesson-ui  # 只跑第 17 讲：代码块、复制、占空比与窄屏
@@ -272,17 +276,17 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | --- | --- | --- |
 | `test-encoding.js` | UTF-8 / UTF-8 BOM / GBK / GB18030 / UTF-16 识别，CRLF 写回与状态栏标签 | 30 条断言 |
 | `test-export.js` | C51 `.uvproj` 分组与文件路径、STC89/STC15/STC8 器件与内存、`REGX52.H` 兼容垫片、STC8 自包含 C51 头、SDCC Makefile、SDCC 源码关键字转换（含 `sfr16` 与宏体 `xdata`）与汇编文件不转换、STC12/STC15/STC8 SDCC 芯片头地址与 STC15 扩展 RAM 宏、空工程报错 | 15 组 |
-| `test-lessons.js` | 讲义 UART2 + SPI Flash 例程：上电读参数、`?` 查询、`W` 写入、其他字节回显、重新上电保持；16 位软件 PWM 例程：PCA 中断 7、边沿测周期/占空比、`PWM_HIGH` 参数化；PCA 16 位捕获例程：T0CLKO 自捕获、`highCnt/periodCnt`、P3.5 捕获模式；UART2 9 位帧例程：`S2CON=0xB0`、地址 0x32 命中/不命中、数据帧丢弃与恢复、`OK/NO/DA/DC` 日志；PCA 比较例程：`CCAPM0=0x49`、10 ms 比较中断、比较值重装、`total/ticks` 心跳；SPI WCOL 例程：`SPCTL=0xD3`、连续两次 `SPDAT`、WCOL 置位/清零、当前传输继续、只发生 2 次交换；UART2 奇偶校验例程：`S2CON=0x90`、逐位异或、`S2TB8/S2RB8` 掩码、`DU/EU` 判定、清 `S2RI`；STC12 七讲：ADC 注入 0/640/512/1023 后 `P2=0xFF/0xE0/0xF0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 BRT 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入 `LVD 1/LVD 2` 且 LVDF 清 0、PCA 捕获 140 ms 内高电平 5000、周期 10000、关掉波形源不产生边沿、重复写设置不丢事件、T0 `2500 Hz` 且 FE 打印后清 0 | 164 条断言 |
+| `test-lessons.js` | 讲义 UART2 + SPI Flash 例程：上电读参数、`?` 查询、`W` 写入、其他字节回显、重新上电保持；16 位软件 PWM 例程：PCA 中断 7、边沿测周期/占空比、`PWM_HIGH` 参数化；PCA 16 位捕获例程：T0CLKO 自捕获、`highCnt/periodCnt`、P3.5 捕获模式；UART2 9 位帧例程：`S2CON=0xB0`、地址 0x32 命中/不命中、数据帧丢弃与恢复、`OK/NO/DA/DC` 日志；PCA 比较例程：`CCAPM0=0x49`、10 ms 比较中断、比较值重装、`total/ticks` 心跳；SPI WCOL 例程：`SPCTL=0xD3`、连续两次 `SPDAT`、WCOL 置位/清零、当前传输继续、只发生 2 次交换；UART2 奇偶校验例程：`S2CON=0x90`、逐位异或、`S2TB8/S2RB8` 掩码、`DU/EU` 判定、清 `S2RI`；STC12 七讲：ADC 注入 0/640/512/1023 后 `P2=0xFF/0xE0/0xF0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 BRT 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入 `LVD 1/LVD 2` 且 LVDF 清 0、PCA 捕获 140 ms 内高电平 5000、周期 10000、关掉波形源不产生边沿、重复写设置不丢事件、T0 `2500 Hz` 且 FE 打印后清 0 | 176 条断言 |
 | `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 135 条断言 |
 | `test-chip.js` | STC15F2K60S2：默认 12T、AUXR 1T、T2 自动重装、T2 向量 12、ET2/IE2、P4、ADC/PWM、UART1 帧错误 FE（SMOD0/方式锁存/波特率不受影响）、UART2 收发/中断/波特率/引脚/9 位帧、SPI Flash 与回环/从机/CPOL/CPHA/主机与从机 WCOL、三组引脚切换、CCP 捕获/16 位比较/TOG/中断 7、6/7 位 PWM、16 位软件 PWM、可编程时钟、端口模式寄存器，以及 89C52 上误用 T2 / ADC_CONTR / S2CON 的明确报错 | 156 条断言 |
 | `test-chip12.js` | STC12C5A60S2：核表边界、GPIO/P4、端口模式、T0/T1 12T 与 AUXR 1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）、LVD 中断 6、ADC（AUXR1.ADRJ）、2 路 9 位 PWM（EPCnH/EPCnL）与 PCA 时钟（T0 溢出/ECI 上升沿）、捕获/比较/中断 7/P4 捕获、SPI Flash/回环/中断 9/P4 切脚、UART2 方式 0/1/2/3 与 BRT 波特率/引脚/中断 8/9 位帧、T0/T1 时钟输出、导出器件描述 | 117 条断言 |
-| `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、C51 / SDCC 导出头 | 72 条断言 |
+| `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、UART2 的 `S2SM0` 单选 8/9 位与 T2 波特率/`P_SW2` 引脚/轮询接收、SPI 四组引脚（含 `11`）/3 MHz 分频/读 JEDEC、C51 / SDCC 导出头（含 UART2/SPI SFR） | 97 条断言 |
 | `test-timing.js` | 语句时间不再落在 50 µs 网格；UART1 一帧 0.3 ms 时 TI 仍为 0、1.2 ms 后完成；UART1 发送/接收逐位边沿与帧宽、RI 延迟；UART2 发送逐位边沿、S2TI 到停止位才置位 | 13 条断言 |
 | `test-ui.js` | 用极简 DOM 桩跑真实界面代码：工程树、文件夹、新建文件、断点、自动缩进、Ctrl+/ 等 | 36 条断言 |
 | `test-diagnostics.js` | 编译诊断的 did-you-mean、静态提醒与误报防护 | 22 项 |
 | `test-persistence.js` | 空白启动、工程存档、启动恢复、分享工程与文件夹结构持久化、工程芯片号 | 15 项 |
 | `tools/check-chip-ui.js` | 真实浏览器切芯验收：自绘深色下拉、弹窗宽度、取消回退、复制源码、快照、刷新持久化、功能板/引脚板丝印同步、390px 窄屏不裁切 | `npm run test:chip-ui` |
-| `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8 | `npm run test:chip8-ui` |
+| `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收（59 项）：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、通道 15 锁死滑杆并显示 1101、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8、SPI 第 4 组引脚与 2.7 µs 时序、串口2 的 T2 波特率与收发、串口条按 `P_SW1.B7:B6` 显示 UART1 四组引脚、390 宽不溢出 | `npm run test:chip8-ui` |
 | `tools/check-uart2-spi-ui.js` | 真实浏览器 STC15 UART2/SPI 验收：卡片展开、UART2 发送/回显/引脚/波特率、SPI Flash ID/读写/回环/擦除/首字节、三组引脚与无效组合、切回 89C52 收起 | `npm run test:uart2-spi` |
 | `tools/check-ccp-ui.js` | 真实浏览器 STC15 CCP 验收：捕获模式与 16 位读数、`ECOM+MAT` 比较、`CCF` 状态、`P_SW1=01` 两卡同步、`11` 无效、390px 窄屏不溢出 | `npm run test:ccp-ui` |
 | `tools/check-stc15-batch3-ui.js` | 真实浏览器 STC15 第三批验收：7 位 PWM 占空比与位数、16 位软件 PWM 周期/频率、T0CLKO/SysClkO 频率、UART2 9 位帧回显、SPI 从机/CPOL/CPHA、390px 窄屏不溢出 | `npm run test:batch3` |
@@ -295,8 +299,8 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `tools/check-lesson-pca-compare-ui.js` | 真实浏览器讲义验收：第 20 讲代码块与复制按钮、`CCAPM0=0x49`、`CMOD=0x02`、`PERIOD=0xEA60`、STC15 运行后 CCP 卡显示 `CCP0/P1.1` 比较模式、变量监视 `total` 约 200 次/2 s、`ticks` 0~49、390px 不横向溢出 | `npm run test:pca-compare-ui` |
 | `tools/check-lesson-spi-wcol-ui.js` | 真实浏览器讲义验收：第 21 讲代码块与复制按钮、`SPCTL=0xD3`、`SPDAT=0x9F` 后紧跟第二次 `SPDAT=0x00`、`WCOL` 置位与写 1 清零、SPI 卡 `WCOL=0`/`Flash · 2 B`、变量监视 `wcol=1`/`cleared=0`/`first=255`/`second=239`、390px 不横向溢出 | `npm run test:spi-wcol-ui` |
 | `tools/check-lesson-uart2-parity-ui.js` | 真实浏览器讲义验收：第 22 讲代码块与复制按钮、`S2CON=0x90`、`Parity`、`p ^= (b & 0x01)`、`S2TB8/S2RB8` 掩码、UART2 卡 `9 位帧 · RB8=0`/`T2 · 11719 bps`、`0x55` 第 9 位 0 回 `DU`、翻成 1 回 `EU`、变量监视 `okCount=1`/`errCount=1`、390px 不横向溢出 | `npm run test:uart2-parity-ui` |
-| `tools/check-lesson-run-ui.js` | 真实浏览器讲义闭环：入门十五讲（`P2` 闪烁/流水、按键 K1~K4、数码管 1234/0000、LCD 两行、蜂鸣器频率、矩阵键盘键码、秒表、串口 Hello/回显、外部中断）、STC15 七讲与 STC12 七讲（ADC 注入 0/640/1023 后 `P2` 为 `0xFF/0xE0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入、PCA 比较节拍、T0 2500 Hz 与 FE）都能一键载入、自动切芯并判定通过；例程互切不弹确认、学生代码先确认、390px 不溢出 | `npm run test:lesson-run` |
-| `tools/check-lesson-nav-ui.js` | 真实浏览器讲义导航验收：三组芯片与 15/7/7 讲计数、编号 01~29、组头折叠、搜索跨组命中与 `n / 29 讲` 计数、空状态、清除与 `Esc`、搜索结果直接选中第 25 讲、题目板块已不存在、390 宽胶囊排可横滑且页面不溢出 | `npm run test:lesson-nav` |
+| `tools/check-lesson-run-ui.js` | 真实浏览器讲义闭环：入门十五讲（`P2` 闪烁/流水、按键 K1~K4、数码管 1234/0000、LCD 两行、蜂鸣器频率、矩阵键盘键码、秒表、串口 Hello/回显、外部中断）、STC15 七讲、STC12 七讲与 STC8 第 30 讲（ADC 注入 0/640/1023 后 `P2` 为 `0xFF/0xE0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入、PCA 比较节拍、T0 2500 Hz 与 FE、STC8 SPI 读回 `EF 40 18` 并从串口2 回显 `[A]`）都能一键载入、自动切芯并判定通过；例程互切不弹确认、学生代码先确认、390px 不溢出 | `npm run test:lesson-run` |
+| `tools/check-lesson-nav-ui.js` | 真实浏览器讲义导航验收：四组芯片与 15/7/7/1 讲计数、编号 01~30、组头折叠、搜索跨组命中与 `n / 30 讲` 计数、空状态、清除与 `Esc`、搜索结果直接选中第 25 讲、题目板块已不存在、390 宽胶囊排可横滑且页面不溢出 | `npm run test:lesson-nav` |
 | `tools/check-softkeys-ui.js` | 真实浏览器手机软键盘验收：390 宽工具条显示、软键 36px、点按不丢焦点/选区、失焦后按记住的光标插入、「收起」主动 blur、方向键移动、页面不横向溢出 | `npm run test:softkeys-ui` |
 
 桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 21 项。
@@ -339,7 +343,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 | STC89C52RC | 已支持（默认） | ✅ | ✅ T0/T1、INT0/1 | ✅ UART1；I2C/单总线走 GPIO | —（片内无 ADC/PWM/PCA） | 板载 LCD、数码管、按键、AT24C02、NRF24L01 全部可用 |
 | STC15F2K60S2 | 已支持 | ✅ | ✅ T0/T1 12T/1T、T2、INT0/1 | ✅ UART1（含 FE）/2、硬件 SPI 主机/从机 | ✅ 8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、PCA 捕获/比较、时钟输出 | UART2 按 T2 波特率计时；SPI 主机 16 个 SCLK 位级边沿进波形；UART1 FE 已支持，UART2 帧错误/溢出标志未建模 |
 | STC12C5A60S2 | L4 已支持 | ✅ | ✅ T0/T1 12T/1T、INT0/1 | ✅ UART1（含 FE/BRT 源）/2（方式 0/1/2/3）、硬件 SPI 主机/从机 | ✅ 8 路 10 位 ADC（ADRJ=AUXR1.2）、2 路 PCA 9 位 PWM、捕获/比较、软件 PWM、PCA 时钟（SYSclk 分频/T0 溢出/ECI 沿）、P4 切脚、T0/T1 时钟输出、LVD 中断 6 | 40 脚板、60 KB Flash、1280 B SRAM；P4.0~P4.3 只在 SFR/引脚标签层生效；ECI 频率按边沿间隔估算 |
-| STC8A8K64S4A12 | 2.3.11 可切换预览 + 导出 | ✅ | ✅ T0/T1（模式 0 为 16 位自动重装）、T2、INT0/1 | ✅ UART1（T1/T2 两种波特率源） | ✅ 16 路 12 位 ADC、4 路 PCA/CCP/PWM（含 10 位 PWM）；SPI/UART2/比较器/EEPROM/看门狗待后续 | 64 KB Flash、8 KB XRAM、256 B IRAM；P0～P7 可读写，P4～P7 只在 SFR 层；40 脚预览板、LQFP64 丝印；C51 / SDCC 可导出；详见 `docs/chips/stc8a8k64s4a12.md` |
+| STC8A8K64S4A12 | 2.3.12 可切换预览 + 导出 | ✅ | ✅ T0/T1（模式 0 为 16 位自动重装）、T2、INT0/1 | ✅ UART1（T1/T2 两种波特率源、`P_SW1` 四组引脚）、串口2（8/9 位，T2 波特率）、硬件 SPI 主机/从机（四组引脚） | ✅ 16 路 12 位 ADC（通道 15 按片内 1.344 V 基准折算）、4 路 PCA/CCP/PWM（6/7/8/9/10 位 PWM 均逐拍驱动引脚）；比较器/EEPROM/看门狗/CAN 待后续 | 64 KB Flash、8 KB XRAM、256 B IRAM；P0～P7 可读写，P4～P7 只在 SFR 层；40 脚预览板、LQFP64 丝印；C51 / SDCC 可导出；讲义第 30 讲已接 SPI + 串口2 例程；详见 `docs/chips/stc8a8k64s4a12.md` |
 | STM32F103 / ESP32 | 不在当前范围 | — | — | — | — | 不同指令集，需要新的 ISA Core 与 Board Profile，不塞进 8051 外壳 |
 
 新增芯片的步骤见 [docs/chip-architecture.md](docs/chip-architecture.md#13-加一颗芯片的步骤)：先写芯片描述表，再跑核心回归、接 UI、补最高 L 级别的验收和 `docs/chips/<id>.md`。
@@ -359,8 +363,8 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - [x] union / 位域（结构体内按位宽独立截断）
 - [x] STC15F2K60S2 第二颗芯片（L4 内核：定时器、ADC、8/7/6 位 PWM、16 位软件 PWM、UART2 8/9 位、SPI 主机/从机、CCP 捕获/比较/中断 7、可编程时钟；IDE 型号切换、切芯/槽位/预检、功能板/引脚板同步已完成）
 - [x] STC12C5A60S2 第三颗芯片（L4 内核：T0/T1 12T·1T、INT0/INT1、UART1/2、硬件 SPI、8 路 10 位 ADC、2 路 PCA、T0/T1 时钟输出、LVD 中断 6；型号切换、切芯弹窗、只读试用、C51 导出、功能板/引脚板同步已完成）
-- [x] STC8A8K64S4A12 第四颗芯片预览 + 导出（核表、P0～P7、T0/T1/T2、UART1、16 路 12 位 ADC、4 路 PCA/CCP/PWM、C51 / SDCC 导出；型号切换、空白工程、LQFP64 预览丝印已完成，SPI/UART2/比较器/EEPROM/看门狗待后续版本）
-- [x] 讲义例程「载入并运行 → 判定」（第 1~15 讲入门例程 + 第 16~22 讲 STC15 + 第 23~29 讲 STC12，29 讲全覆盖；自动切芯、快照保护，按端口/LED/数码管/LCD/蜂鸣器/矩阵键盘/串口/中断/PCA/ADC/SPI 实测值判定）
+- [x] STC8A8K64S4A12 第四颗芯片预览 + 导出（核表、P0～P7、T0/T1/T2、UART1 四组引脚、16 路 12 位 ADC（通道 15 内部基准）、4 路 PCA/CCP/PWM（含逐拍引脚驱动）、硬件 SPI 四组引脚、串口2、C51 / SDCC 导出；型号切换、空白工程、LQFP64 预览丝印已完成，比较器/EEPROM/看门狗待后续版本）
+- [x] 讲义例程「载入并运行 → 判定」（第 1~15 讲入门例程 + 第 16~22 讲 STC15 + 第 23~29 讲 STC12 + 第 30 讲 STC8，30 讲全覆盖；自动切芯、快照保护，按端口/LED/数码管/LCD/蜂鸣器/矩阵键盘/串口/中断/PCA/ADC/SPI 实测值判定）
 - [x] UART2 + SPI Flash 配套例程（上电读参数 / `?` 查询 / `W` 保存 / 回显）
 - [x] 16 位软件 PWM 配套例程（讲义第 17 讲，PCA 中断 7 改写比较值，板级实测周期/占空比）
 - [x] PCA 16 位捕获配套例程（讲义第 18 讲，T0CLKO 自捕获测高电平/周期，P3.5 捕获模式）

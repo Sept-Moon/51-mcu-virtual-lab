@@ -1,5 +1,5 @@
-/* 讲义例程闭环验收：29 讲「载入并运行」都能自动切芯、运行并给出判定。
-   入门十五讲（第 1~15 讲，STC89C52RC）+ STC15 七讲（第 16~22 讲）+ STC12 七讲（第 23~29 讲）。
+/* 讲义例程闭环验收：30 讲「载入并运行」都能自动切芯、运行并给出判定。
+   入门十五讲（第 1~15 讲，STC89C52RC）+ STC15 七讲（第 16~22 讲）+ STC12 七讲（第 23~29 讲）+ STC8 一讲（第 30 讲）。
    同时覆盖：例程之间一键直达、学生代码先确认、390 宽不溢出、无 JS 异常。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
@@ -50,6 +50,9 @@ const STC12 = [
   { i: 26, name: 'STC12 LVD 中断 6', want: ['判定通过', 'LVD 1', 'LVD 2'] },
   { i: 27, name: 'STC12 PCA 真实捕获', want: ['判定通过', '捕获模式', '5000', '10000'] },
   { i: 28, name: 'STC12 时钟输出 + FE', want: ['判定通过', '2500 Hz', 'FE'] }
+];
+const STC8 = [
+  { i: 29, name: 'STC8 SPI + 串口2', want: ['判定通过', 'EF 40 18', '[A]', 'P3.5'] }
 ];
 
 async function openNotes(page) {
@@ -139,6 +142,17 @@ async function waitVerdict(page, ms) {
       ok(v.cls.indexOf('ok') >= 0, c.name + '：判定通过（' + v.cls + '）' + (v.cls.indexOf('ok') < 0 ? '：' + v.text : ''));
       for (const w of c.want) ok(v.text.indexOf(w) >= 0, c.name + '：判定含「' + w + '」');
       ok(v.chip === 'stc12c5a60s2', c.name + '：芯片切到 STC12C5A60S2，实际 ' + v.chip);
+    }
+
+    for (const c of STC8) {
+      await pickLesson(page, c.i);
+      const meta = await readVerdict(page);
+      ok(meta.file.indexOf('STC8A8K64S4A12') >= 0, c.name + '：代码块标注 STC8A8K64S4A12');
+      await page.click('#lesson-code-run');
+      const v = await waitVerdict(page);
+      ok(v.cls.indexOf('ok') >= 0, c.name + '：判定通过（' + v.cls + '）' + (v.cls.indexOf('ok') < 0 ? '：' + v.text : ''));
+      for (const w of c.want) ok(v.text.indexOf(w) >= 0, c.name + '：判定含「' + w + '」');
+      ok(v.chip === 'stc8a8k64s4a12', c.name + '：芯片切到 STC8A8K64S4A12，实际 ' + v.chip);
     }
 
     /* 从 STC15 例程切回入门课：编辑器里仍是例程原文，应该一键直达，不弹确认 */

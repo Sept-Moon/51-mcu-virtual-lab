@@ -1979,5 +1979,116 @@ void main(void)
         }
     }
 }`
+  },
+  {
+    id: "stc8-spi-uart2",
+    title: "SPI 读 Flash ID，用串口2 报出来",
+    chapter: "STC8 硬件 SPI 与串口2",
+    goal: "先把 P_SW1 的 bit3:2 写成 11，把 SPI 整组切到 P3.5/P3.4/P3.3/P3.2；SPCTL=0xD0 进主机模式（3 MHz），发 0x9F 再连发 3 个空字节拿回 EF 40 18；结果不走 UART1，而是由串口2 用 T2 的 115385 bps 打印，收到什么就原样回显成 [x]。",
+    points: [
+      "STC8 的 SPI 引脚由 P_SW1 的 bit3:2 选，四组全都有效：00 → P1.2/P1.3/P1.4/P1.5，01 → P2.2~P2.5，10 → P7.4~P7.7，11 → P3.5(SS)/P3.4(MOSI)/P3.3(MISO)/P3.2(SCLK)。STC15 上 11 是保留组合，同一段代码在 STC15 上会失效，这是两颗芯片最容易踩的差异。",
+      "P_SW1 不是 SPI 专用寄存器：bit7:6 还管 UART1 的引脚组。切 SPI 引脚要用读-改-写，只动 bit3:2（P_SW1 = (P_SW1 & 0xF3) | 0x0C），直接写 P_SW1 = 0x0C 会把 UART1 顺手挪走。",
+      "SPCTL=0xD0 的位含义和 STC15 一致：SSIG(0x80)=1 忽略 SS 引脚、SPEN(0x40)=1 使能、MSTR(0x10)=1 主机、CPOL/CPHA=00 模式 0、SPR1:SPR0=00 时钟 fosc/4。12 MHz 下 SCLK=3 MHz，一个字节 8 个时钟约 2.7 µs。",
+      "SPSTAT 的 SPIF(0x80) 和 WCOL(0x40) 都是写 1 清零：每换完一字节写 SPSTAT=0xC0。SPI 的中断向量是 9，使能位是 IE2 的 ESPI(0x02)；本例轮询 SPIF，不开中断也能跑。",
+      "串口2 的 SFR 是 S2CON(0x9A) 和 S2BUF(0x9B)。S2CON 复位值是 0x40（bit6 是保留位，读出来是 1），所以判断「串口2 有没有配好」不能拿 0 当基准，写 S2CON=0x50 才是 8 位方式 + 允许接收。",
+      "STC8 的串口2 只有 S2SM0 一位选方式：0 = 8 位、1 = 9 位。这和 STC15/STC12 的 S2SM1:S2SM0 两位不同；8 位方式照样是「1 起始 + 8 数据 + 1 停止」的 10 位帧，不是移位寄存器那种 8 位帧。",
+      "串口2 的波特率固定由 T2 产生：SYSclk/(T2x12?1:12)/(65536-重装值)/4。12 MHz、T2x12=1（AUXR 的 bit2）、重装 0xFFE6 时是 115385 bps，相对 115200 只差 0.16%；重装 0xFFE8 是 125000 bps，反而不是标准波特率。T2R（AUXR 的 bit4）必须置 1，T2 才真的开始计数。",
+      "串口2 默认走 P1.0(RXD2)/P1.1(TXD2)，P_SW2 的 bit0 置 1 后切到 P4.0(RXD2_2)/P4.2(TXD2_2)——注意第二组 TXD2 是 P4.2，不是 P4.1。本例留在默认组，就是为了让「SPI 切到 P3 组」和「串口2 留在 P1 组」同时成立、互不抢脚。",
+      "接收侧同样要看 S2RI(bit0)：读到 S2BUF 之后必须写 S2CON &= ~0x01 清标志，否则下一帧进不来。S2TI(bit1) 是发送完成，写法与 UART1 的 TI 一样，发一字节等一次再清。"
+    ],
+    fileName: "main.c · STC8A8K64S4A12",
+    chipId: "stc8a8k64s4a12",
+    check: "stc8-spi-uart2",
+    code: `#include <REGX52.H>
+
+void Uart2Init(void)
+{
+    S2CON = 0x50;
+    T2H = 0xFF;
+    T2L = 0xE6;
+    AUXR |= 0x04;
+    AUXR |= 0x10;
+}
+
+void PutChar2(unsigned char c)
+{
+    S2BUF = c;
+    while (!(S2CON & 0x02)) {
+    }
+    S2CON &= ~0x02;
+}
+
+void Puts2(char *s)
+{
+    while (*s) {
+        PutChar2(*s);
+        s++;
+    }
+}
+
+void PutHex(unsigned char v)
+{
+    unsigned char h;
+    h = v >> 4;
+    if (h < 10) {
+        PutChar2('0' + h);
+    } else {
+        PutChar2('A' + h - 10);
+    }
+    h = v & 0x0F;
+    if (h < 10) {
+        PutChar2('0' + h);
+    } else {
+        PutChar2('A' + h - 10);
+    }
+}
+
+unsigned char SpiXfer(unsigned char d)
+{
+    SPDAT = d;
+    while (!(SPSTAT & 0x80)) {
+    }
+    SPSTAT = 0xC0;
+    return SPDAT;
+}
+
+void main(void)
+{
+    unsigned char a;
+    unsigned char b;
+    unsigned char c;
+    unsigned char r;
+
+    Uart2Init();
+
+    P_SW1 = (P_SW1 & 0xF3) | 0x0C;
+    SPCTL = 0xD0;
+    SPSTAT = 0xC0;
+
+    Puts2("SPI+U2\\r\\n");
+
+    SpiXfer(0x9F);
+    a = SpiXfer(0x00);
+    b = SpiXfer(0x00);
+    c = SpiXfer(0x00);
+
+    Puts2("ID ");
+    PutHex(a);
+    PutChar2(' ');
+    PutHex(b);
+    PutChar2(' ');
+    PutHex(c);
+    Puts2("\\r\\n");
+
+    for (;;) {
+        if (S2CON & 0x01) {
+            r = S2BUF;
+            S2CON &= ~0x01;
+            PutChar2('[');
+            PutChar2(r);
+            PutChar2(']');
+        }
+    }
+}`
   }
 ];

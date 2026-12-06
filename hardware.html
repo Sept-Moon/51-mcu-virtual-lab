@@ -1359,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-06 11:14</span>
+    <span class="build-tag" id="build-tag">构建 12-06 13:38</span>
   </div>
 </header>
 
@@ -3059,8 +3059,8 @@ window.addEventListener('message', function (e) {
   };
 
   /* 第四颗芯片：STC8A8K64S4A12。2.3.11 接入 GPIO、T0/T1/T2、UART1、
-     16 路 12 位 ADC 与 4 路 PCA/CCP/PWM；P0~P7 都能在 SFR 层读写，
-     40 脚预览板只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
+     16 路 12 位 ADC 与 4 路 PCA/CCP/PWM；2.3.12 补硬件 SPI 与串口2。
+     P0~P7 都能在 SFR 层读写，40 脚预览板只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
   var STC8A8K64S4A12_CORE = {
     id: 'stc8a8k64s4a12',
     name: 'STC8A8K64S4A12',
@@ -3075,7 +3075,8 @@ window.addEventListener('message', function (e) {
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
-               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO', 'P_SW1',
+               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO', 'P_SW1', 'P_SW2',
+               'S2CON', 'S2BUF', 'SPCTL', 'SPSTAT', 'SPDAT',
                'P4', 'P5', 'P6', 'P7', 'T2H', 'T2L',
                'P0M0', 'P0M1', 'P1M0', 'P1M1', 'P2M0', 'P2M1', 'P3M0', 'P3M1',
                'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1',
@@ -3099,7 +3100,14 @@ window.addEventListener('message', function (e) {
       /* AUXR / IE2 / AUXINTIF 在真芯片上不可位寻址；这些是教学别名。 */
       T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], UART_M0x6: ['AUXR', 5],
       S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2x12: ['AUXR', 2],
-      ET2: ['IE2', 2], ES2: ['IE2', 0], T2IF: ['AUXINTIF', 0],
+      ET2: ['IE2', 2], ESPI: ['IE2', 1], ES2: ['IE2', 0], T2IF: ['AUXINTIF', 0],
+      /* 串口2 / SPI 的位名。STC8 的 S2CON 只有 S2SM0 一位选 8/9 位，
+         下面这些别名只为讲义里按名字写 sbit 方便。 */
+      S2RI: ['S2CON', 0], S2TI: ['S2CON', 1], S2RB8: ['S2CON', 2], S2TB8: ['S2CON', 3],
+      S2REN: ['S2CON', 4], S2SM2: ['S2CON', 5], S2SM0: ['S2CON', 7],
+      SPIF: ['SPSTAT', 7], WCOL: ['SPSTAT', 6],
+      SSIG: ['SPCTL', 7], SPEN: ['SPCTL', 6], DORD: ['SPCTL', 5], MSTR: ['SPCTL', 4],
+      CPOL: ['SPCTL', 3], CPHA: ['SPCTL', 2], SPR1: ['SPCTL', 1], SPR0: ['SPCTL', 0],
       T0CLKO: ['INTCLKO', 0], T1CLKO: ['INTCLKO', 1], T2CLKO: ['INTCLKO', 2]
     },
     timers: {
@@ -3120,6 +3128,46 @@ window.addEventListener('message', function (e) {
     uart1Fe: true,
     uart1Clock: 't2',             /* AUXR.S1ST2=1 时 UART1 用 T2 做波特率 */
     uart1M0x6Div: 2,              /* STC8：UART_M0x6=1 时方式 0 为 SYSclk/2 */
+    /* UART1 引脚组：P_SW1 的 B7:B6 选四组。00 是复位默认的 P3.0/P3.1；
+       01 走 P3.6/P3.7，10 走 P1.6/P1.7（和 XTALO/XTALI 复用），11 走 P4.3/P4.4。 */
+    uart1: {
+      pins: { rxd: 'P3.0', txd: 'P3.1' },
+      switchReg: 'P_SW1',
+      switchMask: 0xC0,
+      switchShift: 6,
+      groups: [
+        { rxd: 'P3.0', txd: 'P3.1' },
+        { rxd: 'P3.6', txd: 'P3.7' },
+        { rxd: 'P1.6', txd: 'P1.7' },
+        { rxd: 'P4.3', txd: 'P4.4' }
+      ]
+    },
+    /* 串口2：S2CON 只有 S2SM0（B7）一位选 8 位/9 位，波特率固定来自 T2；
+       P_SW2.0=0 用 P1.0/P1.1，置 1 切到 P4.0/P4.2（注意 TXD2_2 是 P4.2，不是 P4.1）。 */
+    uart2: {
+      vec: 8,
+      pins: ['P1.0', 'P1.1'],
+      altPins: ['P4.0', 'P4.2'],
+      switchReg: 'P_SW2',
+      switchBit: 0x01,
+      sm0Only: true
+    },
+    /* 硬件 SPI：P_SW1 的 B3:B2 选引脚组，四组在 STC8 上都有效；
+       SPCTL 低两位 SPR 分频 00=/4、01=/8、10=/16、11=/32。 */
+    spi: {
+      vec: 9,
+      switchReg: 'P_SW1',
+      switchMask: 0x0C,
+      switchShift: 2,
+      speedDiv: [4, 8, 16, 32],
+      groups: [
+        { ss: 'P1.2', mosi: 'P1.3', miso: 'P1.4', sclk: 'P1.5' },
+        { ss: 'P2.2', mosi: 'P2.3', miso: 'P2.4', sclk: 'P2.5' },
+        { ss: 'P7.4', mosi: 'P7.5', miso: 'P7.6', sclk: 'P7.7' },
+        { ss: 'P3.5', mosi: 'P3.4', miso: 'P3.3', sclk: 'P3.2' }
+      ]
+    },
+    sfrReset: { S2CON: 0x40 },     /* S2CON 复位 0100,0000：B6 保留位读 1 */
     vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12],
     /* 16 路 12 位 ADC：0~7 为 P1.0~P1.7，8~14 为 P0.0~P0.6；
        通道 15 是内部 1.344V 参考电压测试通道。ADC_CONTR：B7 POWER、B6 START、B5 FLAG、低 4 位通道。 */
@@ -3134,7 +3182,12 @@ window.addEventListener('message', function (e) {
       flagBit: 0x20,
       chMask: 0x0F,
       alignReg: 'ADCCFG',
-      alignBit: 0x20
+      alignBit: 0x20,
+      /* 通道 15 不是引脚，是片内 REFV（手册标称 1.344 V，实测 1.34~1.35 V）；
+         按虚拟板 5.00 V 供电换算成 12 位码值，滑杆对它无效。 */
+      internalRefCh: 15,
+      internalRefMillivolt: 1344,
+      vrefMillivolt: 5000
     },
     /* 4 个 PCA/CCP 模块；P_SW1.B5:B4 选四组复用引脚，默认 00：
        ECI=P1.2，CCP0=P1.7，CCP1=P1.6，CCP2=P1.5，CCP3=P1.4。 */
@@ -3258,6 +3311,12 @@ window.addEventListener('message', function (e) {
     }
     /* STC8 的 AUXR 复位值不是 0：S1ST2=1，UART1 默认走 T2。 */
     if (core.auxrReset != null) this.sfr.AUXR = core.auxrReset;
+    /* 其余带非零复位值的 SFR（如 STC8 的 S2CON=0x40）按核表覆盖。 */
+    if (core.sfrReset) {
+      for (var sr in core.sfrReset) {
+        if (this.sfr[sr] !== undefined) this.sfr[sr] = core.sfrReset[sr];
+      }
+    }
     /* UART1 工作方式锁存：SMOD0=1 后 SCON.7 变成 FE，不能再拿它当 SM0
        反推工作方式；写 SCON / SM0 / SM1 时只在 SMOD0=0 更新这个锁存。 */
     this.uart1Mode = 0;
@@ -3834,11 +3893,17 @@ window.addEventListener('message', function (e) {
   VM.prototype.uart2BitMode = function () {
     if (!this.core.uart2) return 0;
     /* S2SM1:S2SM0：00 方式 0（8 位移位）、01 方式 1（8 位 UART）、
-       10 方式 2（9 位固定波特率）、11 方式 3（9 位可变波特率）。 */
+       10 方式 2（9 位固定波特率）、11 方式 3（9 位可变波特率）。
+       STC8 的 S2CON 没有 S2SM1，只靠 S2SM0 一位：0 是 8 位，1 是 9 位。 */
+    if (this.core.uart2.sm0Only) return (this.sfr.S2CON & 0x80) ? 9 : 8;
     var mode = (this.sfr.S2CON >> 6) & 3;
     return (mode === 2 || mode === 3) ? 9 : 8;
   };
   VM.prototype.uart2FrameBits = function () {
+    /* STC8 两个方式都是 UART 帧：8 位方式 1 起 1 停共 10 位，9 位方式共 11 位。 */
+    if (this.core.uart2 && this.core.uart2.sm0Only) {
+      return this.uart2BitMode() === 9 ? 11 : 10;
+    }
     var mode = (this.sfr.S2CON >> 6) & 3;
     return mode === 0 ? 8 : (this.uart2BitMode() === 9 ? 11 : 10);
   };
@@ -3851,7 +3916,8 @@ window.addEventListener('message', function (e) {
     var b = v & 0xFF;
     var bit8 = (this.sfr.S2CON & 0x08) ? 1 : 0;   /* S2TB8 */
     var mode = this.uart2BitMode();
-    var modeRaw = (this.sfr.S2CON >> 6) & 3;
+    /* STC8 没有移位寄存器方式，8 位方式也要按 1 起始 + 8 数据 + 1 停止发。 */
+    var modeRaw = this.core.uart2.sm0Only ? 1 : ((this.sfr.S2CON >> 6) & 3);
     var self = this;
     this.serial2TxByte = b;       /* 发送缓冲：不碰接收缓冲 */
     this.sfr.S2BUF = b;           /* 调试面板显示最后一次写出的值 */
@@ -3912,6 +3978,18 @@ window.addEventListener('message', function (e) {
     return (reg & this.core.uart2.switchBit)
       ? this.core.uart2.altPins : this.core.uart2.pins;
   };
+  /* UART1 的引脚组只在带 uart1 描述的芯片上存在（当前是 STC8）。
+     P_SW1.B7:B6 = 0/1/2/3 对应 P3.0·P3.1 / P3.6·P3.7 / P1.6·P1.7 / P4.3·P4.4；
+     其它芯片 UART1 固定 P3.0/P3.1，返回 null 表示“没有可选引脚组”。 */
+  VM.prototype.uart1Pins = function () {
+    if (!this.core.uart1) return null;
+    var u = this.core.uart1;
+    if (!u.switchMask) return u.pins;
+    var reg = this.sfr[u.switchReg || 'P_SW1'] || 0;
+    var group = (reg & u.switchMask) >> (u.switchShift || 0);
+    var table = u.groups || [];
+    return table[group] || u.pins;
+  };
   VM.prototype.serviceSerial2 = function* () {
     if (this.inIsr) return;
     var s = this.sfr, trig = false, self = this;
@@ -3967,6 +4045,13 @@ window.addEventListener('message', function (e) {
      虚拟从机由 hw.spiTransfer 提供（Flash / 回环）；SPIF 置位后由 serviceSpi
      按 IE2.ESPI + EA 转中断 9。
   ------------------------------------------------------------------ */
+  /* 引脚组落到非法编号时的提示：STC15/STC12 只有三组，11 组合无效；
+     STC8 四组都有效，走到这里说明核表组数与手册不一致。 */
+  VM.prototype.spiBadGroupNote = function () {
+    return this.core.spi && this.core.spi.groups.length > 3
+      ? 'SPI 引脚组超出本芯片的有效组数；请重新选 P_SW1 里的 SPI_S 位'
+      : 'P_SW1 选了 SPI 的 11 组合，真芯片上无效；请改成 00/01/10';
+  };
   VM.prototype.spiPins = function () {
     if (!this.core.spi) return null;
     var reg = this.sfr[this.core.spi.switchReg || 'P_SW1'] || 0;
@@ -4049,7 +4134,7 @@ window.addEventListener('message', function (e) {
       return 0xFF;
     }
     if (!pins) {
-      this.log('P_SW1 选了 SPI 的 11 组合，真芯片上无效；请改成 00/01/10');
+      this.log(this.spiBadGroupNote());
       return 0xFF;
     }
     var timing = this.spiTiming();
@@ -4171,7 +4256,7 @@ window.addEventListener('message', function (e) {
          等外部主机给 SCLK 才真正交换。SS 有效时再写会置 WCOL，
          新字节丢掉，原来预装的字节继续从 MISO 移出。 */
       if (!pins) {
-        this.log('P_SW1 选了 SPI 的 11 组合，真芯片上无效；请改成 00/01/10');
+        this.log(this.spiBadGroupNote());
         this.sfr.SPDAT = b;
         return;
       }
@@ -4188,7 +4273,7 @@ window.addEventListener('message', function (e) {
     if (!pins) {
       if (!this.spi.groupWarned) {
         this.spi.groupWarned = true;
-        this.log('P_SW1 选了 SPI 的 11 组合，真芯片上无效；请改成 00/01/10');
+        this.log(this.spiBadGroupNote());
       }
       this.sfr.SPDAT = 0xFF;
       return;
@@ -4249,6 +4334,27 @@ window.addEventListener('message', function (e) {
      ADRJ 的位置随芯片不同：STC15 在 CLK_DIV.5，STC12 在 AUXR1.2。
      转换时间没有按 SPEED 精确建模——教学代码都是轮询 FLAG 或等中断。
   ------------------------------------------------------------------ */
+  /* 某一路 ADC 当前该出什么码值：普通通道取滑杆电压，内部基准通道
+     （STC8 的 15）按 REFV/Vcc 折算，滑杆对它无效。 */
+  VM.prototype.adcRawOf = function (ch) {
+    var cfg = this.core.adc;
+    if (!cfg) return 0;
+    var bits = cfg.bits || 10;
+    var maxRaw = (1 << bits) - 1;
+    var idx = (ch | 0) & (cfg.chMask || 0x07);
+    var raw;
+    if (cfg.internalRefCh != null && idx === cfg.internalRefCh) {
+      var mv = cfg.internalRefMillivolt || 1344;
+      var vref = cfg.vrefMillivolt || 5000;
+      raw = Math.round(mv * maxRaw / vref);
+    } else {
+      raw = 0;
+      if (this.hw && this.hw.adcRead) raw = this.hw.adcRead(idx) | 0;
+    }
+    if (!(raw >= 0)) raw = 0;
+    if (raw > maxRaw) raw = maxRaw;
+    return raw;
+  };
   VM.prototype.serviceAdc = function* () {
     var s = this.sfr, cfg = this.core.adc || {};
     var powerBit = cfg.powerBit || 0x80;
@@ -4256,7 +4362,6 @@ window.addEventListener('message', function (e) {
     var flagBit = cfg.flagBit || 0x10;
     var chMask = cfg.chMask || 0x07;
     var bits = cfg.bits || 10;
-    var maxRaw = (1 << bits) - 1;
     if (!(s.ADC_CONTR & powerBit)) { this.adc.pending = false; return; }
     if (!(s.ADC_CONTR & startBit)) { this.adc.pending = false; return; }
     if (!this.adc.pending) { this.adc.pending = true; return; }
@@ -4266,10 +4371,13 @@ window.addEventListener('message', function (e) {
       this.log('ADC 通道 ' + ch + ' 没在 ' + cfg.asfReg + ' 里打开模拟功能（' + cfg.asfReg + '=0x'
         + (s[cfg.asfReg] & 0xFF).toString(16).toUpperCase() + '），仍按该引脚电压转换');
     }
-    var raw = 0;
-    if (this.hw && this.hw.adcRead) raw = this.hw.adcRead(ch) | 0;
-    if (raw < 0) raw = 0;
-    if (raw > maxRaw) raw = maxRaw;
+    var raw = this.adcRawOf(ch);
+    if (cfg.internalRefCh != null && ch === cfg.internalRefCh && !this.adc.refHinted) {
+      this.adc.refHinted = true;
+      this.log('ADC 通道 ' + ch + ' 是片内 ' + ((cfg.internalRefMillivolt || 1344) / 1000).toFixed(3)
+        + ' V 基准，按 Vcc ' + ((cfg.vrefMillivolt || 5000) / 1000).toFixed(2)
+        + ' V 换算成 ' + raw + '，滑杆对它无效');
+    }
     var rightAlign = cfg.alignReg
       ? !!(s[cfg.alignReg] & cfg.alignBit)
       : (cfg.adrjReg
@@ -4581,6 +4689,32 @@ window.addEventListener('message', function (e) {
       s[m.aux] = (aux & ~0x01) | ((aux & 0x02) >> 1);
     }
   };
+  /* 硬件 PWM 的输出电平：CL 的低 bits 位小于比较值输出低、否则输出高，
+     比较值等于周期时恒低（0%），等于 0 时恒高（100%）。 */
+  VM.prototype.pcaPwmLevel = function (i) {
+    var info = this.pcaPwmInfo(i);
+    if (!info) return 1;
+    if (info.cmp >= info.period) return 0;
+    var cnt = ((this.sfr.CH & 0xFF) << 8) | (this.sfr.CL & 0xFF);
+    return (cnt & info.mask) >= info.cmp ? 1 : 0;
+  };
+  /* 把算出来的电平写回 CCPn：只在变化时动端口，避免每个节拍都刷板级回调。 */
+  VM.prototype.drivePcaPwmPin = function (i) {
+    var pin = this.pcaPin(i);
+    var m = /^P([0-5])\.([0-7])$/.exec(String(pin || ''));
+    if (!m) return;
+    var port = 'P' + m[1], bit = +m[2], old = this.portValue(port);
+    var level = this.pcaPwmLevel(i);
+    if (((old >> bit) & 1) === level) return;
+    var nv = level ? (old | (1 << bit)) : (old & ~(1 << bit));
+    this.setPortValue(port, nv);
+    if (this.hw) {
+      if (this.hw.onBitWrite) this.hw.onBitWrite(port, bit, level, this);
+      if (this.hw.onPortWrite) this.hw.onPortWrite(port, old, nv, this);
+    }
+    this.notePcaEdge(port, old, nv);
+    this.noteSpiCs();
+  };
   VM.prototype.servicePca = function* () {
     var s = this.sfr, core = this.core, p = this.pca;
     var running = !!(s.CCON & 0x40);
@@ -4631,7 +4765,9 @@ window.addEventListener('message', function (e) {
       if (mode & 0x04) this.togglePcaPin(mi, cmp);     /* TOG：高速输出 */
     }
     /* PWM 重装：8 位看 256 回绕，7 位看 128，6 位看 64；
-       捕获/比较值是完整 16 位，不能被重装破坏。 */
+       捕获/比较值是完整 16 位，不能被重装破坏。
+       每个节拍再按新的计数把 CCPn 拉到该有的电平——这一步和真芯片一样
+       由硬件自己完成，不需要中断里写引脚。 */
     for (var wi = 0; wi < core.pca.modules.length; wi++) {
       var wm = core.pca.modules[wi];
       if ((s[wm.mode] & 0x42) !== 0x42) continue;
@@ -4639,6 +4775,7 @@ window.addEventListener('message', function (e) {
       if (Math.floor(next / info.period) !== Math.floor(total / info.period)) {
         this.pcaPwmReload(wi);
       }
+      this.drivePcaPwmPin(wi);
     }
     this.notifyPwm(true, (cps === 3 && core.pca.eciClock) ? (p.eciHz || 0) : hz);
     yield* this.servicePcaInterrupt();

@@ -1,7 +1,7 @@
-/* STC8A8K64S4A12 第四颗芯片回归（2.3.11 导出闭环 + ADC/PCA）：
+/* STC8A8K64S4A12 第四颗芯片回归（2.3.12 导出闭环 + ADC/PCA + SPI/UART2）：
    核表、P0~P7、T0/T1 模式 0 的 16 位自动重装、T2 自动重装/中断 12/时钟输出、
-   UART1 的 T1/T2 两种波特率源和方式 0 的 /2 分频、16 路 12 位 ADC、4 路 PCA/CCP/PWM，
-   以及 C51 / SDCC 导出。 */
+   UART1 的 T1/T2 两种波特率源和方式 0 的 /2 分频、16 路 12 位 ADC、4 路 PCA/CCP/PWM、
+   硬件 SPI（四组引脚）与串口2（S2SM0 单选 8/9 位），以及 C51 / SDCC 导出。 */
 const fs = require('fs');
 const path = require('path');
 
@@ -229,6 +229,30 @@ function adcHw(value, ch) {
     '通道 5 左对齐：3000 拆成 RES=0xBB、RESL=0x80');
 }
 
+/* ---------- 6b2. ADC 通道 15：片内 1.344V 基准，滑杆无效 ---------- */
+{
+  /* 故意把通道 15 的"滑杆"给满量程 4095，验证内核根本不采它。 */
+  const vm = runVm('void main(){ ADCCFG=0; ADC_CONTR=0xCF; while(!(ADC_CONTR&0x20)){} while(1){} }',
+    3, adcHw(4095, 15));
+  ok(!vm.error, 'ADC 通道 15 程序无运行错误：' + vm.error);
+  ok(vm.adcRawOf(15) === 1101, '通道 15 按 1.344V / 5.00V 折算成 1101，不受滑杆影响，实际 '
+    + vm.adcRawOf(15));
+  ok(vm.sfr.ADC_RES === 0x44 && vm.sfr.ADC_RESL === 0xD0,
+    '12 位左对齐：1101 = 0x44D，拆成 RES=0x44、RESL=0xD0');
+  ok(/通道 15 是片内 1\.344 V 基准/.test(vm.logs.join('\n')), '首次读通道 15 会提示这是内部基准');
+}
+{
+  const vm = runVm('void main(){ ADCCFG=0x20; ADC_CONTR=0xCF; while(!(ADC_CONTR&0x20)){} while(1){} }',
+    3, adcHw(4095, 15));
+  ok(vm.sfr.ADC_RES === 0x04 && vm.sfr.ADC_RESL === 0x4D,
+    '12 位右对齐：1101 拆成 RES=0x04、RESL=0x4D');
+}
+{
+  const vm = runVm('void main(){ ADCCFG=0; ADC_CONTR=0xC0; while(!(ADC_CONTR&0x20)){} while(1){} }',
+    3, adcHw(2048, 0));
+  ok(vm.adcRawOf(0) === 2048, '通道 0 仍然是滑杆电压，没有被基准通道的换算带偏');
+}
+
 /* ---------- 6c. PCA：4 模块默认引脚、PWM 占空比与复用组 ---------- */
 {
   const vm = runVm('void main(){ CMOD=0x00; CCAPM0=0x42; CCAP0H=0x80; CCAP0L=0x80; CCON=0x40; while(1){} }', 1.2);
@@ -267,6 +291,195 @@ function adcHw(value, ch) {
     '10 位重装把 XCCAPnH 高位复制到 XCCAPnL 比较侧');
 }
 
+/* ---------- 6d2. PCA PWM 逐拍翻转 CCPn 引脚 ---------- */
+/* 记录指定端口位每次跳变的虚拟时刻，用来还原高电平占比。 */
+function pinEdges(port, bit) {
+  const edges = [];
+  const hw = {
+    onPortWrite(p, old, nv, vm) {
+      if (p !== port) return;
+      const a = (old >> bit) & 1, b = (nv >> bit) & 1;
+      if (a !== b) edges.push({ t: vm.vtime, level: b });
+    },
+    onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}
+  };
+  return { edges, hw };
+}
+function highRatio(edges) {
+  let hi = 0, all = 0;
+  for (let i = 1; i < edges.length; i++) {
+    const dt = edges[i].t - edges[i - 1].t;
+    all += dt;
+    if (edges[i - 1].level === 1) hi += dt;
+  }
+  return all > 0 ? hi / all : NaN;
+}
+{
+  const { edges, hw } = pinEdges('P1', 7);
+  const vm = runVm('void main(){ CMOD=0x00; CCAPM0=0x42; CCAP0H=0x80; CCAP0L=0x80; CCON=0x40; while(1){} }',
+    30, hw);
+  ok(!vm.error, '8 位 PWM 逐拍程序无运行错误：' + vm.error);
+  ok(edges.length >= 100, 'P1.7 在 30ms 内翻转上百次，实际 ' + edges.length + ' 次边沿');
+  ok(near(highRatio(edges), 0.5, 0.06), '比较值 0x80 时高电平约占 50%，实际 '
+    + (highRatio(edges) * 100).toFixed(1) + '%');
+  const first = edges[0];
+  ok(!!first && first.level === 0, '计数从 0 开始，P1.7 先输出低电平');
+}
+{
+  const { edges, hw } = pinEdges('P1', 7);
+  const vm = runVm('void main(){ CMOD=0x00; CCAPM0=0x42; PCA_PWM0=0xE8; CCAP0H=0x00; CCAP0L=0x00; CCON=0x40; while(1){} }',
+    20, hw);
+  ok(!vm.error, '10 位 PWM 逐拍程序无运行错误：' + vm.error);
+  ok(edges.length >= 18, '10 位 PWM 周期 1024µs，20ms 内约 19 个周期，实际 ' + edges.length + ' 次边沿');
+  ok(near(highRatio(edges), 0.5, 0.06), '10 位比较值 0x200 时高电平约占 50%，实际 '
+    + (highRatio(edges) * 100).toFixed(1) + '%');
+}
+{
+  const { edges, hw } = pinEdges('P1', 7);
+  const vm = runVm('void main(){ CMOD=0x00; CCAPM0=0x42; PCA_PWM0=0xE8; CCAP0H=0x00; CCAP0L=0x00;'
+    + ' CCON=0x40; while(1){} }', 6, hw);
+  const before = edges.length;
+  /* EBS=3、EPC0H=EPC0L=1、CCAP0L=0：比较值 1024 正好等于周期，输出恒低。 */
+  vm.sfr.PCA_PWM0 = 0xC3;
+  vm.sfr.CCAP0H = 0x00;
+  vm.sfr.CCAP0L = 0x00;
+  pumpTo(vm, vm.vtime + 8);
+  const after = edges.slice(before);
+  ok(after.length > 0 && after.every(e => e.level === 0),
+    '比较值等于周期时 P1.7 恒低，只剩下降沿，实际 ' + after.length + ' 次边沿');
+  /* 再把比较值清 0（EPC0H=EPC0L=0、CCAP0L=0）：恒高，不应再有下降沿。
+     注意 EPC0H 会在回绕时被复制到 EPC0L，所以这里两位都要清。 */
+  const before2 = edges.length;
+  vm.sfr.PCA_PWM0 = 0xC0;
+  vm.sfr.CCAP0H = 0x00;
+  vm.sfr.CCAP0L = 0x00;
+  pumpTo(vm, vm.vtime + 8);
+  const after2 = edges.slice(before2);
+  ok(after2.length > 0 && after2.every(e => e.level === 1),
+    '比较值清 0 后 P1.7 恒高，实际 ' + after2.length + ' 次边沿');
+}
+{
+  const { edges, hw } = pinEdges('P1', 7);
+  const vm = runVm('void main(){ CMOD=0x00; CCAPM0=0x02; CCAP0H=0x80; CCAP0L=0x80; CCON=0x40; while(1){} }',
+    8, hw);
+  ok(!vm.error, '只开 CCF 中断、不开 PWM 的程序无运行错误：' + vm.error);
+  ok(edges.length === 0, '没进 PWM 模式时 P1.7 不会被硬件改写，实际 ' + edges.length + ' 次边沿');
+}
+
+/* ---------- 6e. UART2：S2SM0 单选 8/9 位、T2 波特率、P_SW2 引脚 ---------- */
+{
+  const vm = runVm('void main(){ while(1){} }', 1);
+  ok(vm.sfr.S2CON === 0x40, 'S2CON 复位值 0x40（B6 保留位读 1）');
+  ok(vm.uart2BitMode() === 8 && vm.uart2FrameBits() === 10,
+    '复位后是 8 位方式：1 起始 + 8 数据 + 1 停止共 10 位');
+  ok(vm.uart2Pins().join(',') === 'P1.0,P1.1', 'UART2 默认 RXD2=P1.0、TXD2=P1.1');
+  ok(vm.serial2Baud() === 0, 'T2 还没装初值时不报假波特率');
+}
+{
+  const vm = runVm("void main(){ AUXR=0x14; T2H=0xFF; T2L=0xE8; S2CON=0x10; S2BUF='A';"
+    + ' while(S2TI==0){} while(1){} }', 3);
+  ok(!vm.error, 'UART2 8 位方式程序无运行错误：' + vm.error);
+  ok(near(vm.serial2Baud(), 125000, 1), '12 MHz + T2 重装 0xFFE8（1T）为 125 kbps');
+  ok(vm.serial2 === 'A' && !!(vm.sfr.S2CON & 0x02), '按 10 位帧发完才置 S2TI，串口收到 A');
+  ok(vm.uart2FrameBits() === 10, 'S2CON=0x10 仍是 10 位 UART 帧，不是 8 位移位寄存器帧');
+}
+{
+  const vm = runVm("void main(){ AUXR=0x14; T2H=0xFF; T2L=0xE8; S2CON=0x90; S2TB8=1;"
+    + " S2BUF='B'; while(S2TI==0){} S2TI=0; while(1){} }", 3);
+  ok(vm.uart2BitMode() === 9 && vm.uart2FrameBits() === 11, 'S2SM0=1 为 9 位方式，一帧 11 位');
+  ok(!!vm.serial2LastFrame && vm.serial2LastFrame.bit8 === 1 && vm.serial2LastFrame.mode === 9,
+    '第 9 位取 S2TB8，随帧记录下来');
+}
+{
+  const vm = runVm('void main(){ P_SW2=0x01; while(1){} }', 1);
+  ok(vm.uart2Pins().join(',') === 'P4.0,P4.2',
+    'P_SW2.0=1 切到第二组：RXD2_2=P4.0、TXD2_2=P4.2（不是 P4.1）');
+}
+{
+  const vm = runVm('unsigned char got;\nvoid main(){ S2CON=0x50; while(!S2RI){} got=S2BUF; S2RI=0; while(1){} }', 1);
+  vm.receive2(0x42);
+  vm.pump(20000, 5);
+  vm.pump(20000, 5);
+  ok(vm.globals.got === 0x42 && (vm.sfr.S2CON & 0x01) === 0,
+    'UART2 轮询收到 0x42，清 S2RI 后标志回 0');
+}
+
+/* ---------- 6f. UART1：P_SW1.B7:B6 四组引脚 ---------- */
+{
+  const vm = runVm('void main(){ while(1){} }', 1);
+  ok(vm.core.uart1 && vm.core.uart1.groups.length === 4, 'UART1 有 P_SW1.B7:B6 四组引脚');
+  const pins = vm.uart1Pins();
+  ok(pins && pins.rxd === 'P3.0' && pins.txd === 'P3.1', '默认组：RxD=P3.0、TxD=P3.1');
+  ok(vm.sfr.P_SW1 === 0, 'P_SW1 复位 0x00，UART1 留在第一组');
+}
+{
+  const cases = [
+    [0x40, 'P3.6', 'P3.7', '01'],
+    [0x80, 'P1.6', 'P1.7', '10'],
+    [0xC0, 'P4.3', 'P4.4', '11']
+  ];
+  for (const [val, rxd, txd, name] of cases) {
+    const vm = runVm('void main(){ P_SW1=' + val + '; while(1){} }', 1);
+    const pins = vm.uart1Pins();
+    ok(pins.rxd === rxd && pins.txd === txd,
+      'P_SW1=' + name + '（0x' + val.toString(16).toUpperCase() + '）：RxD=' + rxd + '、TxD=' + txd);
+  }
+}
+{
+  const vm = runVm('void main(){ P_SW1=0x4C; while(1){} }', 1);
+  const u = vm.uart1Pins(), s = vm.spiPins();
+  ok(u.rxd === 'P3.6' && u.txd === 'P3.7' && s.ss === 'P3.5' && s.sclk === 'P3.2',
+    'P_SW1=0x4C 同时表达 UART1 第二组与 SPI 第四组，两组互不覆盖');
+  vm.sfr.P_SW1 = 0x00;
+  ok(vm.uart1Pins().rxd === 'P3.0' && vm.uart1Pins().txd === 'P3.1',
+    'P_SW1 清回 0x00 后 UART1 回默认 P3.0/P3.1');
+}
+{
+  const others = ['stc89c52rc', 'stc15f2k60s2', 'stc12c5a60s2'];
+  for (const id of others) {
+    const vm = new C51.VM('void main(){ while(1){} }', {
+      onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}
+    }, null, id);
+    ok(vm.uart1Pins() === null, id + ' 的 UART1 没有可选引脚组，uart1Pins() 返回 null');
+  }
+}
+
+/* ---------- 6g. SPI：四组引脚、SPR 分频与虚拟 Flash ---------- */
+{
+  const vm = runVm('void main(){ while(1){} }', 1);
+  ok(vm.core.spi && vm.core.spi.groups.length === 4 && vm.core.spi.vec === 9,
+    'SPI 中断号 9，P_SW1 可选四组引脚');
+  ok(vm.spiPins().ss === 'P1.2' && vm.spiPins().mosi === 'P1.3'
+    && vm.spiPins().miso === 'P1.4' && vm.spiPins().sclk === 'P1.5',
+    '默认组：SS=P1.2、MOSI=P1.3、MISO=P1.4、SCLK=P1.5');
+  ok(vm.sfr.SPCTL === 0x04, 'SPCTL 复位 0x04：CPHA=1，SPI 未使能');
+}
+{
+  const vm = runVm('void main(){ P_SW1=0x0C; while(1){} }', 1);
+  const pins = vm.spiPins();
+  ok(pins && pins.ss === 'P3.5' && pins.mosi === 'P3.4' && pins.miso === 'P3.3' && pins.sclk === 'P3.2',
+    'P_SW1=11（0x0C）在 STC8 上是有效的第 4 组：SS=P3.5、SCLK=P3.2');
+  vm.sfr.P_SW1 = 0x08;
+  ok(vm.spiPins().sclk === 'P7.7', 'P_SW1=10 切到第 3 组：SCLK=P7.7');
+}
+{
+  const hw = C51HW.createHardware();
+  const vm = new C51.VM('unsigned char id1;\nunsigned char id2;\nvoid main(){'
+    + ' P_SW1=0x0C; SPCTL=0xD0;'
+    + ' SPDAT=0x9F; while(SPIF==0){} SPIF=0; id1=SPDAT;'
+    + ' SPDAT=0xFF; while(SPIF==0){} SPIF=0; id2=SPDAT;'
+    + ' while(1){} }', hw, null, CHIP);
+  pumpTo(vm, 2);
+  ok(!vm.error, 'SPI 主机程序无运行错误：' + vm.error);
+  ok(near(vm.spiClockHz(), 3000000, 1), 'SPCTL 低两位 00 为 SYSclk/4 = 3 MHz');
+  ok(vm.globals.id2 === 0xEF, '读 JEDEC 时第二个字节是 EF，实际 0x'
+    + Number(vm.globals.id2 || 0).toString(16).toUpperCase());
+  ok(vm.spi.transfers === 2 && !!(vm.sfr.SPSTAT & 0x80), '两次交换后 SPIF=1');
+  const timing = vm.spiTiming();
+  ok(timing && timing.enabled && timing.master && timing.cpha === 0 && timing.sampleEdge === 'leading'
+    && near(timing.byteUs, 8 / 3, 1e-9), 'SPCTL=0xD0 是 CPOL=0/CPHA=0，3 MHz 下一字节约 2.67 µs');
+}
+
 /* ---------- 7. 导出闭环 ---------- */
 {
   const prof = EXPORT.chipProfile(CHIP);
@@ -285,6 +498,11 @@ function adcHw(value, ch) {
     && keilHeader.includes('sfr PCA_PWM3 = 0xF5;'), 'C51 头补 ADC 与 4 路 PCA SFR');
   ok(keilHeader.includes('sbit CR = CCON^6;') && keilHeader.includes('#define ADC_START 0x40'),
     'C51 头补 PCA 位别名与 ADC 控制位宏');
+  ok(keilHeader.includes('sfr S2CON = 0x9A;') && keilHeader.includes('sfr S2BUF = 0x9B;')
+    && keilHeader.includes('sfr SPCTL = 0xCE;') && keilHeader.includes('sfr SPSTAT = 0xCD;')
+    && keilHeader.includes('sfr SPDAT = 0xCF;'), 'C51 头补 UART2 与 SPI 的 SFR');
+  ok(keilHeader.includes('#define ESPI 0x02') && keilHeader.includes('#define ES2 0x01'),
+    'C51 头补 IE2 的 ESPI / ES2 位宏');
 
   const sdcc = EXPORT.build({
     name: 'stc8-export',
@@ -298,6 +516,10 @@ function adcHw(value, ch) {
     && sdccHeader.content.includes('__sfr __at (0xED) CCAP3L;')
     && sdccHeader.content.includes('__sbit __at (0xDE) CR;'), 'SDCC 头补 ADC/PCA SFR 与 PCA 位名');
   ok(sdccHeader.content.includes('#define ADC_START 0x40'), 'SDCC 头补 ADC 控制位宏');
+  ok(sdccHeader.content.includes('__sfr __at (0x9A) S2CON;')
+    && sdccHeader.content.includes('__sfr __at (0xCE) SPCTL;')
+    && sdccHeader.content.includes('__sfr __at (0xCF) SPDAT;'),
+    'SDCC 头补 UART2 与 SPI 的 SFR');
   ok(EXPORT.chipProfile('stc12c5a60s2').exportable !== false, 'STC12 导出不受影响');
 }
 

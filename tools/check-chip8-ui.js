@@ -100,13 +100,26 @@ async function chooseChip(page, chipId) {
         pwmPins: pwmRows.map(r => r.querySelector('b').textContent),
         ccpPins: ccpRows.map(r => r.querySelector('b').textContent),
         adcMax: document.getElementById('adc-0').max,
+        adc15: {
+          disabled: document.getElementById('adc-15').disabled,
+          value: document.getElementById('adc-15').value,
+          out: document.getElementById('adc-15-v').textContent,
+          fixed: document.getElementById('adc-15').closest('.dev-range').classList.contains('is-fixed')
+        },
+        adcNote: document.getElementById('adc-note').textContent,
         sigOptions: document.getElementById('pca-sig-ch').options.length
       };
     });
     ok(board.hidden === false, 'STC8 板级 ADC/PCA 分组展开');
     ok(board.sliders === 16, 'STC8 板级显示 16 路可见 ADC 滑杆，实际 ' + board.sliders);
-    ok(board.labels.join(',') === 'P1.0,P1.1,P1.2,P1.3,P1.4,P1.5,P1.6,P1.7,P0.0,P0.1,P0.2,P0.3,P0.4,P0.5,P0.6,REF',
+    ok(board.labels.join(',') === 'P1.0,P1.1,P1.2,P1.3,P1.4,P1.5,P1.6,P1.7,P0.0,P0.1,P0.2,P0.3,P0.4,P0.5,P0.6,内部 1.344V',
       'ADC 标签按通道映射排列：' + board.labels.join(','));
+    ok(board.adc15.disabled === true && board.adc15.fixed === true,
+      '通道 15 是片内基准，滑杆锁死并标成固定行');
+    ok(board.adc15.value === '1101' && board.adc15.out === '1101',
+      '通道 15 显示按 Vcc 5.00V 折算的码值 1101，实际 ' + board.adc15.value + '/' + board.adc15.out);
+    ok(/1\.344V/.test(board.adcNote) && /1101/.test(board.adcNote),
+      'ADC 说明写明 15 号通道是内部 1.344V 基准：' + board.adcNote);
     ok(board.pwmRows === 4 && board.ccpRows === 4, 'STC8 PCA 卡片显示 4 路 CCP，实际 ' + board.pwmRows + '/' + board.ccpRows);
     ok(board.pwmPins.join(',') === 'P1.7,P1.6,P1.5,P1.4', 'PWM 默认引脚为 CCP0~3：' + board.pwmPins.join(','));
     ok(board.ccpPins.join(',') === 'P1.7,P1.6,P1.5,P1.4', 'CCP 默认引脚为 CCP0~3：' + board.ccpPins.join(','));
@@ -248,6 +261,93 @@ async function chooseChip(page, chipId) {
     ok(!pwmLive.problems, 'STC8 PCA PWM 程序没有编译问题');
     ok(pwmLive.pin === 'P1.7' && pwmLive.value === '50.0%' && pwmLive.out === '输出中',
       'CCP0 在 P1.7 输出 50.0% 占空比：' + pwmLive.pin + ' / ' + pwmLive.value + ' / ' + pwmLive.out);
+
+    // 板级 SPI 与串口2：STC8 的第四组 SPI 引脚、T2 波特率和 P_SW2 引脚都要显示出来
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await setCode(page, [
+      'void main(){',
+      '  P_SW1=0x0C;',
+      '  SPCTL=0xD0;',
+      '  SPDAT=0x9F; while(!SPIF); SPIF=0;',
+      '  SPDAT=0xFF; while(!SPIF); SPIF=0;',
+      '  AUXR=0x14; T2H=0xFF; T2L=0xE8;',
+      '  S2CON=0x10; S2BUF=\'K\'; while(!S2TI);',
+      '  while(1){ Delay(1); }',
+      '}'
+    ].join('\n'));
+    await page.click('#btn-pause');
+    await sleep(250);
+    await page.click('#btn-run');
+    await sleep(1800);
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(400);
+    const ext = await page.evaluate(() => ({
+      status: document.getElementById('status').textContent,
+      problems: !document.getElementById('build-problems').hidden,
+      spiSs: document.getElementById('spi-ss').textContent,
+      spiMosi: document.getElementById('spi-mosi').textContent,
+      spiMiso: document.getElementById('spi-miso').textContent,
+      spiSclk: document.getElementById('spi-sclk').textContent,
+      spiOut: document.getElementById('spi-out').textContent,
+      spiTiming: document.getElementById('spi-timing').textContent,
+      spiNote: document.getElementById('spi-note').textContent,
+      u2rx: document.getElementById('uart2-rx').textContent,
+      u2tx: document.getElementById('uart2-txpin').textContent,
+      u2baud: document.getElementById('uart2-baud').textContent,
+      u2mode: document.getElementById('uart2-mode').textContent,
+      u2log: document.getElementById('uart2-log').textContent
+    }));
+    ok(/运行中/.test(ext.status), 'STC8 SPI + 串口2 程序进入运行中：' + ext.status);
+    ok(!ext.problems, 'STC8 SPI + 串口2 程序没有编译问题');
+    ok(ext.spiSs === 'P3.5' && ext.spiMosi === 'P3.4' && ext.spiMiso === 'P3.3' && ext.spiSclk === 'P3.2',
+      'P_SW1=0x0C 时板级 SPI 显示第 4 组引脚：' + [ext.spiSs, ext.spiMosi, ext.spiMiso, ext.spiSclk].join('/'));
+    ok(/主机/.test(ext.spiTiming) && /CPHA=0/.test(ext.spiTiming) && /2\.7 µs/.test(ext.spiTiming),
+      'SPI 时序显示主机、CPHA=0、3 MHz 一字节 2.7 µs：' + ext.spiTiming);
+    ok(/Flash · 2 B/.test(ext.spiOut) && /JEDEC EF 40 18/.test(ext.spiNote),
+      'SPI 虚拟 Flash 完成 2 次交换：' + ext.spiOut + ' / ' + ext.spiNote);
+    ok(ext.u2rx === 'P1.0' && ext.u2tx === 'P1.1', '串口2 默认引脚 P1.0/P1.1：' + ext.u2rx + '/' + ext.u2tx);
+    ok(/T2/.test(ext.u2baud) && /125000/.test(ext.u2baud), '串口2 波特率来自 T2，约 125000 bps：' + ext.u2baud);
+    ok(/8 位帧/.test(ext.u2mode), '串口2 显示 8 位帧：' + ext.u2mode);
+    ok(/K/.test(ext.u2log), '串口2 卡片收到程序发出的 K：' + ext.u2log);
+
+    // UART1 引脚组：P_SW1.B7:B6 切到第二组 / 第四组，串口条上的引脚要跟着变
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    for (const [val, want] of [[0x40, 'RxD P3.6 · TxD P3.7'], [0xC0, 'RxD P4.3 · TxD P4.4']]) {
+      await setCode(page, [
+        'void main(){',
+        '  P_SW1=' + val + ';',
+        '  while(1){ Delay(1); }',
+        '}'
+      ].join('\n'));
+      await page.click('#btn-pause');
+      await sleep(250);
+      await page.click('#btn-run');
+      await sleep(1200);
+      await page.click('#bottom-tabs button[data-tab="serial"]');
+      await sleep(400);
+      const u1 = await page.evaluate(() => {
+        const el = document.getElementById('serial-pins');
+        return { text: el.textContent, hidden: el.hidden };
+      });
+      ok(!u1.hidden && u1.text === want,
+        'P_SW1=0x' + val.toString(16).toUpperCase() + ' 时串口条显示 ' + want + '，实际 ' + u1.text);
+    }
+
+    // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+    await sleep(400);
+    const narrow = await page.evaluate(() => ({
+      doc: document.documentElement.scrollWidth,
+      view: document.documentElement.clientWidth,
+      pinsHidden: document.getElementById('serial-pins').hidden,
+      pinsRight: document.getElementById('serial-pins').getBoundingClientRect().right
+    }));
+    ok(!narrow.pinsHidden && narrow.pinsRight <= narrow.view + 1,
+      '390 宽：引脚标签仍在屏幕内（' + narrow.pinsRight.toFixed(0) + '/' + narrow.view + '）');
+    ok(narrow.doc <= narrow.view + 1,
+      '390 宽：串口页不横向溢出（' + narrow.doc + '/' + narrow.view + '）');
 
     ok(errors.length === 0, '全程无页面错误' + (errors.length ? '：' + errors.join(' | ') : ''));
     console.log('\nSTC8 切芯与导出验收：' + pass + ' 项全过');

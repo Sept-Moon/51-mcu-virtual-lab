@@ -2453,6 +2453,17 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   font: 11px var(--mono); font-weight: 400; color: var(--ink);
   text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
+/* 固定输入通道（片内基准）：滑杆不给动，只显示折算出来的码值 */
+.dev-adc-grid .dev-range.is-fixed {
+  grid-column: 1 / -1; grid-template-columns: 74px minmax(0, 1fr) 64px;
+}
+.dev-range.is-fixed > span { font-size: 10.5px; color: rgba(var(--fg-rgb), .6); }
+.dev-range.is-fixed input[type="range"] { cursor: default; }
+.dev-range.is-fixed input[type="range"]::-webkit-slider-runnable-track { background: rgba(var(--fg-rgb), .07); }
+.dev-range.is-fixed input[type="range"]::-webkit-slider-thumb {
+  background: rgba(var(--fg-rgb), .3); box-shadow: none;
+}
+.dev-range.is-fixed b { color: rgba(var(--fg-rgb), .72); }
 /* STC15 片内 ADC：8 路两列排，省一半高度 */
 .dev-adc-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
 .dev-adc-grid .dev-range {
@@ -2539,6 +2550,8 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; font: 11px/1.55 var(--mono); letter-spacing: .01em; color: rgba(var(--fg-rgb), .74); }
 .dev-meta span { white-space: nowrap; }
 .dev-meta b { font-weight: 400; color: rgba(var(--fg-rgb), .88); }
+/* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
+#spi-timing { white-space: normal; }
 .dev-note { margin-top: 6px; font-size: 11px; line-height: 1.65; letter-spacing: .005em; color: rgba(var(--fg-rgb), .78); }
 .dev-row .dev-note { margin-top: 0; }
 /* UART2 的收发日志：和串口页同色系，但高度固定，别把侧栏撑开 */

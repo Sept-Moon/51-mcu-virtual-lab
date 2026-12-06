@@ -77,14 +77,15 @@ async function navState(page) {
     await openNotes(page);
 
     let st = await navState(page);
-    ok(st.total === 29, '目录共 29 讲，实际 ' + st.total);
-    ok(st.countText === '29 讲', '标题右侧显示「29 讲」，实际 ' + st.countText);
-    ok(st.groups.length === 3, '目录分成 3 个芯片组，实际 ' + st.groups.length);
+    ok(st.total === 30, '目录共 30 讲，实际 ' + st.total);
+    ok(st.countText === '30 讲', '标题右侧显示「30 讲」，实际 ' + st.countText);
+    ok(st.groups.length === 4, '目录分成 4 个芯片组，实际 ' + st.groups.length);
     ok(st.groups[0].chip === 'stc89c52rc' && st.groups[0].count === '15 讲', '第一组 STC89C52RC 15 讲');
     ok(st.groups[1].chip === 'stc15f2k60s2' && st.groups[1].count === '7 讲', '第二组 STC15 7 讲');
     ok(st.groups[2].chip === 'stc12c5a60s2' && st.groups[2].count === '7 讲', '第三组 STC12 7 讲');
-    ok(st.nums[0] === '01' && st.nums[28] === '29', '讲义编号 01~29 连续');
-    ok(st.groups.every(g => g.open), '默认三个组都展开');
+    ok(st.groups[3].chip === 'stc8a8k64s4a12' && st.groups[3].count === '1 讲', '第四组 STC8 1 讲');
+    ok(st.nums[0] === '01' && st.nums[28] === '29' && st.nums[29] === '30', '讲义编号 01~30 连续');
+    ok(st.groups.every(g => g.open), '默认四个组都展开');
     ok(!st.quizDom && st.quizBoxes === 0 && !st.hasTryHeading, '讲义页不再有题目板块与「动手试一试」');
 
     /* 折叠：点 STC12 组头 */
@@ -94,7 +95,7 @@ async function navState(page) {
     await sleep(220);
     st = await navState(page);
     ok(st.groups[2].open === false, '点组头后 STC12 组折叠');
-    ok(st.visible === 22, '折叠后可见讲义 22 条，实际 ' + st.visible);
+    ok(st.visible === 23, '折叠后可见讲义 23 条，实际 ' + st.visible);
 
     /* 搜索应跨组展开并命中 */
     await typeSearch(page, 'uart2');
@@ -102,9 +103,9 @@ async function navState(page) {
     const uart2Total = await page.evaluate(() =>
       window.LESSONS.filter(l => (l.title + ' ' + l.chapter).toLowerCase().indexOf('uart2') >= 0).length
     );
-    ok(st.groups.every(g => g.open), '搜索时三个组自动展开');
+    ok(st.groups.every(g => g.open), '搜索时四个组自动展开');
     ok(st.groups.filter(g => !g.hidden).length >= 2, '搜索 UART2 命中至少两个芯片组');
-    ok(st.countText === uart2Total + ' / 29 讲', '搜索计数「' + uart2Total + ' / 29 讲」，实际 ' + st.countText);
+    ok(st.countText === uart2Total + ' / 30 讲', '搜索计数「' + uart2Total + ' / 29 讲」，实际 ' + st.countText);
     ok(st.clearHidden === false, '有搜索词时出现清除按钮');
     const activeHidden = await page.evaluate(() => {
       const a = document.querySelector('.lesson-btn.active');
@@ -115,7 +116,7 @@ async function navState(page) {
     /* 搜到 STC12 那一讲并选中，右侧要点跟着切换 */
     await typeSearch(page, '不占定时器');
     st = await navState(page);
-    ok(st.countText === '1 / 29 讲' && st.visible === 1, '搜索「不占定时器」只剩 1 讲');
+    ok(st.countText === '1 / 30 讲' && st.visible === 1, '搜索「不占定时器」只剩 1 讲');
     await page.evaluate(() => {
       const b = Array.prototype.slice.call(document.querySelectorAll('.lesson-btn')).filter(x => !x.hidden)[0];
       b.click();
@@ -132,13 +133,13 @@ async function navState(page) {
     await typeSearch(page, 'zzzz');
     st = await navState(page);
     ok(st.visible === 0 && st.emptyHidden === false, '无匹配时显示空状态');
-    ok(st.countText === '0 / 29 讲', '无匹配计数为 0 / 25，实际 ' + st.countText);
+    ok(st.countText === '0 / 30 讲', '无匹配计数为 0 / 30，实际 ' + st.countText);
 
     /* 清除按钮恢复全量 */
     await page.evaluate(() => document.getElementById('lesson-search-clear').click());
     await sleep(250);
     st = await navState(page);
-    ok(st.visible === 22 && st.emptyHidden === true && st.countText === '29 讲', '点清除后恢复全量，STC12 组保持用户折叠状态');
+    ok(st.visible === 23 && st.emptyHidden === true && st.countText === '30 讲', '点清除后恢复全量，STC12 组保持用户折叠状态');
     ok(st.clearHidden === true, '清除后清除按钮隐藏');
     ok(st.groups[2].open === false, '清除后 STC12 组回到用户折叠状态');
 
@@ -151,7 +152,7 @@ async function navState(page) {
     });
     await sleep(250);
     st = await navState(page);
-    ok(st.countText === '29 讲', 'Esc 清空搜索后恢复 29 讲');
+    ok(st.countText === '30 讲', 'Esc 清空搜索后恢复 30 讲');
 
     /* 390 宽：目录与搜索框不横向溢出 */
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
