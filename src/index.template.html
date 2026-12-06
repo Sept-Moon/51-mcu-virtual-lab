@@ -519,6 +519,17 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-head"><b>增强型 PWM · 8 通道</b><span id="epwm-out" class="dev-pill is-idle">停</span></div>
               <div class="dev-meta"><span>周期 <b id="epwm-period">0</b></span><span id="epwm-freq">— Hz</span></div>
               <div class="dev-meta"><span>计数 <b id="epwm-count">0</b></span><span id="epwm-note">PWMCKS=0 · SYSclk/1</span></div>
+          <div class="dev-meta dev-epwm-comp">
+            <select id="epwm-pair" aria-label="互补通道组">
+              <option value="0">PWM0/1</option>
+              <option value="2">PWM2/3</option>
+              <option value="4">PWM4/5</option>
+              <option value="6">PWM6/7</option>
+            </select>
+            <span>死区 <input id="epwm-dead" type="number" min="0" max="20" step="0.5" value="1"> µs</span>
+            <button class="btn sm" id="epwm-apply" type="button">应用互补</button>
+          </div>
+          <div class="dev-note" id="epwm-comp">选一组通道，按当前 PWM 时钟算双沿死区</div>
               <div class="dev-epwm-row"><span>PWM0</span><b id="epwm-pin0">P2.0</b><i aria-hidden="true"><em id="epwm-m0"></em></i><b id="epwm-v0">—</b></div>
               <div class="dev-epwm-row"><span>PWM1</span><b id="epwm-pin1">P2.1</b><i aria-hidden="true"><em id="epwm-m1"></em></i><b id="epwm-v1">—</b></div>
               <div class="dev-epwm-row"><span>PWM2</span><b id="epwm-pin2">P2.2</b><i aria-hidden="true"><em id="epwm-m2"></em></i><b id="epwm-v2">—</b></div>

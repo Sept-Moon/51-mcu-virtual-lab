@@ -965,6 +965,35 @@ void main(void) {
   ok(vm.pwmInfo().fault && !vm.pwmInfo().ch[0].on, 'FLTFLIO=1 时通道输出转高阻、卡片显示故障');
 }
 {
+  /* 互补 + 死区预设：主通道 CnINI=1、从通道 CnINI=0，两个换向沿各留 dt 个计数 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x0F;   /* 周期 0x0FFF */
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFF04 = 0x80;   /* PWM0 输出使能 */
+  P_SW2 = 0x00;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 20);
+  const r = vm.pwmApplyComplementary(0, 1);           /* 12 MHz、SYSclk/1 → 1 µs = 12 计数 */
+  ok(r.ok && r.dt === 12 && r.high === 2036, '互补预设：1 µs 死区=12 计数，高电平 2036/4096');
+  ok(vm.pwm.ch[0].t1 === 2036 && vm.pwm.ch[0].t2 === 0 && (vm.pwm.ch[0].cr & 0xC0) === 0xC0,
+    '主通道 PWM0：CnINI=1、T1=2036、T2=0');
+  ok(vm.pwm.ch[1].t1 === 4084 && vm.pwm.ch[1].t2 === 2048 && (vm.pwm.ch[1].cr & 0xC0) === 0x80,
+    '从通道 PWM1：CnINI=0、T2=2048、T1=4084');
+  ok(vm.pwm.ch[1].t2 - vm.pwm.ch[0].t1 === 12 && 4096 - vm.pwm.ch[1].t1 === 12,
+    '两个换向沿的死区都是 12 个计数');
+  const cInf = vm.pwmInfo();
+  ok(near(cInf.ch[0].duty, 2036 / 4096, 0.001) && near(cInf.ch[1].duty, 2036 / 4096, 0.001),
+    '互补两路占空比相等（49.7%），合计约一个周期减两段死区');
+  ok(!vm.pwmApplyComplementary(1, 1).ok, '奇数通道不能当主通道');
+  ok(!vm.pwmApplyComplementary(0, 200).ok, '死区超过周期时明确拒绝');
+}
+{
   /* 导出头：C51 用 XBYTE + unsigned int 指针，SDCC 只给字节宏（int 小端） */
   const hdrSnap = { name: 'stc8-pwm', chipId: CHIP, files: [{ path: 'main.c', content: 'void main(){}' }] };
   const c51 = EXPORT.build(hdrSnap, 'keil').generated.find(x => x.name === 'include/STC8A8K64S4A12.H').content;

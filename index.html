@@ -2573,6 +2573,17 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; font: 11px/1.55 var(--mono); letter-spacing: .01em; color: rgba(var(--fg-rgb), .74); }
 .dev-meta span { white-space: nowrap; }
 .dev-meta b { font-weight: 400; color: rgba(var(--fg-rgb), .88); }
+/* 增强型 PWM 的互补/死区控件：一行放下选择、微秒输入和应用按钮 */
+.dev-epwm-comp { align-items: center; gap: 6px 8px; }
+.dev-epwm-comp select,
+.dev-epwm-comp input {
+  height: 22px; padding: 0 4px; border-radius: 6px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, .22);
+  color: rgba(var(--fg-rgb), .88); font: 11px var(--mono);
+}
+.dev-epwm-comp select { padding-right: 2px; }
+.dev-epwm-comp input { width: 46px; text-align: right; }
+.dev-epwm-comp .btn { height: 22px; padding: 0 8px; font-size: 11px; }
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }
 /* 扩展口 P4～P7 的位图：等宽、逐位分开，扫一眼就能数出哪几位是 0 */
@@ -5233,6 +5244,17 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-head"><b>增强型 PWM · 8 通道</b><span id="epwm-out" class="dev-pill is-idle">停</span></div>
               <div class="dev-meta"><span>周期 <b id="epwm-period">0</b></span><span id="epwm-freq">— Hz</span></div>
               <div class="dev-meta"><span>计数 <b id="epwm-count">0</b></span><span id="epwm-note">PWMCKS=0 · SYSclk/1</span></div>
+          <div class="dev-meta dev-epwm-comp">
+            <select id="epwm-pair" aria-label="互补通道组">
+              <option value="0">PWM0/1</option>
+              <option value="2">PWM2/3</option>
+              <option value="4">PWM4/5</option>
+              <option value="6">PWM6/7</option>
+            </select>
+            <span>死区 <input id="epwm-dead" type="number" min="0" max="20" step="0.5" value="1"> µs</span>
+            <button class="btn sm" id="epwm-apply" type="button">应用互补</button>
+          </div>
+          <div class="dev-note" id="epwm-comp">选一组通道，按当前 PWM 时钟算双沿死区</div>
               <div class="dev-epwm-row"><span>PWM0</span><b id="epwm-pin0">P2.0</b><i aria-hidden="true"><em id="epwm-m0"></em></i><b id="epwm-v0">—</b></div>
               <div class="dev-epwm-row"><span>PWM1</span><b id="epwm-pin1">P2.1</b><i aria-hidden="true"><em id="epwm-m1"></em></i><b id="epwm-v1">—</b></div>
               <div class="dev-epwm-row"><span>PWM2</span><b id="epwm-pin2">P2.2</b><i aria-hidden="true"><em id="epwm-m2"></em></i><b id="epwm-v2">—</b></div>
@@ -7354,6 +7376,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       irq: 0,
       irqFD: 0,
       fault: false,
+      comp: null,
       ch: (function () {
         var a = [], i;
         for (i = 0; i < 8; i++) {
@@ -9714,6 +9737,47 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       return false;
     }
     return false;
+  };
+  /* 互补 + 死区预设：成对写 PWMn/PWMn+1 的翻转点。
+     主通道 CnINI=1、T2=0、T1=高电平宽度；从通道 CnINI=0、T2=主下降+死区、T1=周期末-死区。
+     这样两个换向沿各留出 dt 个计数，主从高电平等宽（周期扣掉两段死区再平分）。 */
+  VM.prototype.pwmApplyComplementary = function (base, deadUs) {
+    var p = this.pwm, n = base | 0;
+    if (!p) return { ok: false, reason: '当前型号没有增强型 PWM' };
+    if (n < 0 || n > 6 || (n & 1)) return { ok: false, reason: '主通道只能选 PWM0 / PWM2 / PWM4 / PWM6' };
+    var period = this.pwmPeriod();
+    if (period < 3) return { ok: false, reason: '周期太小，先把 PWMC 设到 3 以上' };
+    var N = period + 1;
+    var hz = this.pwmClockHz();
+    if (!hz) {
+      var info = this.pwmInfo();
+      hz = info ? info.hz : 0;
+    }
+    if (!(hz > 0)) return { ok: false, reason: 'PWM 时钟是 0：先让 T2 跑起来，或把 PWMCKS.SELT2 清零' };
+    var dt = Math.round((deadUs > 0 ? deadUs : 0) * hz / 1e6);
+    if (dt > period) return { ok: false, reason: '死区 ' + dt + ' 个计数已经超过整个周期' };
+    var high = Math.floor((N - 2 * dt) / 2);
+    if (high < 1) return { ok: false, reason: '死区太大，一个周期放不下两段死区' };
+    var lead = p.ch[n], trail = p.ch[n + 1];
+    lead.cr = (lead.cr & 0x1F) | 0xC0;          /* ENCnO=1、CnINI=1 */
+    lead.hld = 0;
+    lead.t1 = high;
+    lead.t2 = 0;
+    trail.cr = (trail.cr & 0x1F) | 0x80;        /* ENCnO=1、CnINI=0 */
+    trail.hld = 0;
+    trail.t1 = Math.min(N - dt, period);        /* 死区为 0 时落在周期末 */
+    trail.t2 = high + dt;
+    if (p.enabled) {
+      lead.level = 1;
+      trail.level = 0;
+      this.pwmDrive(n);
+      this.pwmDrive(n + 1);
+    }
+    p.comp = { base: n, dt: dt, high: high, period: period, hz: hz, deadUs: deadUs > 0 ? deadUs : 0 };
+    return {
+      ok: true, base: n, dt: dt, high: high, period: period, hz: hz,
+      leadT1: lead.t1, leadT2: lead.t2, trailT1: trail.t1, trailT2: trail.t2
+    };
   };
   VM.prototype.pwmHighCount = function (ch, period) {
     var init = (ch.cr & 0x40) ? 1 : 0;
@@ -17227,6 +17291,14 @@ void main(void)
                 : ((ew.cks & 0x10) ? 'PWMCKS.SELT2=1 · T2 溢出'
                   : 'PWMCKS=0 · SYSclk/' + (((ew.cks & 0x0F) + 1)));
             }
+            var ecomp = $('epwm-comp');
+            if (ecomp) {
+              var cpv = vm && vm.pwm ? vm.pwm.comp : null;
+              ecomp.textContent = !cpv
+                ? '选一组通道，按当前 PWM 时钟算双沿死区'
+                : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
+                  + cpv.high + '/' + (cpv.period + 1));
+            }
           }
         }
 
@@ -17490,6 +17562,28 @@ void main(void)
         if (!vm || !vm.sfr) return;
         vm.sfr.PCON = (vm.sfr.PCON || 0) & ~0x20;
         log('已手动清 PCON.LVDF；低电压恢复本身不会自动清这个标志。', 'dim');
+        renderDevices();
+      });
+    }
+
+    /* 增强型 PWM：按当前 PWM 时钟把一组通道改成互补输出，两个换向沿各留死区 */
+    var epwmApply = $('epwm-apply');
+    if (epwmApply && epwmApply.addEventListener) {
+      epwmApply.addEventListener('click', function () {
+        if (!vm || !vm.pwmApplyComplementary) { log('当前型号没有增强型 PWM。', 'err'); return; }
+        var pair = $('epwm-pair') ? +$('epwm-pair').value : 0;
+        var deadEl = $('epwm-dead');
+        var dead = deadEl ? parseFloat(deadEl.value) : 0;
+        if (!(dead >= 0)) dead = 0;
+        var r = vm.pwmApplyComplementary(pair, dead);
+        if (!r.ok) {
+          log('互补输出没设上：' + r.reason, 'err');
+          renderDevices();
+          return;
+        }
+        log('PWM' + r.base + '/' + (r.base + 1) + ' 已改成互补：死区 ' + r.dt + ' 个计数，'
+          + '主通道 T1=' + r.leadT1 + '、从通道 T2=' + r.trailT2 + '、T1=' + r.trailT1
+          + '（周期 ' + r.period + '，时钟 ' + Math.round(r.hz) + ' Hz）。', 'ok');
         renderDevices();
       });
     }

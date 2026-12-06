@@ -1236,6 +1236,14 @@
                 : ((ew.cks & 0x10) ? 'PWMCKS.SELT2=1 · T2 溢出'
                   : 'PWMCKS=0 · SYSclk/' + (((ew.cks & 0x0F) + 1)));
             }
+            var ecomp = $('epwm-comp');
+            if (ecomp) {
+              var cpv = vm && vm.pwm ? vm.pwm.comp : null;
+              ecomp.textContent = !cpv
+                ? '选一组通道，按当前 PWM 时钟算双沿死区'
+                : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
+                  + cpv.high + '/' + (cpv.period + 1));
+            }
           }
         }
 
@@ -1499,6 +1507,28 @@
         if (!vm || !vm.sfr) return;
         vm.sfr.PCON = (vm.sfr.PCON || 0) & ~0x20;
         log('已手动清 PCON.LVDF；低电压恢复本身不会自动清这个标志。', 'dim');
+        renderDevices();
+      });
+    }
+
+    /* 增强型 PWM：按当前 PWM 时钟把一组通道改成互补输出，两个换向沿各留死区 */
+    var epwmApply = $('epwm-apply');
+    if (epwmApply && epwmApply.addEventListener) {
+      epwmApply.addEventListener('click', function () {
+        if (!vm || !vm.pwmApplyComplementary) { log('当前型号没有增强型 PWM。', 'err'); return; }
+        var pair = $('epwm-pair') ? +$('epwm-pair').value : 0;
+        var deadEl = $('epwm-dead');
+        var dead = deadEl ? parseFloat(deadEl.value) : 0;
+        if (!(dead >= 0)) dead = 0;
+        var r = vm.pwmApplyComplementary(pair, dead);
+        if (!r.ok) {
+          log('互补输出没设上：' + r.reason, 'err');
+          renderDevices();
+          return;
+        }
+        log('PWM' + r.base + '/' + (r.base + 1) + ' 已改成互补：死区 ' + r.dt + ' 个计数，'
+          + '主通道 T1=' + r.leadT1 + '、从通道 T2=' + r.trailT2 + '、T1=' + r.trailT1
+          + '（周期 ' + r.period + '，时钟 ' + Math.round(r.hz) + ' Hz）。', 'ok');
         renderDevices();
       });
     }

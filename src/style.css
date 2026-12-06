@@ -2550,6 +2550,17 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; font: 11px/1.55 var(--mono); letter-spacing: .01em; color: rgba(var(--fg-rgb), .74); }
 .dev-meta span { white-space: nowrap; }
 .dev-meta b { font-weight: 400; color: rgba(var(--fg-rgb), .88); }
+/* 增强型 PWM 的互补/死区控件：一行放下选择、微秒输入和应用按钮 */
+.dev-epwm-comp { align-items: center; gap: 6px 8px; }
+.dev-epwm-comp select,
+.dev-epwm-comp input {
+  height: 22px; padding: 0 4px; border-radius: 6px;
+  border: 1px solid var(--line); background: rgba(0, 0, 0, .22);
+  color: rgba(var(--fg-rgb), .88); font: 11px var(--mono);
+}
+.dev-epwm-comp select { padding-right: 2px; }
+.dev-epwm-comp input { width: 46px; text-align: right; }
+.dev-epwm-comp .btn { height: 22px; padding: 0 8px; font-size: 11px; }
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }
 /* 扩展口 P4～P7 的位图：等宽、逐位分开，扫一眼就能数出哪几位是 0 */

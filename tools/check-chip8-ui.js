@@ -421,6 +421,27 @@ async function chooseChip(page, chipId) {
     ok(epwm.pin4 === 'P1.4' && epwm.pin5 === 'P6.5',
       'PWM 卡片：PWM4 切到 P1.4、PWM5 切到 P6.5：' + epwm.pin4 + ' / ' + epwm.pin5);
 
+    // 互补 + 死区：选 PWM2/3、死区 0.5 µs，卡片应显示 6 个计数与两路等占空比
+    await page.evaluate(() => {
+      document.getElementById('epwm-pair').value = '2';
+      document.getElementById('epwm-dead').value = '0.5';
+      document.getElementById('epwm-apply').click();
+    });
+    await sleep(600);
+    const comp = await page.evaluate(() => ({
+      note: document.getElementById('epwm-comp').textContent,
+      v2: document.getElementById('epwm-v2').textContent,
+      v3: document.getElementById('epwm-v3').textContent,
+      p2: document.getElementById('epwm-pin2').textContent,
+      p3: document.getElementById('epwm-pin3').textContent
+    }));
+    ok(/PWM2\/3/.test(comp.note) && /死区 6 计数/.test(comp.note) && /2042\/4096/.test(comp.note),
+      '互补预设：0.5 µs 换算成 6 个计数、高电平 2042/4096：' + comp.note);
+    ok(comp.v2 === '49.9%' && comp.v3 === '49.9%',
+      '互补两路占空比相等（49.9%）：' + comp.v2 + ' / ' + comp.v3);
+    ok(comp.p2 === 'P2.2' && comp.p3 === 'P2.3',
+      '互补仍在默认引脚：' + comp.p2 + ' / ' + comp.p3);
+
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);
