@@ -2577,6 +2577,21 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-epwm-scope .gap { fill: rgba(242, 128, 112, .55); }
 .dev-epwm-scope .guide { stroke: rgba(var(--fg-rgb), .32); stroke-width: 1; stroke-dasharray: 2 3; fill: none; }
 .dev-epwm-scope .cur { fill: rgba(var(--fg-rgb), .62); }
+/* 故障高阻时整条波形压灰：形状还在，但一眼看出八路都不再驱动 */
+.dev-epwm-scope.is-fault { filter: grayscale(1); opacity: .45; }
+/* 增强型 PWM 每行末尾多一列中断计数，比在占空比后面挤一段数字更清楚 */
+.dev-epwm-row { grid-template-columns: 34px 32px minmax(0, 1fr) 44px 24px; }
+.dev-epwm-row > .irq {
+  font: 10px var(--mono); text-align: right; color: rgba(var(--fg-rgb), .34);
+  font-variant-numeric: tabular-nums;
+}
+.dev-epwm-row > .irq.is-hot { color: var(--accent-strong, #3f9ad6); }
+.dev-epwm-fault .dev-note { flex: 1 1 auto; min-width: 0; }
+.dev-epwm-fault .ghost { flex: none; }
+.dev-epwm-fault .ghost[aria-pressed="true"] {
+  border-color: rgba(242, 128, 112, .55); color: rgba(242, 128, 112, .95);
+  background: rgba(242, 128, 112, .10);
+}
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }
 /* 扩展口 P4～P7 的位图：等宽、逐位分开，扫一眼就能数出哪几位是 0 */

@@ -1017,6 +1017,53 @@ void main(void) {
     'ETADC=0 时不触发 ADC，ADC_FLAG 与结果都保持 0');
 }
 {
+  /* 中断 22 的来源计数：归零（ECBI）与通道 T1 翻转（ECnI+ECnT1SI）分开记 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;   /* 周期 0x00FF */
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFF00 = 0x00;   /* PWM0T1=0x0080 */
+  *(unsigned char volatile xdata *)0xFF01 = 0x80;
+  *(unsigned char volatile xdata *)0xFF04 = 0x85;   /* ENC0O + EC0I + EC0T1SI */
+  P_SW2 = 0x00;
+  PWMCR = 0xC0;             /* ENPWM + ECBI */
+  while (1) { }
+}
+`, 300);
+  const inf = vm.pwmInfo();
+  ok(inf.irqWrap > 0 && inf.irqCh[0] > 0,
+    '中断 22 来源分开计数：归零 ' + inf.irqWrap + ' 次、PWM0 翻转 ' + inf.irqCh[0] + ' 次');
+  ok(inf.irqCh[1] === 0 && inf.irqCh[7] === 0, '没开的通道不计数');
+}
+{
+  /* 板级故障注入：模拟 P3.5 拉高，ENFD+FLTFLIO+FDIO 时八路停驱动 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFF04 = 0xC0;
+  P_SW2 = 0x00;
+  PWMFDCR = 0x72;           /* ENFD=1、FLTFLIO=1、INVIO=1（低有效）、FDIO=1 */
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 10);
+  ok(!vm.pwmInfo().fault, 'P3.5 松开（高电平、低有效）时不算故障');
+  ok(vm.pwmFaultInject(true) === true, '按住故障注入后进入故障高阻');
+  ok(vm.pwmInfo().fault && !vm.pwmInfo().ch[0].on && vm.pwmInfo().faults === 1,
+    '故障计数 1 次、通道输出停止驱动');
+  ok(vm.pwmFaultInject(false) === false && vm.pwmInfo().ch[0].on,
+    '松开后故障解除，通道恢复驱动');
+  vm.sfr.PWMFDCR = 0x52;    /* 关掉 ENFD，注入不该生效 */
+  ok(!vm.pwmFaultInject(true) && !vm.pwmInfo().fault, 'ENFD=0 时注入被忽略');
+}
+{
   /* 互补 + 死区预设：主通道 CnINI=1、从通道 CnINI=0，两个换向沿各留 dt 个计数 */
   const vm = runVm(`
 sfr P_SW2 = 0xBA;
@@ -1092,6 +1139,22 @@ void main(void) {
       'PWM 示例的 PWM0=62.5%、PWM1=75%');
     ok(inf.ch[4].pin === 'P1.4' && inf.ch[5].pin === 'P6.5', 'PWM 示例把 PWM4/PWM5 切到 P1.4 / P6.5');
     ok(appSrc.indexOf("id: 'proj-epwm-demo'") >= 0, '工程菜单有「打开增强型 PWM 示例工程」');
+  }
+  /* ETADC 示例：PWM 自己发 START，主循环读 FLAG 并把 12 位结果打上串口 */
+  const ma = /var EPWM_ADC_DEMO_CODE = \[([\s\S]*?)\]\.join\('\\n'\);/.exec(appSrc);
+  ok(!!ma, 'app.js 里有 EPWM_ADC_DEMO_CODE');
+  if (ma) {
+    const code = ma[1].split('\n').map(s => {
+      const t = /^\s*'(.*)',?\s*$/.exec(s);
+      return t ? t[1].replace(/\\'/g, "'") : null;
+    }).filter(s => s !== null).join('\n');
+    const vm = runVm(code, 600);
+    const inf = vm.pwmInfo();
+    ok(!vm.error && inf && inf.etadc && inf.tadc === 0x0200, 'ETADC 示例：ETADC=1、TADC=0x0200');
+    ok(inf.adcTrig > 0 && inf.ch[0].on, 'ETADC 示例由 PWM 硬件触发 ' + (inf ? inf.adcTrig : 0) + ' 次');
+    ok(/ADC:([0-9A-F]{4})/.test(vm.serial), 'ETADC 示例从串口打出 12 位采样值：'
+      + (vm.serial.split('\n')[0] || '').trim());
+    ok(appSrc.indexOf("id: 'proj-epwm-adc-demo'") >= 0, '工程菜单有「打开 PWM 触发 ADC 示例工程」');
   }
 }
 {

@@ -518,6 +518,81 @@ async function chooseChip(page, chipId) {
     ok(threePh.cur === 1 && curA > 0 && curB > 0 && curA !== curB,
       '波形带有一条随计数移动的游标：' + curA + ' → ' + curB);
 
+    // 故障注入：按住按钮 → 八路停驱动、波形压灰；松开恢复
+    const faultDown = await page.evaluate(() => {
+      const b = document.getElementById('epwm-fault');
+      b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      const scope = document.getElementById('epwm-scope');
+      return {
+        out: document.getElementById('epwm-out').textContent,
+        note: document.getElementById('epwm-fault-note').textContent,
+        pressed: b.getAttribute('aria-pressed'),
+        grey: scope.classList.contains('is-fault'),
+        v0: document.getElementById('epwm-v0').textContent
+      };
+    });
+    ok(faultDown.out === '故障高阻' && faultDown.pressed === 'true',
+      '按住「注入故障」：卡片进故障高阻（' + faultDown.out + '）');
+    ok(/故障高阻/.test(faultDown.note) && /FDIF 1/.test(faultDown.note),
+      '故障行同步报出 FDIF：' + faultDown.note);
+    ok(faultDown.grey && faultDown.v0 === '—',
+      '故障时波形压灰、通道占空比收起：' + faultDown.v0);
+    const faultUp = await page.evaluate(() => {
+      const b = document.getElementById('epwm-fault');
+      b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+      const scope = document.getElementById('epwm-scope');
+      return {
+        out: document.getElementById('epwm-out').textContent,
+        pressed: b.getAttribute('aria-pressed'),
+        grey: scope.classList.contains('is-fault'),
+        v0: document.getElementById('epwm-v0').textContent
+      };
+    });
+    ok(faultUp.out === '运行' && faultUp.pressed === 'false' && !faultUp.grey,
+      '松开后恢复运行、波形退出压灰：' + faultUp.out);
+    ok(faultUp.v0 === '49.9%', '松开后占空比回到 49.9%：' + faultUp.v0);
+
+    // PWM 触发 ADC 示例：ETADC 自动采样，卡片记中断 22 的通道计数，串口打 12 位值
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasAdcItem = await page.evaluate(() => {
+      const menu = document.getElementById('src-menu');
+      return Array.from(menu.querySelectorAll('button'))
+        .some(b => b.textContent.indexOf('打开 PWM 触发 ADC 示例工程') >= 0);
+    });
+    ok(hasAdcItem, '工程菜单里有「打开 PWM 触发 ADC 示例工程（STC8）」');
+    await page.evaluate(() => {
+      const menu = document.getElementById('src-menu');
+      const btn = Array.from(menu.querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开 PWM 触发 ADC 示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(2500);
+    const adcDemo = await page.evaluate(() => ({
+      out: document.getElementById('epwm-out').textContent,
+      note: document.getElementById('epwm-note').textContent,
+      period: document.getElementById('epwm-period').textContent,
+      v0: document.getElementById('epwm-v0').textContent,
+      i0: document.getElementById('epwm-i0').textContent,
+      hot: document.getElementById('epwm-i0').classList.contains('is-hot'),
+      faultNote: document.getElementById('epwm-fault-note').textContent
+    }));
+    ok(adcDemo.out === '运行' && adcDemo.period === '1023' && adcDemo.v0 === '50.0%',
+      'ADC 示例：周期 1023、PWM0=50.0%：' + adcDemo.period + ' / ' + adcDemo.v0);
+    ok(/TADC 512/.test(adcDemo.note), 'ADC 示例的时钟行标出 TADC：' + adcDemo.note);
+    ok(Number(adcDemo.i0) > 0 && adcDemo.hot,
+      '中断 22 的 PWM0 计数在卡片上累加：' + adcDemo.i0);
+    ok(/ENFD=0/.test(adcDemo.faultNote), '没开 ENFD 时故障行直接说注入无效：' + adcDemo.faultNote);
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#bottom-tabs button[data-tab="serial"]');
+    await sleep(500);
+    const adcSer = await page.evaluate(() => document.getElementById('serial-out').textContent);
+    ok(/ADC:[0-9A-F]{4} IRQ:[0-9A-F]{4}/.test(adcSer), 'ADC 示例串口打出采样值与中断计数：'
+      + (adcSer.split('\n')[0] || '').trim());
+
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);

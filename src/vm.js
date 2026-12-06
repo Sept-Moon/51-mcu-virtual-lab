@@ -1766,7 +1766,11 @@
       wraps: 0,
       adcTrig: 0,
       irq: 0,
+      irqCh: [0, 0, 0, 0, 0, 0, 0, 0],
+      irqWrap: 0,
       irqFD: 0,
+      faults: 0,
+      inject: false,
       fault: false,
       comp: null,
       ch: (function () {
@@ -3964,8 +3968,8 @@
     this.sfr.PWMIF = (this.sfr.PWMIF || 0) | (1 << n);
     var ecn = ch.cr & 0x04;                      /* ECnI */
     if (ecn) {
-      if (which === 1 && (ch.cr & 0x01)) p.irq |= (1 << n);    /* ECnT1SI */
-      if (which === 2 && (ch.cr & 0x02) && ch.t1 !== ch.t2) p.irq |= (1 << n);
+      if (which === 1 && (ch.cr & 0x01)) { p.irq |= (1 << n); p.irqCh[n]++; }    /* ECnT1SI */
+      if (which === 2 && (ch.cr & 0x02) && ch.t1 !== ch.t2) { p.irq |= (1 << n); p.irqCh[n]++; }
     }
     this.pwmDrive(n);
   };
@@ -3974,7 +3978,7 @@
     p.wraps++;
     p.counter = 0;
     this.sfr.PWMCFG = (this.sfr.PWMCFG || 0) | 0x80;    /* CBIF */
-    if (this.sfr.PWMCR & 0x40) p.irq |= 0x100;          /* ECBI 走同一向量 */
+    if (this.sfr.PWMCR & 0x40) { p.irq |= 0x100; p.irqWrap++; }   /* ECBI 走同一向量 */
     for (i = 0; i < 8; i++) {
       var ch = p.ch[i];
       if (!(ch.cr & 0x80)) continue;
@@ -4041,6 +4045,7 @@
     if (v & 0x02) {                                    /* P3.5 电平作故障源 */
       var lv = this.rawPin('P3.5') ? 1 : 0;
       if (v & 0x40) lv = lv ? 0 : 1;                   /* INVIO */
+      if (this.pwm.inject) lv = 1;                     /* 板级注入：直接给有效电平 */
       if (lv) return true;
     }
     return false;
@@ -4050,6 +4055,7 @@
     var on = this.pwmFaultActive();
     if (on && !p.fault) {
       this.sfr.PWMFDCR = v | 0x01;                     /* FDIF */
+      p.faults++;
       if (v & 0x08) p.irqFD = 1;                       /* EFDI */
       if (v & 0x10) {                                  /* FLTFLIO：输出转高阻 */
         p.fault = true;
@@ -4060,6 +4066,15 @@
       p.fault = false;
       for (var i = 0; i < 8; i++) this.pwmDrive(i);
     }
+  };
+  /* 板级「故障注入」：模拟外部把 P3.5 拉到有效电平。仍然要 ENFD=1 且
+     FDIO=1 才算故障源，松开就恢复；返回当前是否处于故障高阻。 */
+  VM.prototype.pwmFaultInject = function (on) {
+    var p = this.pwm;
+    if (!p) return false;
+    p.inject = !!on;
+    this.servicePwmFault();
+    return !!p.fault;
   };
   VM.prototype.servicePwmInterrupt = function* (vec) {
     var f = this.isr[vec];
@@ -4334,6 +4349,12 @@
       counter: p.counter,
       wraps: p.wraps,
       adcTrig: p.adcTrig,
+      irqCh: p.irqCh.slice(),
+      irqWrap: p.irqWrap,
+      faults: p.faults,
+      inject: p.inject,
+      fdcr: this.sfr.PWMFDCR | 0,
+      ecbi: !!(this.sfr.PWMCR & 0x40),
       etadc: !!(this.sfr.PWMCFG & 0x40),
       tadc: p.tadc & 0x7FFF,
       cks: p.cks,

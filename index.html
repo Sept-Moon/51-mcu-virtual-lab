@@ -2600,6 +2600,21 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-epwm-scope .gap { fill: rgba(242, 128, 112, .55); }
 .dev-epwm-scope .guide { stroke: rgba(var(--fg-rgb), .32); stroke-width: 1; stroke-dasharray: 2 3; fill: none; }
 .dev-epwm-scope .cur { fill: rgba(var(--fg-rgb), .62); }
+/* 故障高阻时整条波形压灰：形状还在，但一眼看出八路都不再驱动 */
+.dev-epwm-scope.is-fault { filter: grayscale(1); opacity: .45; }
+/* 增强型 PWM 每行末尾多一列中断计数，比在占空比后面挤一段数字更清楚 */
+.dev-epwm-row { grid-template-columns: 34px 32px minmax(0, 1fr) 44px 24px; }
+.dev-epwm-row > .irq {
+  font: 10px var(--mono); text-align: right; color: rgba(var(--fg-rgb), .34);
+  font-variant-numeric: tabular-nums;
+}
+.dev-epwm-row > .irq.is-hot { color: var(--accent-strong, #3f9ad6); }
+.dev-epwm-fault .dev-note { flex: 1 1 auto; min-width: 0; }
+.dev-epwm-fault .ghost { flex: none; }
+.dev-epwm-fault .ghost[aria-pressed="true"] {
+  border-color: rgba(242, 128, 112, .55); color: rgba(242, 128, 112, .95);
+  background: rgba(242, 128, 112, .10);
+}
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }
 /* 扩展口 P4～P7 的位图：等宽、逐位分开，扫一眼就能数出哪几位是 0 */
@@ -5260,6 +5275,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-head"><b>增强型 PWM · 8 通道</b><span id="epwm-out" class="dev-pill is-idle">停</span></div>
               <div class="dev-meta"><span>周期 <b id="epwm-period">0</b></span><span id="epwm-freq">— Hz</span></div>
               <div class="dev-meta"><span>计数 <b id="epwm-count">0</b></span><span id="epwm-note">PWMCKS=0 · SYSclk/1</span></div>
+          <div class="dev-row dev-epwm-fault">
+            <button class="ghost dev-action" id="epwm-fault" type="button" aria-pressed="false" title="按住把故障源拉到有效电平，松开恢复">按住注入故障</button>
+            <span class="dev-note" id="epwm-fault-note">FDIF 0</span>
+          </div>
           <div class="dev-meta dev-epwm-comp">
             <select id="epwm-pair" aria-label="互补通道组">
               <option value="0">PWM0/1</option>
@@ -5274,15 +5293,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           </div>
           <div class="dev-note" id="epwm-comp">选一组通道，按当前 PWM 时钟算双沿死区</div>
           <div class="dev-epwm-scope" id="epwm-scope" hidden></div>
-              <div class="dev-epwm-row"><span>PWM0</span><b id="epwm-pin0">P2.0</b><i aria-hidden="true"><em id="epwm-m0"></em></i><b id="epwm-v0">—</b></div>
-              <div class="dev-epwm-row"><span>PWM1</span><b id="epwm-pin1">P2.1</b><i aria-hidden="true"><em id="epwm-m1"></em></i><b id="epwm-v1">—</b></div>
-              <div class="dev-epwm-row"><span>PWM2</span><b id="epwm-pin2">P2.2</b><i aria-hidden="true"><em id="epwm-m2"></em></i><b id="epwm-v2">—</b></div>
-              <div class="dev-epwm-row"><span>PWM3</span><b id="epwm-pin3">P2.3</b><i aria-hidden="true"><em id="epwm-m3"></em></i><b id="epwm-v3">—</b></div>
-              <div class="dev-epwm-row"><span>PWM4</span><b id="epwm-pin4">P2.4</b><i aria-hidden="true"><em id="epwm-m4"></em></i><b id="epwm-v4">—</b></div>
-              <div class="dev-epwm-row"><span>PWM5</span><b id="epwm-pin5">P2.5</b><i aria-hidden="true"><em id="epwm-m5"></em></i><b id="epwm-v5">—</b></div>
-              <div class="dev-epwm-row"><span>PWM6</span><b id="epwm-pin6">P2.6</b><i aria-hidden="true"><em id="epwm-m6"></em></i><b id="epwm-v6">—</b></div>
-              <div class="dev-epwm-row"><span>PWM7</span><b id="epwm-pin7">P2.7</b><i aria-hidden="true"><em id="epwm-m7"></em></i><b id="epwm-v7">—</b></div>
-              <div class="dev-note">每个周期在 T1 翻低、T2 翻高；Cn_S 可把通道切到 P1.n / P6.n</div>
+              <div class="dev-epwm-row"><span>PWM0</span><b id="epwm-pin0">P2.0</b><i aria-hidden="true"><em id="epwm-m0"></em></i><b id="epwm-v0">—</b><span class="irq" id="epwm-i0">0</span></div>
+              <div class="dev-epwm-row"><span>PWM1</span><b id="epwm-pin1">P2.1</b><i aria-hidden="true"><em id="epwm-m1"></em></i><b id="epwm-v1">—</b><span class="irq" id="epwm-i1">0</span></div>
+              <div class="dev-epwm-row"><span>PWM2</span><b id="epwm-pin2">P2.2</b><i aria-hidden="true"><em id="epwm-m2"></em></i><b id="epwm-v2">—</b><span class="irq" id="epwm-i2">0</span></div>
+              <div class="dev-epwm-row"><span>PWM3</span><b id="epwm-pin3">P2.3</b><i aria-hidden="true"><em id="epwm-m3"></em></i><b id="epwm-v3">—</b><span class="irq" id="epwm-i3">0</span></div>
+              <div class="dev-epwm-row"><span>PWM4</span><b id="epwm-pin4">P2.4</b><i aria-hidden="true"><em id="epwm-m4"></em></i><b id="epwm-v4">—</b><span class="irq" id="epwm-i4">0</span></div>
+              <div class="dev-epwm-row"><span>PWM5</span><b id="epwm-pin5">P2.5</b><i aria-hidden="true"><em id="epwm-m5"></em></i><b id="epwm-v5">—</b><span class="irq" id="epwm-i5">0</span></div>
+              <div class="dev-epwm-row"><span>PWM6</span><b id="epwm-pin6">P2.6</b><i aria-hidden="true"><em id="epwm-m6"></em></i><b id="epwm-v6">—</b><span class="irq" id="epwm-i6">0</span></div>
+              <div class="dev-epwm-row"><span>PWM7</span><b id="epwm-pin7">P2.7</b><i aria-hidden="true"><em id="epwm-m7"></em></i><b id="epwm-v7">—</b><span class="irq" id="epwm-i7">0</span></div>
+              <div class="dev-note">每个周期在 T1 翻低、T2 翻高；右侧数字是中断 22 里该通道的触发次数</div>
             </div>
             <div class="dev-card" id="dev-lvd-card" hidden>
               <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
@@ -7394,7 +7413,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       wraps: 0,
       adcTrig: 0,
       irq: 0,
+      irqCh: [0, 0, 0, 0, 0, 0, 0, 0],
+      irqWrap: 0,
       irqFD: 0,
+      faults: 0,
+      inject: false,
       fault: false,
       comp: null,
       ch: (function () {
@@ -9592,8 +9615,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     this.sfr.PWMIF = (this.sfr.PWMIF || 0) | (1 << n);
     var ecn = ch.cr & 0x04;                      /* ECnI */
     if (ecn) {
-      if (which === 1 && (ch.cr & 0x01)) p.irq |= (1 << n);    /* ECnT1SI */
-      if (which === 2 && (ch.cr & 0x02) && ch.t1 !== ch.t2) p.irq |= (1 << n);
+      if (which === 1 && (ch.cr & 0x01)) { p.irq |= (1 << n); p.irqCh[n]++; }    /* ECnT1SI */
+      if (which === 2 && (ch.cr & 0x02) && ch.t1 !== ch.t2) { p.irq |= (1 << n); p.irqCh[n]++; }
     }
     this.pwmDrive(n);
   };
@@ -9602,7 +9625,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     p.wraps++;
     p.counter = 0;
     this.sfr.PWMCFG = (this.sfr.PWMCFG || 0) | 0x80;    /* CBIF */
-    if (this.sfr.PWMCR & 0x40) p.irq |= 0x100;          /* ECBI 走同一向量 */
+    if (this.sfr.PWMCR & 0x40) { p.irq |= 0x100; p.irqWrap++; }   /* ECBI 走同一向量 */
     for (i = 0; i < 8; i++) {
       var ch = p.ch[i];
       if (!(ch.cr & 0x80)) continue;
@@ -9669,6 +9692,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (v & 0x02) {                                    /* P3.5 电平作故障源 */
       var lv = this.rawPin('P3.5') ? 1 : 0;
       if (v & 0x40) lv = lv ? 0 : 1;                   /* INVIO */
+      if (this.pwm.inject) lv = 1;                     /* 板级注入：直接给有效电平 */
       if (lv) return true;
     }
     return false;
@@ -9678,6 +9702,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     var on = this.pwmFaultActive();
     if (on && !p.fault) {
       this.sfr.PWMFDCR = v | 0x01;                     /* FDIF */
+      p.faults++;
       if (v & 0x08) p.irqFD = 1;                       /* EFDI */
       if (v & 0x10) {                                  /* FLTFLIO：输出转高阻 */
         p.fault = true;
@@ -9688,6 +9713,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       p.fault = false;
       for (var i = 0; i < 8; i++) this.pwmDrive(i);
     }
+  };
+  /* 板级「故障注入」：模拟外部把 P3.5 拉到有效电平。仍然要 ENFD=1 且
+     FDIO=1 才算故障源，松开就恢复；返回当前是否处于故障高阻。 */
+  VM.prototype.pwmFaultInject = function (on) {
+    var p = this.pwm;
+    if (!p) return false;
+    p.inject = !!on;
+    this.servicePwmFault();
+    return !!p.fault;
   };
   VM.prototype.servicePwmInterrupt = function* (vec) {
     var f = this.isr[vec];
@@ -9962,6 +9996,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       counter: p.counter,
       wraps: p.wraps,
       adcTrig: p.adcTrig,
+      irqCh: p.irqCh.slice(),
+      irqWrap: p.irqWrap,
+      faults: p.faults,
+      inject: p.inject,
+      fdcr: this.sfr.PWMFDCR | 0,
+      ecbi: !!(this.sfr.PWMCR & 0x40),
       etadc: !!(this.sfr.PWMCFG & 0x40),
       tadc: p.tadc & 0x7FFF,
       cks: p.cks,
@@ -17242,11 +17282,13 @@ void main(void)
       el.innerHTML = s;
     }
     el.hidden = false;
+    if (el.classList) el.classList.toggle('is-fault', !!(inf && inf.fault));
     var curEl = el.querySelector ? el.querySelector('.cur') : null;
     if (curEl) curEl.setAttribute('x', px((inf.counter || 0) % n).toFixed(1));
-    el.title = three
+    el.title = (three
       ? '虚线：周期 1/3 与 2/3 的分界（相位差 120°）；白线：当前计数位置'
-      : '白线：当前计数位置';
+      : '白线：当前计数位置')
+      + ((inf && inf.fault) ? '；故障高阻中，波形只作参考' : '');
   }
   function renderDevices() {
     function fmtHz(hz) {
@@ -17519,10 +17561,17 @@ void main(void)
             for (ei = 0; ei < 8; ei++) {
               var row = ew ? ew.ch[ei] : null;
               var pinEl = $('epwm-pin' + ei), valEl = $('epwm-v' + ei), barEl = $('epwm-m' + ei);
+              var irqEl = $('epwm-i' + ei);
               var lit = !!(row && row.on);
               if (pinEl) pinEl.textContent = row && row.pin ? row.pin : '无效';
               if (valEl) valEl.textContent = lit ? (row.duty * 100).toFixed(1) + '%' : '—';
               if (barEl) barEl.style.width = lit ? (row.duty * 100).toFixed(1) + '%' : '0%';
+              if (irqEl) {
+                var icnt = ew && ew.irqCh ? (ew.irqCh[ei] | 0) : 0;
+                if (irqEl.textContent !== String(icnt)) irqEl.textContent = String(icnt);
+                if (irqEl.classList) irqEl.classList.toggle('is-hot', icnt > 0);
+                irqEl.title = '中断 22 · PWM' + ei + ' 触发 ' + icnt + ' 次';
+              }
             }
             if (eo) {
               eo.textContent = !ew ? '停' : (ew.fault ? '故障高阻' : (ew.enabled ? '运行' : '停'));
@@ -17536,6 +17585,19 @@ void main(void)
                 : ((ew.cks & 0x10) ? 'PWMCKS.SELT2=1 · T2 溢出'
                   : 'PWMCKS=0 · SYSclk/' + (((ew.cks & 0x0F) + 1)))
                   + (ew.etadc ? ' · TADC ' + ew.tadc : '');
+            }
+            var efb = $('epwm-fault'), efn = $('epwm-fault-note');
+            if (efb && efb.setAttribute) efb.setAttribute('aria-pressed', ew && ew.inject ? 'true' : 'false');
+            if (efn) {
+              if (!ew) efn.textContent = 'FDIF 0';
+              else if (!(ew.fdcr & 0x20)) efn.textContent = 'ENFD=0 · 注入无效';
+              else if (!(ew.fdcr & 0x02)) efn.textContent = 'FDIO=0 · 不接 P3.5';
+              else {
+                /* FDIF 会一直挂到软件写 1 清，所以正常后也要把标志位一起报出来 */
+                efn.textContent = (ew.fault ? '故障高阻' : '正常')
+                  + ' · FDIF ' + (ew.fdcr & 1)
+                  + (ew.ecbi ? ' · 归零 ' + (ew.irqWrap | 0) : '');
+              }
             }
             var ecomp = $('epwm-comp');
             if (ecomp) {
@@ -17857,6 +17919,50 @@ void main(void)
       });
     }
 
+    /* 增强型 PWM 故障注入：按住等于把 P3.5 这路故障源拉到有效电平，松开恢复。
+       和真实硬件一样，只有 PWMFDCR 里 ENFD=1、FDIO=1 才会真进故障高阻。 */
+    var epwmFault = $('epwm-fault');
+    if (epwmFault && epwmFault.addEventListener) {
+      var epwmFaultWarned = false;
+      var setEpwmFault = function (on) {
+        if (!vm || !vm.pwmFaultInject) return;
+        var fdcr = vm.sfr ? (vm.sfr.PWMFDCR | 0) : 0;
+        var tripped = vm.pwmFaultInject(on);
+        if (on && !(fdcr & 0x20) && !epwmFaultWarned) {
+          epwmFaultWarned = true;
+          log('故障检测没开：先给 PWMFDCR.ENFD（B5）写 1，注入才会把八路拉成高阻。', 'warn');
+        } else if (on && !(fdcr & 0x02) && !epwmFaultWarned) {
+          epwmFaultWarned = true;
+          log('FDIO=0，故障输入没接到 P3.5；置 PWMFDCR.FDIO（B1）后再试。', 'warn');
+        } else if (on && tripped) {
+          log('已注入故障：八路 PWM 全部进高阻，FDIF 置 1；EFDI+EA 打开时进 interrupt 23。', 'warn');
+        } else if (!on) {
+          log('故障源已松开，八路输出恢复驱动（FDIF 仍要软件写 1 清）。', 'dim');
+        }
+        renderDevices();
+      };
+      epwmFault.addEventListener('pointerdown', function (e) {
+        if (e && e.button) return;              /* 只认左键/触摸 */
+        if (e && e.preventDefault) e.preventDefault();
+        setEpwmFault(true);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+        epwmFault.addEventListener(ev, function () { setEpwmFault(false); });
+      });
+      epwmFault.addEventListener('keydown', function (e) {
+        if (e && (e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+          if (e.preventDefault) e.preventDefault();
+          setEpwmFault(true);
+        }
+      });
+      epwmFault.addEventListener('keyup', function (e) {
+        if (e && (e.key === ' ' || e.key === 'Enter')) {
+          if (e.preventDefault) e.preventDefault();
+          setEpwmFault(false);
+        }
+      });
+      epwmFault.addEventListener('blur', function () { setEpwmFault(false); });
+    }
     /* CCP 波形源：通道、频率、开关都直接写进当前 VM，运行中改也立刻生效 */
     var pcaSigOn = $('pca-sig-on');
     if (pcaSigOn && pcaSigOn.addEventListener) {
@@ -20707,6 +20813,7 @@ void main(void)
       { id: 'proj-verify', label: '用本机编译器校验（C51）' },
       { id: 'proj-i2c-demo', label: '打开 I2C 示例工程（STC8）' },
     { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
+      { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -20765,6 +20872,7 @@ void main(void)
     if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
+    if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
       if ($('btn-save')) $('btn-save').click();
@@ -24489,6 +24597,7 @@ void main(void)
     '',
     'sfr P_SW2  = 0xBA;',
     'sfr PWMCR  = 0xFE;',
+    'sfr PWMFDCR = 0xF7;',
     '',
     '/* 扩展区寄存器只能用绝对地址访问 */',
     '#define PWMCH  (*(unsigned char volatile xdata *)0xFFF0)',
@@ -24558,6 +24667,8 @@ void main(void)
     '',
     '    P_SW2 = 0x00;',
     '    PWMCR = 0x80;             /* ENPWM=1：计数器从 0 开始跑 */',
+    '    /* 故障检测待命：低有效、桥臂输出高阻；按住板上的「注入故障」就停驱动 */',
+    '    PWMFDCR = 0x72;',
     '    while (1) {',
     '    }',
     '}'
@@ -24587,6 +24698,141 @@ void main(void)
     renderDebug();
     setPage('board');
     log('增强型 PWM 示例已载入并开始运行：看右侧「增强型 PWM · 8 通道」卡片的占空比与引脚。', 'dim');
+  }
+
+  /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，
+     把 12 位采样值从串口按十六进制打出来。板上的 ADC0 滑杆就是「电位器」。 */
+  var EPWM_ADC_DEMO_CODE = [
+    '/* PWM 触发 ADC 示例：PWM0 以 50% 占空比运行，计数器走到 TADC 时',
+    '   由硬件给 ADC 置 START；主循环只等 FLAG、读 12 位结果，从串口打出来。',
+    '   把开发板上的 ADC0 滑杆当电位器拖动，串口数值会跟着变。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2   = 0xBA;',
+    'sfr PWMCR   = 0xFE;',
+    'sfr PWMCFG  = 0xF1;',
+    'sfr PWMIF   = 0xF6;',
+    'sfr ADCCFG  = 0xDE;',
+    'sfr ADC_CONTR = 0xBC;',
+    'sfr ADC_RES   = 0xBD;',
+    'sfr ADC_RESL  = 0xBE;',
+    '',
+    '/* 扩展区寄存器只能用绝对地址访问 */',
+    '#define PWMCH  (*(unsigned char volatile xdata *)0xFFF0)',
+    '#define PWMCL  (*(unsigned char volatile xdata *)0xFFF1)',
+    '#define PWMCKS (*(unsigned char volatile xdata *)0xFFF2)',
+    '#define TADCPH (*(unsigned char volatile xdata *)0xFFF3)',
+    '#define TADCPL (*(unsigned char volatile xdata *)0xFFF4)',
+    '#define PWM0T1H (*(unsigned char volatile xdata *)0xFF00)',
+    '#define PWM0T1L (*(unsigned char volatile xdata *)0xFF01)',
+    '#define PWM0CR  (*(unsigned char volatile xdata *)0xFF04)',
+    '',
+    'void UartBegin(void)',
+    '{',
+    '    SCON = 0x40;             /* 方式 1，只发不收 */',
+    '    TMOD &= 0x0F;',
+    '    TMOD |= 0x20;            /* T1 方式 2：8 位自动重装 */',
+    '    TH1 = 0xFA;',
+    '    TL1 = 0xFA;',
+    '    TR1 = 1;',
+    '}',
+    '',
+    'void UartPutChar(unsigned char c)',
+    '{',
+    '    SBUF = c;',
+    '    while (TI == 0) {',
+    '    }',
+    '    TI = 0;',
+    '}',
+    '',
+    'void UartHex(unsigned char v)',
+    '{',
+    '    unsigned char hi = v >> 4;',
+    '    unsigned char lo = v & 0x0F;',
+    '',
+    '    UartPutChar(hi < 10 ? 0x30 + hi : 0x37 + hi);',
+    '    UartPutChar(lo < 10 ? 0x30 + lo : 0x37 + lo);',
+    '}',
+    '',
+    'volatile unsigned int PwmTicks;      /* PWM0 翻低中断（中断 22）来了几次 */',
+    '',
+    'void PwmIsr(void) interrupt 22',
+    '{',
+    '    if (PWMIF & 0x01) {              /* C0IF：PWM0 的 T1 翻转 */',
+    '        PWMIF = 0x01;                /* 写 1 清这一位 */',
+    '        PwmTicks++;',
+    '    }',
+    '}',
+    '',
+    'void main(void)',
+    '{',
+    '    unsigned int v;',
+    '',
+    '    UartBegin();',
+    '    ADC_CONTR = 0x80;        /* POWER=1，通道 0（P1.0 / ADC0 滑杆） */',
+    '    ADCCFG = 0x2F;           /* 12 位、RESFMT=0、转换时钟最快 */',
+    '',
+    '    P_SW2 = 0x80;',
+    '    PWMCKS = 0x00;           /* PWM 时钟 = SYSclk/1 */',
+    '    PWMCH = 0x03;            /* 周期 0x03FF */',
+    '    PWMCL = 0xFF;',
+    '    PWM0T1H = 0x02; PWM0T1L = 0x00;   /* 50% 处翻低，卡片上看得到波形 */',
+    '    PWM0CR  = 0x85;          /* ENC0O + EC0I + EC0T1SI：翻低就进中断 22 */',
+    '    TADCPH = 0x02; TADCPL = 0x00;     /* 计数到 0x0200 时发 ADC 启动 */',
+    '    PWMCFG |= 0x40;          /* ETADC=1：PWM 硬件负责置 START */',
+    '    PWMCR = 0x80;            /* ENPWM=1，计数器开跑 */',
+    '    P_SW2 = 0x00;',
+    '    EA = 1;',
+    '',
+    '    UartPutChar(0x41);       /* A */',
+    '    UartPutChar(0x44);       /* D */',
+    '    UartPutChar(0x43);       /* C */',
+    '    UartPutChar(0x3A);       /* : */',
+    '',
+    '    while (1) {',
+    '        if (ADC_CONTR & 0x20) {          /* ADC_FLAG：一次转换完成 */',
+    '            v = ((unsigned int)ADC_RES << 4) | (ADC_RESL >> 4);',
+    '            ADC_CONTR &= ~0x20;          /* 写 0 清 FLAG，等下一次触发 */',
+    '            UartHex((unsigned char)(v >> 8));',
+    '            UartHex((unsigned char)v);',
+    '            UartPutChar(0x20);           /* 空格 */',
+    '            UartPutChar(0x49);           /* I */',
+    '            UartPutChar(0x52);           /* R */',
+    '            UartPutChar(0x51);           /* Q */',
+    '            UartPutChar(0x3A);           /* : */',
+    '            UartHex((unsigned char)(PwmTicks >> 8));',
+    '            UartHex((unsigned char)PwmTicks);',
+    '            UartPutChar(0x0D);',
+    '            UartPutChar(0x0A);',
+    '        }',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openEpwmAdcDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8a8k64s4a12');
+    project.name = 'PWM 示例：PWM 触发 ADC 采样';
+    var f = fileOf('main.c');
+    if (f) { f.content = EPWM_ADC_DEMO_CODE; f.dirty = false; }
+    codeEl.value = EPWM_ADC_DEMO_CODE;
+    histReset('main.c', EPWM_ADC_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('PWM 触发 ADC 示例：周期 0x03FF，TADC=0x0200，串口按 12 位十六进制打采样值。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('PWM 触发 ADC 示例已运行：卡片会显示 ETADC 与 TADC；拖板上 ADC0 滑杆看串口数值变化。', 'dim');
   }
 
   /* 打字时不必每个字都序列化整个工程，攒 300ms 再写一次 */
