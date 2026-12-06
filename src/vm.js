@@ -4136,19 +4136,9 @@
     var p = this.pwm, n = base | 0;
     if (!p) return { ok: false, reason: '当前型号没有增强型 PWM' };
     if (n < 0 || n > 6 || (n & 1)) return { ok: false, reason: '主通道只能选 PWM0 / PWM2 / PWM4 / PWM6' };
-    var period = this.pwmPeriod();
-    if (period < 3) return { ok: false, reason: '周期太小，先把 PWMC 设到 3 以上' };
-    var N = period + 1;
-    var hz = this.pwmClockHz();
-    if (!hz) {
-      var info = this.pwmInfo();
-      hz = info ? info.hz : 0;
-    }
-    if (!(hz > 0)) return { ok: false, reason: 'PWM 时钟是 0：先让 T2 跑起来，或把 PWMCKS.SELT2 清零' };
-    var dt = Math.round((deadUs > 0 ? deadUs : 0) * hz / 1e6);
-    if (dt > period) return { ok: false, reason: '死区 ' + dt + ' 个计数已经超过整个周期' };
-    var high = Math.floor((N - 2 * dt) / 2);
-    if (high < 1) return { ok: false, reason: '死区太大，一个周期放不下两段死区' };
+    var plan = this.pwmComplementaryPlan(deadUs);
+    if (!plan.ok) return plan;
+    var period = plan.period, N = period + 1, hz = plan.hz, dt = plan.dt, high = plan.high;
     var lead = p.ch[n], trail = p.ch[n + 1];
     lead.cr = (lead.cr & 0x1F) | 0xC0;          /* ENCnO=1、CnINI=1 */
     lead.hld = 0;
@@ -4169,6 +4159,41 @@
       ok: true, base: n, dt: dt, high: high, period: period, hz: hz,
       leadT1: lead.t1, leadT2: lead.t2, trailT1: trail.t1, trailT2: trail.t2
     };
+  };
+  /* 四组一起套互补：三相六路常用 PWM0～PWM5，PWM6/7 顺手补齐。
+     先算一遍计划，计划不过就直接返回，不会只改到一半。 */
+  VM.prototype.pwmApplyComplementaryAll = function (deadUs) {
+    var p = this.pwm, bases = [0, 2, 4, 6], i, r = null;
+    if (!p) return { ok: false, reason: '当前型号没有增强型 PWM' };
+    var plan = this.pwmComplementaryPlan(deadUs);
+    if (!plan.ok) return plan;
+    for (i = 0; i < bases.length; i++) {
+      r = this.pwmApplyComplementary(bases[i], deadUs);
+      if (!r.ok) return { ok: false, reason: r.reason, applied: i };
+    }
+    p.comp.base = 0;                            /* 波形带固定看第一组 */
+    p.comp.all = true;
+    p.comp.pairs = bases.length;
+    r.all = true;
+    r.pairs = bases.length;
+    return r;
+  };
+  /* 互补参数的前置换算：周期、时钟、死区计数与高电平宽度，写寄存器前先过一遍 */
+  VM.prototype.pwmComplementaryPlan = function (deadUs) {
+    var period = this.pwmPeriod();
+    if (period < 3) return { ok: false, reason: '周期太小，先把 PWMC 设到 3 以上' };
+    var N = period + 1;
+    var hz = this.pwmClockHz();
+    if (!hz) {
+      var info = this.pwmInfo();
+      hz = info ? info.hz : 0;
+    }
+    if (!(hz > 0)) return { ok: false, reason: 'PWM 时钟是 0：先让 T2 跑起来，或把 PWMCKS.SELT2 清零' };
+    var dt = Math.round((deadUs > 0 ? deadUs : 0) * hz / 1e6);
+    if (dt > period) return { ok: false, reason: '死区 ' + dt + ' 个计数已经超过整个周期' };
+    var high = Math.floor((N - 2 * dt) / 2);
+    if (high < 1) return { ok: false, reason: '死区太大，一个周期放不下两段死区' };
+    return { ok: true, dt: dt, high: high, period: period, hz: hz };
   };
   VM.prototype.pwmHighCount = function (ch, period) {
     var init = (ch.cr & 0x40) ? 1 : 0;

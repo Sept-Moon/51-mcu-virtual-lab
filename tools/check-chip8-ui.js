@@ -455,6 +455,25 @@ async function chooseChip(page, chipId) {
       '互补波形画出来：两路矩形共 ' + scope.hi + ' 个');
     ok(scope.gap === 2, '波形标出两段死区：' + scope.gap + ' 段');
 
+    // 四组一键：下拉选「全部四组」，八路都应改互补，波形固定看第一组
+    await page.evaluate(() => {
+      document.getElementById('epwm-pair').value = 'all';
+      document.getElementById('epwm-dead').value = '0.5';
+      document.getElementById('epwm-apply').click();
+    });
+    await sleep(600);
+    const allComp = await page.evaluate(() => ({
+      note: document.getElementById('epwm-comp').textContent,
+      vals: [0, 1, 2, 3, 4, 5, 6, 7].map(i => document.getElementById('epwm-v' + i).textContent),
+      labels: Array.from(document.querySelectorAll('#epwm-scope text')).map(t => t.textContent)
+    }));
+    ok(/四组/.test(allComp.note) && /死区 6 计数/.test(allComp.note),
+      '四组预设：结果行标出四组与死区计数：' + allComp.note);
+    ok(allComp.vals.every(v => v === '49.9%'),
+      '八路占空比一致：' + allComp.vals.join(' / '));
+    ok(allComp.labels.join(',') === 'PWM0,PWM1',
+      '四组的波形带固定看第一组：' + allComp.labels.join(','));
+
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);

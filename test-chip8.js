@@ -992,6 +992,15 @@ void main(void) {
     '互补两路占空比相等（49.7%），合计约一个周期减两段死区');
   ok(!vm.pwmApplyComplementary(1, 1).ok, '奇数通道不能当主通道');
   ok(!vm.pwmApplyComplementary(0, 200).ok, '死区超过周期时明确拒绝');
+  const ra = vm.pwmApplyComplementaryAll(1);
+  ok(ra.ok && ra.all && ra.pairs === 4,
+    '四组一起套互补：一次返回四组结果');
+  ok([0, 2, 4, 6].every(b => vm.pwm.ch[b].t1 === 2036 && vm.pwm.ch[b].t2 === 0
+      && vm.pwm.ch[b + 1].t1 === 4084 && vm.pwm.ch[b + 1].t2 === 2048),
+    '四组翻转点一致：主 2036/0、从 2048/4084');
+  const allInf = vm.pwmInfo();
+  ok([0, 1, 2, 3, 4, 5, 6, 7].every(i => near(allInf.ch[i].duty, 2036 / 4096, 0.001)),
+    '八路占空比都是 49.7%');
 }
 {
   /* 导出头：C51 用 XBYTE + unsigned int 指针，SDCC 只给字节宏（int 小端） */

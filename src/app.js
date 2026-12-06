@@ -1310,8 +1310,9 @@
               var cpv = vm && vm.pwm ? vm.pwm.comp : null;
               ecomp.textContent = !cpv
                 ? '选一组通道，按当前 PWM 时钟算双沿死区'
-                : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
-                  + cpv.high + '/' + (cpv.period + 1));
+                : (cpv.all ? '四组 · 死区 ' + cpv.dt + ' 计数 · 高 ' + cpv.high + '/' + (cpv.period + 1)
+                  : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
+                    + cpv.high + '/' + (cpv.period + 1)));
             }
             var escope = $('epwm-scope');
             if (escope) {
@@ -1594,19 +1595,27 @@
     if (epwmApply && epwmApply.addEventListener) {
       epwmApply.addEventListener('click', function () {
         if (!vm || !vm.pwmApplyComplementary) { log('当前型号没有增强型 PWM。', 'err'); return; }
-        var pair = $('epwm-pair') ? +$('epwm-pair').value : 0;
+        var pairSel = $('epwm-pair');
+        var pairRaw = pairSel ? pairSel.value : '0';
         var deadEl = $('epwm-dead');
         var dead = deadEl ? parseFloat(deadEl.value) : 0;
         if (!(dead >= 0)) dead = 0;
-        var r = vm.pwmApplyComplementary(pair, dead);
+        var r = pairRaw === 'all'
+          ? vm.pwmApplyComplementaryAll(dead)
+          : vm.pwmApplyComplementary(+pairRaw, dead);
         if (!r.ok) {
           log('互补输出没设上：' + r.reason, 'err');
           renderDevices();
           return;
         }
-        log('PWM' + r.base + '/' + (r.base + 1) + ' 已改成互补：死区 ' + r.dt + ' 个计数，'
-          + '主通道 T1=' + r.leadT1 + '、从通道 T2=' + r.trailT2 + '、T1=' + r.trailT1
-          + '（周期 ' + r.period + '，时钟 ' + Math.round(r.hz) + ' Hz）。', 'ok');
+        var detail = '死区 ' + r.dt + ' 个计数，组内主通道 T1=' + r.leadT1 + '、从通道 T2='
+          + r.trailT2 + '、T1=' + r.trailT1 + '（周期 ' + r.period + '，时钟 '
+          + Math.round(r.hz) + ' Hz）。';
+        if (r.all) {
+          log('四组（PWM0/1、2/3、4/5、6/7）都改成互补：' + detail, 'ok');
+        } else {
+          log('PWM' + r.base + '/' + (r.base + 1) + ' 已改成互补：' + detail, 'ok');
+        }
         renderDevices();
       });
     }
