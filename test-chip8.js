@@ -965,6 +965,58 @@ void main(void) {
   ok(vm.pwmInfo().fault && !vm.pwmInfo().ch[0].on, 'FLTFLIO=1 时通道输出转高阻、卡片显示故障');
 }
 {
+  /* ETADC：PWMCFG.B6=1 且 ADC 已上电，计数走到 TADC 由硬件置 START */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x03;   /* 周期 0x03FF */
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFFF3 = 0x02;   /* TADC = 0x0200 */
+  *(unsigned char volatile xdata *)0xFFF4 = 0x00;
+  *(unsigned char volatile xdata *)0xFF04 = 0x80;
+  P_SW2 = 0x00;
+  ADC_CONTR = 0x80;          /* 只上电，软件不写 START */
+  PWMCFG = 0x40;             /* ETADC=1 */
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 200, {
+    onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; },
+    service() {}, syncAll() {}, adcRead() { return 0x200; }
+  });
+  const inf = vm.pwmInfo();
+  ok(inf.etadc && inf.tadc === 0x200 && inf.adcTrig > 0,
+    'ETADC=1：计数每跨过 TADC 触发一次 ADC（' + inf.adcTrig + ' 次）');
+  ok(((vm.sfr.ADC_CONTR >> 5) & 1) === 1, '硬件触发后 ADC_FLAG 置 1，软件全程没写 START');
+  ok(vm.sfr.ADC_RES !== 0 || vm.sfr.ADC_RESL !== 0, '触发后的转换结果写进了 ADC_RES/ADC_RESL');
+}
+{
+  /* ETADC=0：同样的 TADC 设置也不该有任何触发 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x03;
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFFF3 = 0x02;
+  *(unsigned char volatile xdata *)0xFFF4 = 0x00;
+  *(unsigned char volatile xdata *)0xFF04 = 0x80;
+  P_SW2 = 0x00;
+  ADC_CONTR = 0x80;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 200, {
+    onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; },
+    service() {}, syncAll() {}, adcRead() { return 0x200; }
+  });
+  ok(vm.pwm.adcTrig === 0 && vm.sfr.ADC_RES === 0 && ((vm.sfr.ADC_CONTR >> 5) & 1) === 0,
+    'ETADC=0 时不触发 ADC，ADC_FLAG 与结果都保持 0');
+}
+{
   /* 互补 + 死区预设：主通道 CnINI=1、从通道 CnINI=0，两个换向沿各留 dt 个计数 */
   const vm = runVm(`
 sfr P_SW2 = 0xBA;

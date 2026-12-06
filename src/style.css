@@ -2575,6 +2575,8 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-epwm-scope .hi2 { fill: rgba(62, 207, 146, .82); }
 .dev-epwm-scope .hi3 { fill: rgba(232, 187, 78, .8); }
 .dev-epwm-scope .gap { fill: rgba(242, 128, 112, .55); }
+.dev-epwm-scope .guide { stroke: rgba(var(--fg-rgb), .32); stroke-width: 1; stroke-dasharray: 2 3; fill: none; }
+.dev-epwm-scope .cur { fill: rgba(var(--fg-rgb), .62); }
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }
 /* 扩展口 P4～P7 的位图：等宽、逐位分开，扫一眼就能数出哪几位是 0 */

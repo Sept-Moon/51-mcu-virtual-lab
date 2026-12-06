@@ -1764,6 +1764,7 @@
       tadc: 0,
       t2Pending: 0,
       wraps: 0,
+      adcTrig: 0,
       irq: 0,
       irqFD: 0,
       fault: false,
@@ -4002,11 +4003,27 @@
         }
       }
       var target = best < Infinity ? best : limit;
+      var prev = p.counter;
       ticks -= (target - p.counter);
       p.counter = target;
+      this.pwmAdcTrigger(prev, target);
       if (best < Infinity) this.pwmFlip(bestCh, bestWhich);
       if (p.counter >= period + 1) this.pwmWrap();
     }
+  };
+  /* ETADC：PWMCFG.B6=1 且 ADC 已上电时，计数器走到 TADC 就由硬件替
+     软件把 ADC_CONTR 的 START 置 1，下一次语句节拍完成转换。
+     这里按「区间跨过 TADC」判断，一次跨越只触发一次。 */
+  VM.prototype.pwmAdcTrigger = function (prev, cur) {
+    var p = this.pwm, cfg = this.core.adc;
+    if (!p || !cfg) return;
+    if (!(this.sfr.PWMCFG & 0x40)) return;              /* ETADC=0 */
+    var tadc = p.tadc & 0x7FFF;
+    if (tadc > this.pwmPeriod()) return;                 /* 触发点超出周期，永不比较成功 */
+    if (!(cur >= tadc && prev < tadc)) return;
+    if (!(this.sfr.ADC_CONTR & (cfg.powerBit || 0x80))) return;
+    this.sfr.ADC_CONTR |= (cfg.startBit || 0x08);
+    p.adcTrig++;
   };
   VM.prototype.pwmClockHz = function () {
     var ps = (this.pwm.cks & 0x0F);
@@ -4316,6 +4333,9 @@
       freq: freq,
       counter: p.counter,
       wraps: p.wraps,
+      adcTrig: p.adcTrig,
+      etadc: !!(this.sfr.PWMCFG & 0x40),
+      tadc: p.tadc & 0x7FFF,
       cks: p.cks,
       fault: p.fault,
       ch: list

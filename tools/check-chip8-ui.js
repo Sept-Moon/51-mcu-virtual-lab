@@ -488,7 +488,11 @@ async function chooseChip(page, chipId) {
         vals: [0, 1, 2, 3, 4, 5].map(i => document.getElementById('epwm-v' + i).textContent),
         labels: Array.from(el.querySelectorAll('text')).map(t => t.textContent),
         lanes: el.querySelectorAll('rect.hi1, rect.hi2, rect.hi3').length,
-        gaps: el.querySelectorAll('rect.gap').length
+        gaps: el.querySelectorAll('rect.gap').length,
+        gapXs: Array.from(el.querySelectorAll('rect.gap')).map(r => r.getAttribute('x')),
+        guides: el.querySelectorAll('line.guide').length,
+        cur: el.querySelectorAll('rect.cur').length,
+        title: el.title
       };
     });
     ok(/三相/.test(threePh.note) && /相位 0\/1365\/2731/.test(threePh.note),
@@ -498,6 +502,21 @@ async function chooseChip(page, chipId) {
     ok(threePh.labels.join(',') === 'PWM0,PWM2,PWM4' && threePh.lanes >= 3 && threePh.gaps === 6,
       '三相波形：三条高边、六段死区（' + threePh.labels.join(',') + ' / '
         + threePh.lanes + ' / ' + threePh.gaps + '）');
+    ok(threePh.guides === 2 && /120°/.test(threePh.title),
+      '三相波形画出 1/3、2/3 两条相位参考线：' + threePh.guides);
+    ok(new Set(threePh.gapXs).size >= 5,
+      '跨零换向沿的死区回到左半区，没有全挤在最右端：' + threePh.gapXs.join(', '));
+    const curA = await page.evaluate(() => {
+      const c = document.querySelector('#epwm-scope rect.cur');
+      return c ? Number(c.getAttribute('x')) : -1;
+    });
+    await sleep(400);
+    const curB = await page.evaluate(() => {
+      const c = document.querySelector('#epwm-scope rect.cur');
+      return c ? Number(c.getAttribute('x')) : -1;
+    });
+    ok(threePh.cur === 1 && curA > 0 && curB > 0 && curA !== curB,
+      '波形带有一条随计数移动的游标：' + curA + ' → ' + curB);
 
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });

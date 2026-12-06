@@ -985,6 +985,8 @@
     }
     var n = inf.period + 1;
     var w = Math.max(150, Math.round(el.clientWidth || 260));
+    var left = 26, span = w - left - 2;
+    var px = function (v) { return left + (v / n) * span; };
     var sig = [(three ? '3' : '2'), base, w, n, cpv.dt, cpv.high,
       lanes.map(function (k) {
         var c = inf.ch[k];
@@ -992,11 +994,10 @@
       }).join('|')].join(',');
     if (el.dataset.sig !== sig) {
       el.dataset.sig = sig;
-      var left = 26, span = w - left - 2;
-      var px = function (v) { return left + (v / n) * span; };
       var H = 20 * lanes.length + 6;
       var s = '<svg viewBox="0 0 ' + w + ' ' + H + '" width="100%" height="' + H + '" role="img"'
         + ' aria-label="' + (three ? '三相互补波形与死区' : '互补两路波形与死区') + '">';
+      /* 三相的 1/3、2/3 处画淡虚线，先把 120° 分界摆在图上，再谈波形 */
       /* 死区只有几个计数，换算成像素不足 1px，按 2px 兜底画出来，位置仍以真实换向沿居中 */
       function gapBand(x0, x1) {
         var xa = px(x0), xb = px(x1);
@@ -1005,10 +1006,19 @@
         return '<rect class="gap" x="' + bx.toFixed(1) + '" y="2" width="' + bw.toFixed(1)
           + '" height="' + (H - 6) + '" rx="1"/>';
       }
+      /* 三相的换向沿可能落在周期之后（跨零），先按 N 取模再定位，别让几条
+         死区窄带一起挤到最右端。v 是换向沿中心，按半个 dt 回退到沿前。 */
+      function gapMark(v) {
+        var x = px(((v % n) + n) % n);
+        var bw = Math.max(2, px(cpv.dt) - px(0));
+        var bx = Math.min(Math.max(x - bw / 2, left), left + span - bw);
+        return '<rect class="gap" x="' + bx.toFixed(1) + '" y="2" width="' + bw.toFixed(1)
+          + '" height="' + (H - 6) + '" rx="1"/>';
+      }
       if (three && cpv.phases) {
         cpv.phases.forEach(function (ph) {
-          s += gapBand(ph + cpv.high, ph + cpv.high + cpv.dt);
-          s += gapBand(ph + n - cpv.dt, ph + n);
+          s += gapMark(ph + cpv.high + cpv.dt / 2);
+          s += gapMark(ph - cpv.dt / 2);
         });
       } else {
         var segA = epwmHighSegs(chans[0], n), segB = epwmHighSegs(chans[1], n);
@@ -1033,10 +1043,25 @@
         s += '<text class="lbl" x="2" y="' + (y + 8) + '">PWM' + k + '</text>';
         s += lane(epwmHighSegs(chans[idx], n), y, cls[idx]);
       });
+      /* 当前计数游标：细白线，每次刷新只改 x，不重画整张图 */
+      s += '<rect class="cur" x="' + px(inf.counter % n).toFixed(1) + '" y="3" width="1.2" height="'
+        + (H - 6) + '"/>';
+      /* 1/3、2/3 的虚线压在高电平块上面，不然被矩形整条盖住看不见 */
+      if (three) {
+        [1, 2].forEach(function (k) {
+          var gx = px(n * k / 3).toFixed(1);
+          s += '<line class="guide" x1="' + gx + '" y1="2" x2="' + gx + '" y2="' + (H - 2) + '"/>';
+        });
+      }
       s += '</svg>';
       el.innerHTML = s;
     }
     el.hidden = false;
+    var curEl = el.querySelector ? el.querySelector('.cur') : null;
+    if (curEl) curEl.setAttribute('x', px((inf.counter || 0) % n).toFixed(1));
+    el.title = three
+      ? '虚线：周期 1/3 与 2/3 的分界（相位差 120°）；白线：当前计数位置'
+      : '白线：当前计数位置';
   }
   function renderDevices() {
     function fmtHz(hz) {
@@ -1324,7 +1349,8 @@
             if (en) {
               en.textContent = !ew ? 'PWMCKS=0 · SYSclk/1'
                 : ((ew.cks & 0x10) ? 'PWMCKS.SELT2=1 · T2 溢出'
-                  : 'PWMCKS=0 · SYSclk/' + (((ew.cks & 0x0F) + 1)));
+                  : 'PWMCKS=0 · SYSclk/' + (((ew.cks & 0x0F) + 1)))
+                  + (ew.etadc ? ' · TADC ' + ew.tadc : '');
             }
             var ecomp = $('epwm-comp');
             if (ecomp) {
