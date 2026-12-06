@@ -88,7 +88,7 @@ function registerWindowIpc() {
      桌面版没有内置自动更新：这里只负责"问一下有没有新版本"，再把结果交给页面弹窗。
      主源是 GitHub Release；国内网络经常连不上 api.github.com，所以再兜一层 jsDelivr
      上的 package.json（只给版本号，不写死下载地址）。 */
-  const UPDATE_REPO = 'syh-student/51-mcu-virtual-lab';
+  const UPDATE_REPO = 'Sept-Moon/51-mcu-virtual-lab';
   const UPDATE_PAGE = 'https://github.com/' + UPDATE_REPO + '/releases';
   const normalizeVersion = (value) => String(value || '').replace(/^v/i, '').trim();
   const versionParts = (value) => normalizeVersion(value).split(/[.\-+]/).map((part) => {

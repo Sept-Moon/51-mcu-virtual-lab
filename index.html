@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f2f2f7">
 <meta name="description" content="纯前端、零依赖的 51 单片机（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
-<meta name="author" content="syh-student">
-<link rel="canonical" href="https://syh-student.github.io/51-mcu-virtual-lab/">
+<meta name="author" content="Sept-Moon">
+<link rel="canonical" href="https://Sept-Moon.github.io/51-mcu-virtual-lab/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="51 单片机 · 虚拟实验台">
 <meta property="og:title" content="51 单片机 · 虚拟实验台">
 <meta property="og:description" content="写 C51、跑开发板、量时序，全在一个离线网页里。打开即用的空白 main.c，无需开发板与商业 IDE。">
-<meta property="og:url" content="https://syh-student.github.io/51-mcu-virtual-lab/">
-<meta property="og:image" content="https://syh-student.github.io/51-mcu-virtual-lab/docs/screenshots/board.png">
+<meta property="og:url" content="https://Sept-Moon.github.io/51-mcu-virtual-lab/">
+<meta property="og:image" content="https://Sept-Moon.github.io/51-mcu-virtual-lab/docs/screenshots/board.png">
 <meta property="og:image:width" content="1440">
 <meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
@@ -22085,13 +22085,13 @@ void main(void)
       updState.textContent = '检查失败：连不上更新服务器（GitHub 被网络拦截时也会这样）。可以稍后重试，或直接打开 Release 页看有没有新包。';
       updState.setAttribute('data-kind', 'bad');
       if (updNote) { updNote.hidden = true; }
-      updPage = 'https://github.com/syh-student/51-mcu-virtual-lab/releases';
+      updPage = 'https://github.com/Sept-Moon/51-mcu-virtual-lab/releases';
       if (updDl) { updDl.hidden = false; updDl.textContent = '打开 Release 页'; }
       return;
     }
     var latest = result.latest || '';
     updNew.textContent = 'v' + latest;
-    updPage = result.page || 'https://github.com/syh-student/51-mcu-virtual-lab/releases';
+    updPage = result.page || 'https://github.com/Sept-Moon/51-mcu-virtual-lab/releases';
     if (updDl) { updDl.hidden = false; updDl.textContent = result.hasUpdate ? '去下载新版本' : '打开 Release 页'; }
     if (result.hasUpdate) {
       updNew.className = 'new';

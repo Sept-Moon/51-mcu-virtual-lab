@@ -1,5 +1,25 @@
 # 更新记录
 
+## 2.3.13 — 2026-12-06（账号改名：链接、元数据与更新检查迁到 Sept-Moon）
+
+GitHub 账号从 `syh-student` 改为 `Sept-Moon`。仓库页会 301 跳转，但 **GitHub Pages 的 `*.github.io` 域名不跟随改名**，旧在线地址直接 404；写死在页面元数据、更新检查和 README 里的旧地址也必须跟着换，否则分享卡片、在线入口和「检查更新」都会指向死链。这一版只做地址迁移，内核、讲义和桌面壳的行为与 2.3.12 完全一致。
+
+### 在线地址与元数据
+
+- 在线地址改为 **https://sept-moon.github.io/51-mcu-virtual-lab/**；旧地址 `syh-student.github.io/51-mcu-virtual-lab/` 已失效。
+- 页面 `<meta name="author">`、`<link rel="canonical">`、`og:url`、`og:image` 全部换成新域名（`hardware.html` 的 `og:image` 同步），分享出去的卡片图不再指向已 404 的旧路径。
+- README 的 CI 徽章、两枚在线入口徽章、「在线」快速开始、Issues 与 Releases 链接一并替换，并在首屏加一段迁移说明：旧域名下存在浏览器里的工程不会自动带过来（`localStorage` 按域名隔离），请在新地址重新保存。
+
+### 更新检查
+
+- `desktop/main.js` 的 `UPDATE_REPO` 改为 `Sept-Moon/51-mcu-virtual-lab`：主源 `api.github.com` 原本能跟随 301，但改名后的兜底路径（jsDelivr 上的 `package.json`）不会跟随跳转，干脆两处都用新 owner。
+- `src/app.js` 更新弹窗里「打开 Release 页」的两处兜底地址换成新链接。
+
+### 其他
+
+- `LICENSE` 署名改为 `Sept-Moon`。
+- `sw.js` 缓存版本 `c51lab-v59` → **`c51lab-v60`**，已装 PWA 的用户点「新版已准备好」刷新后换到新缓存。
+
 ## 2.3.12 — 2026-12-06（STC8A8K64S4A12 第二批 L4：硬件 SPI + 串口2、UART1 引脚组、ADC 基准通道与 PWM 逐拍翻转）
 
 这一版在 2.3.11 的 STC8 ADC/PCA 上补第二批外设：`SPCTL/SPSTAT/SPDAT` 接进既有 SPI 引擎，`S2CON/S2BUF` 接进串口2；两者都按 STC8 手册的寄存器位和引脚组重新核对，STC15 / STC12 的既有行为不变。另外补上 UART1 的 `P_SW1.B7:B6` 四组引脚（此前只记在文档的“还没有做什么”里），并把 2.3.11 留的两条尾巴收掉：ADC 通道 15 按片内 1.344 V 基准换算、PCA PWM（含 10 位）按计数逐拍翻转 `CCPn` 引脚。讲义同步加第 30 讲「SPI 读 Flash ID，用串口2 报出来」，讲义目录从三组变四组。

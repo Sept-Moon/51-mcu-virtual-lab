@@ -7233,13 +7233,13 @@
       updState.textContent = '检查失败：连不上更新服务器（GitHub 被网络拦截时也会这样）。可以稍后重试，或直接打开 Release 页看有没有新包。';
       updState.setAttribute('data-kind', 'bad');
       if (updNote) { updNote.hidden = true; }
-      updPage = 'https://github.com/syh-student/51-mcu-virtual-lab/releases';
+      updPage = 'https://github.com/Sept-Moon/51-mcu-virtual-lab/releases';
       if (updDl) { updDl.hidden = false; updDl.textContent = '打开 Release 页'; }
       return;
     }
     var latest = result.latest || '';
     updNew.textContent = 'v' + latest;
-    updPage = result.page || 'https://github.com/syh-student/51-mcu-virtual-lab/releases';
+    updPage = result.page || 'https://github.com/Sept-Moon/51-mcu-virtual-lab/releases';
     if (updDl) { updDl.hidden = false; updDl.textContent = result.hasUpdate ? '去下载新版本' : '打开 Release 页'; }
     if (result.hasUpdate) {
       updNew.className = 'new';

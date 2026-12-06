@@ -4,12 +4,14 @@
 
 纯前端内核 · 零运行时依赖 · 离线可用 · 可选 Windows 桌面版（Electron） · 可导出 C51（.uvproj）/ SDCC 工程
 
-[![CI](https://github.com/syh-student/51-mcu-virtual-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/syh-student/51-mcu-virtual-lab/actions/workflows/ci.yml)
+[![CI](https://github.com/Sept-Moon/51-mcu-virtual-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Sept-Moon/51-mcu-virtual-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f)](https://syh-student.github.io/51-mcu-virtual-lab/)
-[![空白工程](https://img.shields.io/badge/默认工程-空白%20main.c-2ea44f)](https://syh-student.github.io/51-mcu-virtual-lab/)
+[![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f)](https://Sept-Moon.github.io/51-mcu-virtual-lab/)
+[![空白工程](https://img.shields.io/badge/默认工程-空白%20main.c-2ea44f)](https://Sept-Moon.github.io/51-mcu-virtual-lab/)
 
-**https://syh-student.github.io/51-mcu-virtual-lab/**
+**https://sept-moon.github.io/51-mcu-virtual-lab/**
+
+> 2026-12-06 起账号改名为 `Sept-Moon`，在线地址随之变为上面的新域名。旧域名 `syh-student.github.io/51-mcu-virtual-lab/` 已失效（GitHub Pages 不跟随改名跳转），浏览器里的本地工程按域名隔离，旧地址下存的工程不会自动带过来，请在新地址重新保存一次。
 
 ![开发板](docs/screenshots/board.png)
 
@@ -72,10 +74,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `dist/51Lab-2.3.12-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
-| 安装版 | `dist/51Lab-Setup-2.3.12-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
+| 免安装绿色版 | `dist/51Lab-2.3.13-win-x64.exe` | 双击即用，不写注册表；首次启动会解压到临时目录，约 106 MB |
+| 安装版 | `dist/51Lab-Setup-2.3.13-x64.exe` | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载，约 116 MB |
 
-两个 2.3.12 包内 `sw.js` 均为 `c51lab-v56`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/syh-student/51-mcu-virtual-lab/releases) 页面下载。
+两个 2.3.13 包内 `sw.js` 均为 `c51lab-v60`；SHA-256 见 `dist/SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/51-mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
@@ -99,8 +101,8 @@ npm install
 npm run desktop          # 开发模式，直接开 Electron 窗口
 npm run test:desktop     # 真实 Electron 桌面壳回归（Windows 桌面环境）
 npm run shots:desktop    # 重拍桌面版 README 截图
-npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.12-win-x64.exe
-npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.12-x64.exe
+npm run dist:portable    # 生成免安装版：dist/51Lab-2.3.13-win-x64.exe
+npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.13-x64.exe
 ```
 
 > `dist/` 已在 `.gitignore` 里，构建产物不提交到仓库；发布时通过 GitHub Release 上传这两个 exe。
@@ -109,7 +111,7 @@ npm run dist:installer   # 生成安装版：dist/51Lab-Setup-2.3.12-x64.exe
 
 ## 快速开始
 
-**在线**：打开 <https://syh-student.github.io/51-mcu-virtual-lab/>。
+**在线**：打开 <https://Sept-Moon.github.io/51-mcu-virtual-lab/>。
 
 **本地**：下载仓库，双击 `index.html`，用 Edge / Chrome 打开。无需联网、无需服务器。
 
@@ -379,7 +381,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - [x] UART1/UART2 按波特率逐位收发，TI/S2TI 到停止位才置位；时序图新增 `U1 TX` / `U2 TX` 泳道
 - [x] 移动端编辑器输入体验（软键盘、手势）
 
-欢迎在 [Issues](https://github.com/syh-student/51-mcu-virtual-lab/issues) 里提需求；参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+欢迎在 [Issues](https://github.com/Sept-Moon/51-mcu-virtual-lab/issues) 里提需求；参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 来源与版权
 
