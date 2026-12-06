@@ -32,7 +32,9 @@ function findC51(env) {
 /* 头文件散在 INC 的厂商子目录里（REGX52.H 在 INC\Atmel），必须一串都带上；
    而 INCDIR 只能写一次，多个 path 用分号连起来。 */
 function incList(inc) {
-  const list = ['.'];
+  /* 除当前目录外还要带 include：导出的工程把头文件放在 include/ 下，
+     不写这一条，main.c 里 #include <STC8A8K64S4A12.H> 会找不到。 */
+  const list = ['.', 'include'];
   if (inc && fs.existsSync(inc)) {
     list.push(inc);
     try {

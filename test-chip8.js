@@ -503,6 +503,11 @@ function highRatio(edges) {
     && keilHeader.includes('sfr SPDAT = 0xCF;'), 'C51 头补 UART2 与 SPI 的 SFR');
   ok(keilHeader.includes('#define ESPI 0x02') && keilHeader.includes('#define ES2 0x01'),
     'C51 头补 IE2 的 ESPI / ES2 位宏');
+  ok(keilHeader.includes('#include <absacc.h>') && keilHeader.includes('#define I2CCFG XBYTE[0xFE80]')
+    && keilHeader.includes('#define I2CRXD XBYTE[0xFE87]'),
+    'C51 头把扩展 SFR 写成 XBYTE 绝对地址宏');
+  ok(!/sbit\s+SMOD0?\s*=/.test(keilHeader),
+    'PCON 不在位寻址区，头里不再生成 SMOD / SMOD0 的 sbit');
 
   const sdcc = EXPORT.build({
     name: 'stc8-export',
@@ -516,6 +521,8 @@ function highRatio(edges) {
     && sdccHeader.content.includes('__sfr __at (0xED) CCAP3L;')
     && sdccHeader.content.includes('__sbit __at (0xDE) CR;'), 'SDCC 头补 ADC/PCA SFR 与 PCA 位名');
   ok(sdccHeader.content.includes('#define ADC_START 0x40'), 'SDCC 头补 ADC 控制位宏');
+  ok(sdccHeader.content.includes('#define I2CCFG (*(unsigned char volatile __xdata *)0xFE80)'),
+    'SDCC 头把扩展 SFR 写成绝对地址的 xdata 指针宏');
   ok(sdccHeader.content.includes('__sfr __at (0x9A) S2CON;')
     && sdccHeader.content.includes('__sfr __at (0xCE) SPCTL;')
     && sdccHeader.content.includes('__sfr __at (0xCF) SPDAT;'),
@@ -735,6 +742,38 @@ void main(){
 }
 `, 2);
   ok((vm.ports.P1 & 0x02) === 0x02, '不存在的从机地址：MSACKI=1（无应答）');
+}
+
+/* ---------- 绝对地址寻址：扩展 SFR 区与普通 XRAM ---------- */
+{
+  const vm = runVm(`
+void main(){
+  unsigned char xdata *p;
+  p = (unsigned char xdata *)0x0100;
+  *p = 0x3C;
+  P2 = *p;
+  *(unsigned char xdata *)0xFE80 = 0xC0;   /* ENI2C=1、MSSL=1 */
+  *(unsigned char xdata *)0xFE86 = 0xA0;
+  *(unsigned char xdata *)0xFE81 = 0x09;   /* START + 发 + 收 ACK */
+  P1 = *(unsigned char xdata *)0xFE82;
+  while(1){}
+}
+`, 3);
+  ok(vm.ports.P2 === 0x3C, '绝对地址指针读写普通 XRAM（P2=0x' + vm.ports.P2.toString(16) + '）');
+  ok(vm.sfr.I2CCFG === 0xC0, '写 0xFE80 落到 I2CCFG，不是普通 XRAM');
+  ok((vm.ports.P1 & 0x40) === 0x40, '写 0xFE81 触发 I2C 命令，读 0xFE82 拿到 MSIF=1');
+  ok(vm.stc8Eeprom && vm.xdata.get(0x100) === 0x3C, '扩展 SFR 不会占用普通 XRAM 的 0x0100');
+}
+{
+  const vm = runVm(`
+void main(){
+  unsigned char xdata *p;
+  p = (unsigned char xdata *)0xFFFF;
+  p = p + 1;
+  while(1){}
+}
+`, 2);
+  ok(/0x0000~0xFFFF/.test(vm.error || ''), '绝对地址指针越过 0xFFFF 报错');
 }
 
 console.log('\n' + (fail ? '失败 ' + fail + ' 项' : '全部通过（' + pass + ' 项）'));

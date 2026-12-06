@@ -171,8 +171,10 @@
     ['PPCA', 'IP', 7], ['PLVD', 'IP', 6], ['PADC', 'IP', 5], ['PS', 'IP', 4],
     ['PT1', 'IP', 3], ['PX1', 'IP', 2], ['PT0', 'IP', 1], ['PX0', 'IP', 0],
     ['CY', 'PSW', 7], ['AC', 'PSW', 6], ['F0', 'PSW', 5], ['RS1', 'PSW', 4],
-    ['RS0', 'PSW', 3], ['OV', 'PSW', 2], ['F1', 'PSW', 1], ['P', 'PSW', 0],
-    ['SMOD', 'PCON', 7], ['SMOD0', 'PCON', 6]
+    ['RS0', 'PSW', 3], ['OV', 'PSW', 2], ['F1', 'PSW', 1], ['P', 'PSW', 0]
+    /* PCON 在 0x87，不是位寻址区（地址要能被 8 整除），
+       所以 SMOD / SMOD0 不能写成 sbit，真编译会报 ERROR C146。
+       代码里请用 PCON |= 0x40 / PCON &= ~0x80 这种整字节写法。 */
   ];
 
   var STC8_C51_MACROS = [
@@ -183,13 +185,22 @@
     ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
   ];
 
+  /* 扩展 SFR（XSFR）在 0xFE00 之后，C51 的 sfr 关键字只认 80H~FFH，
+     只能用绝对地址访问。XBYTE 来自 <absacc.h>，等价于
+     *(unsigned char xdata *)addr。 */
+  var STC8_C51_XSFRS = [
+    ['I2CCFG', 0xFE80], ['I2CMSCR', 0xFE81], ['I2CMSST', 0xFE82],
+    ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87]
+  ];
+
   function stc8C51Header() {
     var out = '/* 51 实验台导出：STC8A8K64S4A12 的 C51 寄存器头。\n'
       + '   覆盖内置预览已建模的 P0～P7、端口模式、T0/T1/T2、UART1/UART2、SPI 和常用中断位；\n'
       + '   地址按芯片资料整理。源码可直接 #include <STC8A8K64S4A12.H>。 */\n'
       + '#ifndef C51LAB_STC8A8K64S4A12_H\n'
       + '#define C51LAB_STC8A8K64S4A12_H\n\n'
-      + '#include <intrins.h>\n\n';
+      + '#include <intrins.h>\n'
+      + '#include <absacc.h>      /* XBYTE：扩展 SFR 的绝对地址访问 */\n\n';
     STC8_C51_SFRS.forEach(function (item) {
       out += 'sfr ' + item[0] + ' = ' + hexValue(item[1]) + ';\n';
     });
@@ -206,6 +217,11 @@
     out += '\n';
     STC8_C51_MACROS.forEach(function (item) {
       out += '#define ' + item[0] + ' ' + item[1] + '\n';
+    });
+    out += '\n/* 扩展 SFR 区（0xFE00 起）：sfr 关键字写不了 16 位地址，\n'
+      + '   这里用绝对地址宏，读写等价于 (unsigned char xdata *)0xFE80 这类指针。 */\n';
+    STC8_C51_XSFRS.forEach(function (item) {
+      out += '#define ' + item[0] + ' XBYTE[' + hexValue(item[1]) + ']\n';
     });
     out += '\n#endif\n';
     return out;
@@ -579,6 +595,14 @@
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
       macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20'],
         ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01']],
+      /* STC8 的扩展 SFR 在 0xFE00 之后，__sfr __at 同样只支持 80H~FFH */
+      xdataComment: '\n/* 扩展 SFR 区（0xFE00 起）：__sfr __at 只支持 80H~FFH，\n'
+        + '   这里用绝对地址的 xdata 指针宏代替。 */\n',
+      xdataMacros: [
+        ['I2CCFG', 'unsigned char', 0xFE80], ['I2CMSCR', 'unsigned char', 0xFE81],
+        ['I2CMSST', 'unsigned char', 0xFE82], ['I2CTXD', 'unsigned char', 0xFE86],
+        ['I2CRXD', 'unsigned char', 0xFE87]
+      ],
       bits: [
         ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],
         ['P04', 0x84], ['P05', 0x85], ['P06', 0x86], ['P07', 0x87],
@@ -631,9 +655,9 @@
       out += '__sbit __at (' + hexValue(item[1]) + ') ' + item[0] + ';\n';
     });
     if (spec.xdataMacros && spec.xdataMacros.length) {
-      out += '\n/* 扩展 RAM 里的 PWM 寄存器；访问前需置 P_SW2 |= 0x80。\n'
+      out += spec.xdataComment || ('\n/* 扩展 RAM 里的 PWM 寄存器；访问前需置 P_SW2 |= 0x80。\n'
         + '   16 位宏沿用芯片资料的 unsigned int 写法；SDCC 的 int 为小端，\n'
-        + '   需要固定字节顺序时请用对应的 H/L 宏。 */\n';
+        + '   需要固定字节顺序时请用对应的 H/L 宏。 */\n');
       spec.xdataMacros.forEach(function (item) {
         out += '#define ' + item[0] + ' (*(' + item[1] + ' volatile __xdata *)'
           + hexValue(item[2]) + ')\n';

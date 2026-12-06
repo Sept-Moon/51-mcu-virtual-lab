@@ -467,7 +467,8 @@
     }
     return { base: base || 'int', unsigned: unsigned, mods: mods };
   };
-  /* 判断 “(” 后面是不是类型：用来区分强制转换和普通括号表达式 */
+  /* 判断 “(” 后面是不是类型：用来区分强制转换和普通括号表达式。
+     允许类型字之后跟指针星号：(unsigned char xdata *)0xFE80。 */
   Parser.prototype.isCastAhead = function () {
     if (!this.is('(')) return false;
     var k = 1, saw = false;
@@ -480,6 +481,7 @@
       }
       break;
     }
+    while (this.peek(k) && this.peek(k).v === '*') k++;
     return saw && this.peek(k) && this.peek(k).v === ')';
   };
   /* struct / union { 类型 名字[长度] : 位宽; ... } */
@@ -813,6 +815,8 @@
     if (v === '(' && this.isCastAhead()) {
       this.next();
       var ctype = this.parseType();
+      /* 类型后面的星号：转成指针类型，后面紧跟数字时表示绝对地址 */
+      while (this.is('*')) { this.next(); ctype.ptr = true; }
       this.expect(')');
       return { t: 'cast', type: ctype, e: this.parseUnary(), line: line };
     }
@@ -891,6 +895,12 @@
     if (v === undefined || v === null) return 0;
     /* 数组赋给指针 = 指向首元素；这一步必须在“对象原样保留”之前 */
     if (type && type.ptr && Array.isArray(v)) return { __ref: true, kind: 'elem', arr: v, idx: 0 };
+    /* 数字转指针 = 绝对地址（扩展 SFR / XRAM），按字面 0~0xFFFF 取；
+       但 0 是空指针，不能当成“指向地址 0 的 XRAM” */
+    if (type && type.ptr && typeof v === 'number') {
+      if (v === 0) return 0;
+      return { __ref: true, kind: 'xdata', addr: v & 0xFFFF };
+    }
     if (typeof v === 'object') return v;      /* 数组和结构体原样保留 */
     if (!type) return v;
     var b = type.base;
@@ -1480,6 +1490,13 @@
        虚拟板上挂一颗 AT24C02（地址 0xA0），数据复用片内 EEPROM 的前 256 字节。 */
     i2c: { cfg: 'I2CCFG', mscr: 'I2CMSCR', msst: 'I2CMSST', txd: 'I2CTXD', rxd: 'I2CRXD',
            slaveAddr: 0xA0, memSize: 256 },
+    /* 扩展 SFR 在 0xFE80 起的 XSFR 区：C51 的 sfr 只认 80H~FFH，代码得用
+       (unsigned char xdata *)0xFE80 这类绝对地址指针访问。这张表让绝对地址
+       读写直接落到寄存器语义上，而不是当成普通 XRAM。 */
+    xsfr: {
+      0xFE80: 'I2CCFG', 0xFE81: 'I2CMSCR', 0xFE82: 'I2CMSST',
+      0xFE86: 'I2CTXD', 0xFE87: 'I2CRXD'
+    },
     vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 21],
     /* 16 路 12 位 ADC：0~7 为 P1.0~P1.7，8~14 为 P0.0~P0.6；
        通道 15 是内部 1.344V 参考电压测试通道。ADC_CONTR：B7 POWER、B6 START、B5 FLAG、低 4 位通道。 */
@@ -1638,6 +1655,9 @@
     this.gtypes = {};
     this.statics = {};                 /* static 局部变量：'函数名#变量名' -> 值 */
     this.stype = {};
+    /* 绝对地址寻址用的 XRAM：只记写过的字节，没写过的地址读出来是 0。
+       0xFE00 起的 XSFR 区不落这里，按寄存器语义处理。 */
+    this.xdata = new Map();
     this.funcs = {};
     this.isr = {};                     /* 中断向量号 -> 函数节点 */
     this.frames = [];
@@ -3391,11 +3411,29 @@
     }
   };
 
+  /* 绝对地址落在扩展 SFR 区（0xFE80 起）时返回寄存器名，其余返回 null。 */
+  VM.prototype.xsfrName = function (addr) {
+    var tbl = this.core.xsfr;
+    return tbl && Object.prototype.hasOwnProperty.call(tbl, addr) ? tbl[addr] : null;
+  };
+  VM.prototype.xdataRead = function (addr, line) {
+    var nm = this.xsfrName(addr);
+    if (nm) return this.getVar(nm, line);   /* 走寄存器语义，读 I2CRXD 才对 */
+    var v = this.xdata.get(addr);
+    return v === undefined ? 0 : v;
+  };
+  VM.prototype.xdataWrite = function (addr, val, line) {
+    var nm = this.xsfrName(addr);
+    /* 走 setVar 才会命中 writeSfr 里的命令触发、写 1 清零等特殊行为 */
+    if (nm) { this.setVar(nm, val, line); return; }
+    this.xdata.set(addr, val & 0xFF);
+  };
   VM.prototype.refGet = function (ref) {
     /* 赋值表达式写完会回读一次目标用来取“存储后的值”。SPDAT 的回读不能走接收缓冲，
        否则 `SPDAT = x;` 每次都会悄悄吃掉上一字节的接收数据。 */
     if (ref.kind === 'var' && ref.name === 'SPDAT') return this.sfr.SPDAT;
     if (ref.kind === 'var') return this.getVar(ref.name, ref.line);
+    if (ref.kind === 'xdata') return this.xdataRead(ref.addr, ref.line);
     if (ref.kind === 'union') return unionRead(ref.obj, ref.name);
     if (ref.kind === 'unionElem') {
       var ua = unionRead(ref.obj, ref.name);
@@ -3423,6 +3461,7 @@
   };
   VM.prototype.refSet = function (ref, v) {
     if (ref.kind === 'var') this.setVar(ref.name, v, ref.line);
+    else if (ref.kind === 'xdata') this.xdataWrite(ref.addr, v, ref.line);
     else if (ref.kind === 'union') unionWrite(ref.obj, ref.name, v);
     else if (ref.kind === 'unionElem') {
       var ua = unionRead(ref.obj, ref.name);
@@ -3449,7 +3488,15 @@
   };
   /* 指针自增 / 加减偏移：只对 "指向数组元素" 的指针有意义，越界直接报错 */
   VM.prototype.ptrStep = function (p, d, line) {
-    if (p.kind !== 'elem') throw new VmError('只有指向数组元素的指针才能做加减', line || this.line);
+    if (p.kind === 'xdata') {
+      /* 绝对地址指针按字节走，0~0xFFFF 之外直接报错，不绕回 */
+      var a = p.addr + (d | 0);
+      if (a < 0 || a > 0xFFFF) {
+        throw new VmError('绝对地址指针移出了 0x0000~0xFFFF（算出来是 ' + a + '）', line || this.line);
+      }
+      return { __ref: true, kind: 'xdata', addr: a, line: p.line };
+    }
+    if (p.kind !== 'elem') throw new VmError('只有指向数组元素或绝对地址的指针才能做加减', line || this.line);
     var i = p.idx + (d | 0);
     if (i < 0 || i >= p.arr.length) {
       throw new VmError('指针移出了数组范围（下标 ' + i + '，数组长度 ' + p.arr.length + '）', line || this.line);
@@ -4048,7 +4095,15 @@
       var arr = yield* this.evalExpr(n.obj);
       var idx = yield* this.evalExpr(n.index);
       if (arr && arr.__ref) {
-        if (arr.kind !== 'elem') throw new VmError('这个指针没有可用的下标（只有指向数组元素的指针能这样用）', n.line);
+        if (arr.kind === 'xdata') {
+          /* 绝对地址指针加下标：低 16 位内偏移，越界直接报错 */
+          var xa = arr.addr + (idx | 0);
+          if (xa < 0 || xa > 0xFFFF) {
+            throw new VmError('绝对地址指针用下标后超出了 0x0000~0xFFFF（算出来是 ' + xa + '）', n.line);
+          }
+          return { kind: 'xdata', addr: xa, line: n.line };
+        }
+        if (arr.kind !== 'elem') throw new VmError('这个指针没有可用的下标（只有指向数组元素或绝对地址的指针能这样用）', n.line);
         idx = arr.idx + (idx | 0);
         arr = arr.arr;
       }
@@ -4073,7 +4128,13 @@
         codes.__rom = true;             /* 字符串常量落在 code 区，真芯片写不进去 */
         return codes;
       case 'id': return this.getVar(n.v, n.line);
-      case 'cast': return coerce(n.type, yield* this.evalExpr(n.e));
+      case 'cast':
+        var cv = yield* this.evalExpr(n.e);
+        /* 显式写 (unsigned char xdata *)addr 就是绝对地址，addr=0 也算地址 0 */
+        if (n.type && n.type.ptr && typeof cv === 'number') {
+          return { __ref: true, kind: 'xdata', addr: cv & 0xFFFF };
+        }
+        return coerce(n.type, cv);
       case 'addr':
         var r = yield* this.evalRef(n.e);
         r.__ref = true;                 /* 指针值 = 带标记的引用 */

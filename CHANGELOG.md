@@ -43,9 +43,17 @@ STC8A8K64S4A12 补齐最后三块常被忽略的片内外设，并把只存在�
 - 第 32 讲《片内比较器：ADC 通道对 1.344 V 做越限判断》：CMP+ 取 ADC 通道 0、CMP- 用内部基准、双边沿中断 + CMPO 从 P4.1 输出；判定会把通道 0 拖到 5.00 V 再拖回 0 V，核对 HI/LO 打印与 P4.1 电平同步。
 - 讲义总数 30 → **32 讲**，测试项 176 → 178。
 
+### 绝对 xdata 寻址与 I2C 进导出头
+
+- 解释器补了绝对地址指针：`(unsigned char xdata *)0xFE80` 这类写法现在能解析、能解引用、能加减和取下标，读写按 0x0000～0xFFFF 走；没写过的地址读出来是 0，越过 0xFFFF 直接报错。`p = 0` 仍按空指针处理，不会被当成“地址 0”。
+- 0xFE80～0xFE87 命中 I2C 的五个扩展 SFR 时，读写直接落到寄存器语义上：写 `I2CMSCR` 会真的发命令，读 `I2CRXD` 拿到接收字节，不会把扩展 SFR 当普通 XRAM 存起来。
+- 导出头补上这五个寄存器：C51 用 `XBYTE[0xFE80]` 绝对地址宏（头里加了 `#include <absacc.h>`），SDCC 用 `(*(volatile unsigned char __xdata *)0xFE80)`；两边都不再尝试 `sfr` 16 位地址，导出工程可以直接真编译。
+- 修掉一个导出头的真实缺陷：`sbit SMOD = PCON^7;` / `sbit SMOD0 = PCON^6;` 在 PCON=0x87 上无法位寻址，Keil 会报 `ERROR C146`；这两个位已从头里删掉，代码里请用 `PCON |= 0x40` 这类整字节写法。
+- 本机编译器通道的 Include Paths 补了 `include`：导出的头放在 `include/` 下，之前从桌面版校验时 `#include <STC8A8K64S4A12.H>` 会找不到。
+
 ### 回归与构建
 
-- `test-chip8.js` 125 → **153 项**（看门狗窗口/溢出/喂狗、IAP 读写擦与两种失败、比较器结果/换脚/反相/中断 21、P4～P7 写入、C51 与 SDCC 导出头）。
+- `test-chip8.js` 125 → **168 项**（看门狗窗口/溢出/喂狗、IAP 读写擦与两种失败、比较器结果/换脚/反相/中断 21、P4～P7 写入、C51 与 SDCC 导出头、绝对 xdata 与扩展 SFR 寻址）。
 - 导出头补 `WDT_CONTR`、`IAP_DATA/ADDRH/ADDRL/CMD/TRIG/CONTR`、`CMPCR1/CMPCR2`；这些寄存器地址不是 8 的整数倍，不是位寻址区，所以没有加 `sbit`，避免 Keil 报错。
 
 ## 2.3.13 — 2026-12-06（账号改名：链接、元数据与更新检查迁到 Sept-Moon）

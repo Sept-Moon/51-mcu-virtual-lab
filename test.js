@@ -1407,5 +1407,36 @@ void main(){ p = 0; *p = 1; }
   check('空指针解引用：明确报空指针', /空指针/.test(vm.error || ''), vm.error);
 }
 
+/* 绝对地址寻址：xdata 指针按 16 位地址读写 */
+{
+  const { vm } = makeVM(`
+unsigned char xdata *p;
+void main(){
+  p = (unsigned char xdata *)0x0100;
+  *p = 0x5A;
+  *(p + 1) = 0x77;
+  p++;
+  P1 = *p;
+  P2 = p[1];
+}
+`);
+  run(vm, 5);
+  check('绝对地址指针：*p 写入 0x0100', vm.xdata.get(0x100) === 0x5A, '0x100=' + vm.xdata.get(0x100));
+  check('绝对地址指针：p++ 后 *p 读到 0x77', vm.ports.P1 === 0x77, 'P1=0x' + vm.ports.P1.toString(16));
+  check('绝对地址指针：没写过的地址读出来是 0', vm.ports.P2 === 0,
+    'P2=0x' + vm.ports.P2.toString(16) + ' err=' + vm.error);
+}
+{
+  const { vm } = makeVM(`
+void main(){
+  unsigned char xdata *p;
+  p = (unsigned char xdata *)0xFFFF;
+  p++;
+}
+`);
+  run(vm, 5);
+  check('绝对地址指针移出 0xFFFF 被拒绝', /0x0000~0xFFFF/.test(vm.error || ''), vm.error);
+}
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

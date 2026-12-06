@@ -5,6 +5,14 @@ const fs = require('fs');
 const os = require('os');
 const TOOL = require('./desktop/c51-toolchain');
 
+function loadSrc(file) {
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'window', 'self',
+    fs.readFileSync(path.join(__dirname, 'src', file), 'utf8'))(mod, mod.exports, {}, {});
+  return mod.exports;
+}
+const EXPORT = loadSrc('toolchain-export.js');
+
 let pass = 0, fail = 0;
 function ok(cond, msg) {
   if (cond) { pass++; console.log('PASS  ' + msg); }
@@ -43,6 +51,32 @@ function ok(cond, msg) {
     ok(trail.ok === true && trail.files === 1, '路径跳出临时目录的文件被跳过，只编剩下的 1 个 .c');
     const escaped = fs.existsSync(path.join(os.tmpdir(), 'evil.c'));
     ok(!escaped, '临时目录外没有被写文件');
+
+    /* 导出的 STC8 工程要能原样真编译：头在 include/ 下，扩展 SFR 靠 XBYTE */
+    const src = [
+      '#include <STC8A8K64S4A12.H>',
+      'void main() {',
+      '  unsigned char xdata *p;',
+      '  p = (unsigned char xdata *)0x0100;',
+      '  *p = 0x5A;',
+      '  p[1] = 0x77;',
+      '  I2CCFG = 0x80;',
+      '  I2CMSCR = 0x01;',
+      '  I2CTXD = 0xA0;',
+      '  while (1) {}',
+      '}'
+    ].join('\n');
+    const proj = EXPORT.build({
+      name: 'stc8-xdata', chipId: 'stc8a8k64s4a12',
+      files: [{ path: 'main.c', content: src }]
+    }, 'keil');
+    const files = proj.generated
+      .filter((f) => /\.(c|h|inc)$/i.test(f.name))
+      .map((f) => ({ path: f.name, content: f.content }));
+    files.push({ path: 'main.c', content: src });
+    const exported = await TOOL.compileFiles(files);
+    ok(exported.ok === true && /0 ERROR/.test(exported.log),
+      '导出的 STC8 头 + 绝对地址 xdata 代码通过真编译（' + String(exported.log || '').split('\n').pop().trim() + '）');
   }
 
   console.log('\n本机编译器通道：' + pass + ' 通过 / ' + fail + ' 失败');
