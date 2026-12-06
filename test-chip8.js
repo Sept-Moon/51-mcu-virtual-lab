@@ -965,6 +965,24 @@ void main(void) {
   ok(vm.pwmInfo().fault && !vm.pwmInfo().ch[0].on, 'FLTFLIO=1 时通道输出转高阻、卡片显示故障');
 }
 {
+  /* 计数速率：vtime 是毫秒，12 MHz、SYSclk/1 下每毫秒应走 12000 个计数 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x7F;   /* 周期 0x7FFF，1 ms 内不归零 */
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  P_SW2 = 0x00;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 1);
+  const inf = vm.pwmInfo();
+  ok(vm.vtime >= 0.95 && inf.counter > 10000 && inf.counter < 12600,
+    '12 MHz、SYSclk/1：1 ms 走 ' + inf.counter + ' 个计数（应为 12000 上下，不是 12）');
+}
+{
   /* ETADC：PWMCFG.B6=1 且 ADC 已上电，计数走到 TADC 由硬件置 START */
   const vm = runVm(`
 sfr P_SW2 = 0xBA;

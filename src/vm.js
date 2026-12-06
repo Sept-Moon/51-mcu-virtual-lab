@@ -4096,7 +4096,8 @@
         }
       } else {
         var hz = this.pwmClockHz();
-        p.acc += (this.vtime - (p.last || this.vtime)) * hz / 1e6;
+        /* vtime 的单位是毫秒，换算成秒要除 1e3；除 1e6 会让 PWM 慢 1000 倍 */
+        p.acc += (this.vtime - (p.last || this.vtime)) * hz / 1e3;
         if (p.acc < 0) p.acc = 0;
         var ticks = Math.floor(p.acc);
         if (ticks > 0) { p.acc -= ticks; this.pwmAdvance(ticks); }

@@ -1359,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-06 21:39</span>
+    <span class="build-tag" id="build-tag">构建 12-06 21:53</span>
   </div>
 </header>
 
@@ -5811,7 +5811,8 @@ window.addEventListener('message', function (e) {
         }
       } else {
         var hz = this.pwmClockHz();
-        p.acc += (this.vtime - (p.last || this.vtime)) * hz / 1e6;
+        /* vtime 的单位是毫秒，换算成秒要除 1e3；除 1e6 会让 PWM 慢 1000 倍 */
+        p.acc += (this.vtime - (p.last || this.vtime)) * hz / 1e3;
         if (p.acc < 0) p.acc = 0;
         var ticks = Math.floor(p.acc);
         if (ticks > 0) { p.acc -= ticks; this.pwmAdvance(ticks); }

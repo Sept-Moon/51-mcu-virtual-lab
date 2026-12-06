@@ -12,6 +12,7 @@
 - 中断 22 的来源分开计数：`pwmFlip` 在 ECnI 命中时累加 `irqCh[n]`，`pwmWrap` 在 ECBI=1 时累加 `irqWrap`；`servicePwmFault` 每次真正进故障高阻累加 `faults`。
 - 新增 `pwmFaultInject(on)`：模拟外部把 P3.5 这路故障源拉到有效电平，只改注入标志再跑一次 `servicePwmFault`；`ENFD=1`、`FDIO=1` 才生效，松开即恢复驱动。`PWMFDCR.INVIO=1` 时注入仍按「有效电平」处理，不跟着反相。
 - `pwmInfo()` 追加 `irqCh/irqWrap/faults/inject/fdcr/ecbi`，界面和回归都从这里读。
+- 修计数时间基准：`servicePwm` 原来把 `vtime` 的毫秒当成微秒（`* hz / 1e6`），PWM 计数和中断只有真实速率的 1/1000，卡片写着 11.7 kHz 而计数每秒才走一万。改为 `/1e3` 后，12 MHz、SYSclk/1 下每毫秒走 12000 个计数，频率、周期与中断节奏对得上。
 
 ### 界面
 
@@ -25,7 +26,7 @@
 
 ### 回归
 
-- `test-chip8.js` 221 → **228 项**：中断 22 归零与通道翻转分开计数、没开的通道不计数；故障注入按下进高阻、故障计数 1 次、松开恢复、`ENFD=0` 时忽略；ETADC 示例真跑一遍，检查 ETADC/TADC、触发次数与串口输出的 12 位采样值。
+- `test-chip8.js` 221 → **234 项**：中断 22 归零与通道翻转分开计数、没开的通道不计数；故障注入按下进高阻、故障计数 1 次、松开恢复、`ENFD=0` 时忽略；ETADC 示例真跑一遍，检查 ETADC/TADC、触发次数与串口输出的 12 位采样值；另加一条计数速率断言，12 MHz、SYSclk/1 下 1 ms 走 11700 个计数（旧实现只有 12 个）。
 - `tools/check-chip8-ui.js` 88 → **99 项**：按住按钮卡片进「故障高阻」、波形压灰、松开恢复 49.9%；ADC 示例的周期/占空比、时钟行 `TADC 512`、中断计数累加、`ENFD=0` 提示与串口 `ADC:xxxx IRQ:xxxx`。
 
 ## 2.3.16 — 2026-12-06（增强型 PWM 补「互补 + 死区」一键预设）
