@@ -39,6 +39,8 @@
     this.flash = new Uint8Array(o.flashSize || 0x10000);
     this.sramBase = SRAM_BASE;
     this.sram = new Uint8Array(o.sramSize || 0x5000);
+    this.periph = o.periph || null;
+    this.onExceptionReturn = o.onExceptionReturn || null;
     this.r = new Uint32Array(16);
     this.n = false;
     this.z = false;
@@ -75,32 +77,42 @@
 
   ThumbCore.prototype.read8 = function (addr) {
     var m = this.regionOf(addr);
-    if (!m) throw new ArmError('读未映射地址（外设尚未建模）', addr);
+    if (!m) {
+      if (this.periph) return this.periph.read8(addr) & 0xFF;
+      throw new ArmError('读未映射地址（外设尚未建模）', addr);
+    }
     return m[addr - (m === this.flash ? this.flashBase : this.sramBase)];
   };
 
   ThumbCore.prototype.write8 = function (addr, value) {
     var m = this.regionOf(addr);
-    if (!m) throw new ArmError('写未映射地址（外设尚未建模）', addr);
+    if (!m) {
+      if (this.periph) { this.periph.write8(addr, value & 0xFF); return; }
+      throw new ArmError('写未映射地址（外设尚未建模）', addr);
+    }
     if (m === this.flash) throw new ArmError('Flash 只读', addr);
     m[addr - this.sramBase] = value & 0xFF;
   };
 
   ThumbCore.prototype.read16 = function (addr) {
+    if (!this.regionOf(addr) && this.periph) return this.periph.read16(addr) & 0xFFFF;
     return (this.read8(addr) | (this.read8(addr + 1) << 8)) >>> 0;
   };
 
   ThumbCore.prototype.read32 = function (addr) {
+    if (!this.regionOf(addr) && this.periph) return this.periph.read32(addr) >>> 0;
     return (this.read8(addr) | (this.read8(addr + 1) << 8) |
       (this.read8(addr + 2) << 16) | (this.read8(addr + 3) << 24)) >>> 0;
   };
 
   ThumbCore.prototype.write16 = function (addr, value) {
+    if (!this.regionOf(addr) && this.periph) { this.periph.write16(addr, value & 0xFFFF); return; }
     this.write8(addr, value & 0xFF);
     this.write8(addr + 1, (value >>> 8) & 0xFF);
   };
 
   ThumbCore.prototype.write32 = function (addr, value) {
+    if (!this.regionOf(addr) && this.periph) { this.periph.write32(addr, value >>> 0); return; }
     this.write8(addr, value & 0xFF);
     this.write8(addr + 1, (value >>> 8) & 0xFF);
     this.write8(addr + 2, (value >>> 16) & 0xFF);
@@ -302,7 +314,11 @@
         this.set(rd, this.get(rn));
         return 1;
       }
-      val = this.get(rn);
+      val = this.get((hw >>> 3) & 0xF);
+      if (val >= 0xFFFFFFF0 && this.onExceptionReturn) {
+        this.onExceptionReturn(val);
+        return 3;
+      }
       this.r[15] = val & 0xFFFFFFFE;
       return 3;
     }
