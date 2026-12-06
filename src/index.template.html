@@ -508,6 +508,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>P7 <b id="ext-p7">0xFF</b></span><span id="ext-p7-bits" class="dev-bits">1111 1111</span></div>
               <div class="dev-note">这四组口只有 SFR 行为：40 脚封装没引出排针，值变了不会点亮板上任何器件</div>
             </div>
+            <div class="dev-card" id="dev-i2c-card" hidden>
+              <div class="dev-head"><b>硬件 I2C · AT24C02</b><span id="i2c-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>总线 <b id="i2c-state">未启用</b></span><span id="i2c-note">ENI2C=0</span></div>
+              <div class="dev-meta"><span>命令 <b id="i2c-cmd">—</b></span><span>应答 <b id="i2c-ack">—</b></span></div>
+              <div class="dev-meta"><span>字地址 <b id="i2c-addr">0x00</b></span><span>该单元 <b id="i2c-cell">0xFF</b></span></div>
+              <div class="dev-note">板上固定挂 AT24C02（写 0xA0 / 读 0xA1），前 256 字节与片内 EEPROM 共用</div>
+            </div>
             <div class="dev-card" id="dev-lvd-card" hidden>
               <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
               <div class="dev-row">

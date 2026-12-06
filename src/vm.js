@@ -1731,7 +1731,7 @@
     this.iap = { armed: false, lastOp: null, mem: this.stc8Eeprom };
     this.cmp = { last: 0, edges: 0 };
     this.i2c = this.core.i2c
-      ? { busy: false, addrGot: false, write: false, wordGot: false, wordAddr: 0, ack: 1 }
+      ? { busy: false, addrGot: false, write: false, wordGot: false, wordAddr: 0, ack: 1, lastCmd: 0 }
       : null;
     this.resetBy = null;               /* 'watchdog' / 'software'：本次运行为何被复位 */
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
@@ -3890,6 +3890,7 @@
       return;
     }
     var cmd = val & 0x0F, mem = this.stc8Eeprom;
+    st.lastCmd = cmd;
     function start() { st.busy = true; st.addrGot = false; st.wordGot = false; }
     function send(byte) {
       if (!st.addrGot) {
@@ -3901,11 +3902,17 @@
       }
       st.ack = 0;
       if (!st.write) return;                /* 读方向上送来的字节没有意义，吞掉 */
-      if (!st.wordGot) { st.wordAddr = byte & 0xFF; st.wordGot = true; return; }
+      if (!st.wordGot) {
+        st.wordAddr = byte & 0xFF;
+        st.wordGot = true;
+        st.addrUsed = st.wordAddr;
+        return;
+      }
       if (mem) mem[st.wordAddr % c.memSize] = byte & 0xFF;
       st.wordAddr = (st.wordAddr + 1) % c.memSize;
     }
     function recv() {
+      st.addrUsed = st.wordAddr % c.memSize;
       s.I2CRXD = mem ? mem[st.wordAddr % c.memSize] : 0xFF;
       st.wordAddr = (st.wordAddr + 1) % c.memSize;
       st.ack = 0;
@@ -3926,6 +3933,23 @@
     s.I2CMSST = (st.busy ? 0x80 : 0) | 0x40 | (st.ack ? 0x02 : 0);
   };
 
+  VM.prototype.i2cInfo = function () {
+    var c = this.core.i2c, st = this.i2c, s = this.sfr;
+    if (!c || !st) return null;
+    var mem = this.stc8Eeprom;
+    var addr = (typeof st.addrUsed === 'number') ? (st.addrUsed % c.memSize) : (st.wordAddr % c.memSize);
+    return {
+      enabled: !!((s.I2CCFG & 0x80) && (s.I2CCFG & 0x40)),
+      busy: !!st.busy,
+      write: !!st.write,
+      ack: st.ack ? 1 : 0,
+      wordAddr: addr,
+      lastCmd: st.lastCmd || 0,
+      txd: s.I2CTXD & 0xFF,
+      rxd: s.I2CRXD & 0xFF,
+      cell: mem ? (mem[addr] & 0xFF) : null
+    };
+  };
   VM.prototype.tick = function* (line, costUs) {
     this.line = line;
     this.stepCount++;

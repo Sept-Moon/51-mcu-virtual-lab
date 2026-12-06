@@ -743,6 +743,43 @@ void main(){
 `, 2);
   ok((vm.ports.P1 & 0x02) === 0x02, '不存在的从机地址：MSACKI=1（无应答）');
 }
+/* ---------- I2C 板级面板读数（i2cInfo） ---------- */
+{
+  const vm = runVm(`
+#include <STC8A8K64S4A12.H>
+void main(){
+  I2CCFG = 0xC0;
+  I2CMSCR = 0x81;
+  I2CTXD = 0xA0; I2CMSCR = 0x82;
+  I2CTXD = 0x20; I2CMSCR = 0x82;
+  I2CTXD = 0x33; I2CMSCR = 0x82;
+  I2CMSCR = 0x86;
+  while(1){}
+}
+`, 2);
+  const info = vm.i2cInfo();
+  ok(info && info.enabled === true && info.busy === false, 'i2cInfo：ENI2C+MSSL 打开后报空闲');
+  ok(info && info.wordAddr === 0x20 && info.cell === 0x33,
+    'i2cInfo：显示刚写过的 0x20 单元与其中的 0x33（不是加 1 之后的下一格）');
+  ok(info && info.lastCmd === 6 && info.ack === 0, 'i2cInfo：最近一条命令是 STOP、从机有应答');
+  const vm15 = new C51.VM('void main(){while(1){}}', {
+    onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}
+  }, null, 'stc15f2k60s2');
+  ok(vm15.i2cInfo() === null, 'i2cInfo：非 STC8 芯片返回 null（界面不画 I2C 卡片）');
+}
+/* 工程菜单里的 I2C 示例必须真的能跑：源码直接从 app.js 里取，避免测试和界面各写一份 */
+{
+  const appSrc = fs.readFileSync(path.join(__dirname, 'src', 'app.js'), 'utf8');
+  const m = appSrc.match(/var I2C_DEMO_CODE = \[([\s\S]*?)\]\.join\('\\n'\);/);
+  ok(!!m, 'app.js 里有 I2C_DEMO_CODE');
+  let demo = '';
+  try { demo = new Function('return [' + m[1] + ']')().join('\n'); } catch (e) { demo = ''; }
+  const vm = runVm(demo, 30);
+  ok(!vm.error && String(vm.serial || '').indexOf('I2C:5A') >= 0,
+    'I2C 示例跑通：串口打印 I2C:5A（实际 ' + JSON.stringify(String(vm.serial || '')) + '）');
+  ok(vm.stc8Eeprom && vm.stc8Eeprom[0x10] === 0x5A, 'I2C 示例把 0x5A 写进了 AT24C02 的 0x10');
+  ok(vm.ports.P2 === 0xA5, 'I2C 示例把读回的值取反送到 P2（P2=0x' + vm.ports.P2.toString(16) + '）');
+}
 
 /* ---------- 绝对地址寻址：扩展 SFR 区与普通 XRAM ---------- */
 {

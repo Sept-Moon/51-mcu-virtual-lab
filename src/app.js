@@ -1171,6 +1171,41 @@
           }
         }
 
+        /* 硬件 I2C：只有 STC8 有；显示总线状态、最近一条命令和 AT24C02 的当前单元 */
+        var i2cCard = $('dev-i2c-card');
+        if (i2cCard) {
+          var i2cOn = !!(chipExt && chipExt.i2c);
+          if (i2cCard.hidden !== !i2cOn) i2cCard.hidden = !i2cOn;
+          if (i2cOn) {
+            var ii = vm && vm.i2cInfo ? vm.i2cInfo() : null;
+            var cmdName = {
+              1: 'START', 2: '发字节', 3: '收应答', 4: '收字节', 5: '发应答', 6: 'STOP',
+              9: 'START+发', 10: '发+应答', 11: '收+应答', 12: '收+非应答'
+            };
+            var i2cS = $('i2c-state'), i2cN = $('i2c-note'), i2cO = $('i2c-out');
+            var i2cC = $('i2c-cmd'), i2cA = $('i2c-ack');
+            var i2cD = $('i2c-addr'), i2cV = $('i2c-cell');
+            if (i2cS) i2cS.textContent = !ii ? '未运行' : (!ii.enabled ? '未启用' : (ii.busy ? '传输中' : '空闲'));
+            if (i2cN) {
+              i2cN.textContent = !ii ? 'ENI2C=0'
+                : (!ii.enabled ? 'ENI2C / MSSL 没同时置 1' : '0xA0 写 · 0xA1 读');
+            }
+            if (i2cC) i2cC.textContent = !ii || !ii.lastCmd ? '—' : (cmdName[ii.lastCmd] || ('命令 ' + ii.lastCmd));
+            /* 应答只在“发字节/收应答”这类命令后有意义：收完字节回 NAK 不等于从机没应答 */
+            if (i2cA) {
+              var ackCmd = ii && (ii.lastCmd === 2 || ii.lastCmd === 3 || ii.lastCmd === 9 || ii.lastCmd === 10);
+              i2cA.textContent = !ackCmd ? '—' : (ii.ack ? 'NAK' : 'ACK');
+            }
+            if (i2cD) i2cD.textContent = '0x' + hexPad(ii ? ii.wordAddr : 0, 2);
+            if (i2cV) i2cV.textContent = ii && ii.cell !== null ? '0x' + hexPad(ii.cell, 2) : '0xFF';
+            if (i2cO) {
+              var i2cLive = !!(ii && ii.enabled);
+              i2cO.textContent = i2cLive ? (ii.busy ? '忙' : '运行') : '停';
+              if (i2cO.classList) i2cO.classList.toggle('is-idle', !i2cLive);
+            }
+          }
+        }
+
         /* LVD：只有 STC12 有；按钮注入事件，状态直接读 PCON.LVDF / IE.ELVD */
         var lvdCard = $('dev-lvd-card');
         if (lvdCard) {
@@ -4283,6 +4318,7 @@
       { id: 'proj-sdcc', label: '导出 SDCC 工程（实验性）' },
       { sep: true },
       { id: 'proj-verify', label: '用本机编译器校验（C51）' },
+      { id: 'proj-i2c-demo', label: '打开 I2C 示例工程（STC8）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -4339,6 +4375,7 @@
     if (id === 'proj-keil') { confirmExportToolchain('keil'); return; }
     if (id === 'proj-sdcc') { confirmExportToolchain('sdcc'); return; }
     if (id === 'proj-verify') { verifyWithC51(); return; }
+    if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
       if ($('btn-save')) $('btn-save').click();
@@ -7929,6 +7966,131 @@
     if (curPage === 'scope') drawScope();
     if (bottomTab === 'serial') { lastSerialLen = -1; renderSerial(); }
     renderDebug();
+  }
+
+  /* I2C 示例工程：一条能直接跑通的读写，跑完板上 I2C 卡片和串口都有东西可看。
+     只有 STC8 有硬件 I2C，所以强制切到 stc8a8k64s4a12。 */
+  var I2C_DEMO_CODE = [
+    '/* 硬件 I2C 示例：往板上 AT24C02 的 0x10 单元写 0x5A，再读回来，串口打印出来。 */',
+    '#include <reg52.h>',
+    '',
+    '/* 这五个寄存器在扩展区（0xFE80 起），只能用绝对地址访问 */',
+    '#define I2CCFG  (*(unsigned char volatile xdata *)0xFE80)',
+    '#define I2CMSCR (*(unsigned char volatile xdata *)0xFE81)',
+    '#define I2CMSST (*(unsigned char volatile xdata *)0xFE82)',
+    '#define I2CTXD  (*(unsigned char volatile xdata *)0xFE86)',
+    '#define I2CRXD  (*(unsigned char volatile xdata *)0xFE87)',
+    '',
+    '#define MSIF   0x40',
+    '',
+    'void UartBegin(void)',
+    '{',
+    '    SCON = 0x40;',
+    '    TMOD &= 0x0F;',
+    '    TMOD |= 0x20;',
+    '    TH1 = 0xFA;',
+    '    TL1 = 0xFA;',
+    '    TR1 = 1;',
+    '}',
+    '',
+    'void UartPutChar(unsigned char c)',
+    '{',
+    '    SBUF = c;',
+    '    while (TI == 0) {',
+    '    }',
+    '    TI = 0;',
+    '}',
+    '',
+    'void UartHex(unsigned char v)',
+    '{',
+    '    unsigned char hi = v >> 4;',
+    '    unsigned char lo = v & 0x0F;',
+    '',
+    '    UartPutChar(hi < 10 ? 0x30 + hi : 0x37 + hi);',
+    '    UartPutChar(lo < 10 ? 0x30 + lo : 0x37 + lo);',
+    '}',
+    '',
+    '/* 发一条命令，等 MSIF 置位就算完成；返回值里 bit1 是 MSACKI（1 = 从机没应答） */',
+    'unsigned char I2cRun(unsigned char cmd)',
+    '{',
+    '    I2CMSCR = cmd;',
+    '    while ((I2CMSST & MSIF) == 0) {',
+    '    }',
+    '    return I2CMSST;',
+    '}',
+    '',
+    'void I2cWrite(unsigned char addr, unsigned char dat)',
+    '{',
+    '    I2CTXD = 0xA0;          /* 写地址 */',
+    '    I2cRun(0x09);           /* START + 发字节 + 收应答 */',
+    '    I2CTXD = addr;',
+    '    I2cRun(0x02);           /* 发字地址 */',
+    '    I2CTXD = dat;',
+    '    I2cRun(0x02);           /* 发数据 */',
+    '    I2cRun(0x06);           /* STOP */',
+    '}',
+    '',
+    'unsigned char I2cRead(unsigned char addr)',
+    '{',
+    '    unsigned char v;',
+    '',
+    '    I2CTXD = 0xA0;',
+    '    I2cRun(0x09);           /* START + 写地址 */',
+    '    I2CTXD = addr;',
+    '    I2cRun(0x02);           /* 先写字地址 */',
+    '    I2CTXD = 0xA1;',
+    '    I2cRun(0x09);           /* 重复 START + 读地址 */',
+    '    I2cRun(0x0C);           /* 收一个字节 + 非应答 */',
+    '    v = I2CRXD;',
+    '    I2cRun(0x06);           /* STOP */',
+    '    return v;',
+    '}',
+    '',
+    'void main(void)',
+    '{',
+    '    unsigned char v;',
+    '',
+    '    I2CCFG = 0xC0;          /* ENI2C=1、MSSL=1，时钟取最快 */',
+    '    UartBegin();',
+    '    I2cWrite(0x10, 0x5A);',
+    '    v = I2cRead(0x10);',
+    '    UartPutChar(0x49);      /* I */',
+    '    UartPutChar(0x32);      /* 2 */',
+    '    UartPutChar(0x43);      /* C */',
+    '    UartPutChar(0x3A);      /* : */',
+    '    UartHex(v);',
+    '    UartPutChar(0x0D);',
+    '    UartPutChar(0x0A);',
+    '    P2 = ~v;                /* 读回来的值直接上板：0x5A 时 P2 显示 A5 */',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openI2cDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8a8k64s4a12');
+    project.name = 'I2C 示例：AT24C02 读写';
+    var f = fileOf('main.c');
+    if (f) { f.content = I2C_DEMO_CODE; f.dirty = false; }
+    codeEl.value = I2C_DEMO_CODE;
+    histReset('main.c', I2C_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('I2C 示例：先向 AT24C02 的 0x10 写 0x5A，再读回来打印 hex，并把值取反送到 P2。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('I2C 示例已载入并开始运行：看右侧「硬件 I2C · AT24C02」卡片和下方串口（应打印 I2C:5A）。', 'dim');
   }
 
   /* 打字时不必每个字都序列化整个工程，攒 300ms 再写一次 */

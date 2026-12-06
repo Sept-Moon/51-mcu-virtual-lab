@@ -335,6 +335,53 @@ async function chooseChip(page, chipId) {
         'P_SW1=0x' + val.toString(16).toUpperCase() + ' 时串口条显示 ' + want + '，实际 ' + u1.text);
     }
 
+    // I2C 示例工程：从工程菜单真实点进去，跑完看板级卡片与串口
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasI2cItem = await page.evaluate(() => {
+      const menu = document.getElementById('src-menu');
+      return Array.from(menu.querySelectorAll('button')).some(b => b.textContent.indexOf('打开 I2C 示例工程') >= 0);
+    });
+    ok(hasI2cItem, '工程菜单里有「打开 I2C 示例工程（STC8）」');
+    await page.evaluate(() => {
+      const menu = document.getElementById('src-menu');
+      const btn = Array.from(menu.querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开 I2C 示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(1600);
+    const i2c = await page.evaluate(() => ({
+      hidden: document.getElementById('dev-i2c-card').hidden,
+      state: document.getElementById('i2c-state').textContent,
+      note: document.getElementById('i2c-note').textContent,
+      cmd: document.getElementById('i2c-cmd').textContent,
+      ack: document.getElementById('i2c-ack').textContent,
+      addr: document.getElementById('i2c-addr').textContent,
+      cell: document.getElementById('i2c-cell').textContent,
+      out: document.getElementById('i2c-out').textContent,
+      chip: document.getElementById('chip-select').value,
+      status: document.getElementById('status').textContent,
+      problems: document.getElementById('build-sum').textContent
+    }));
+    ok(!i2c.hidden, 'I2C 示例载入后「硬件 I2C · AT24C02」卡片显示出来');
+    ok(i2c.chip === 'stc8a8k64s4a12', 'I2C 示例自动切到 STC8A8K64S4A12：' + i2c.chip);
+    ok(/运行中/.test(i2c.status) && /^0 Error/.test(i2c.problems),
+      'I2C 示例进入运行中且没有编译错误：' + i2c.status + ' / ' + i2c.problems);
+    ok(i2c.state === '空闲' && /0xA0/.test(i2c.note) && i2c.out === '运行',
+      'I2C 卡片：总线空闲、标明 0xA0 写 / 0xA1 读、状态标「运行」：' + i2c.state + ' / ' + i2c.note + ' / ' + i2c.out);
+    ok(i2c.cmd === 'STOP' && i2c.ack === '—',
+      'I2C 卡片：最近一条命令 STOP；STOP 不带应答，应答列显示 —：' + i2c.cmd + ' / ' + i2c.ack);
+    ok(i2c.addr === '0x10' && i2c.cell === '0x5A',
+      'I2C 卡片：字地址 0x10 的单元里是刚写进去的 0x5A：' + i2c.addr + ' / ' + i2c.cell);
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#bottom-tabs button[data-tab="serial"]');
+    await sleep(500);
+    const ser = await page.evaluate(() => document.getElementById('serial-out').textContent);
+    ok(/I2C:5A/.test(ser), 'I2C 示例串口打印 I2C:5A');
+
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);
