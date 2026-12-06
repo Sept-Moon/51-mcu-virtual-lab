@@ -7097,6 +7097,20 @@
       b.appendChild(sub);
       menu.appendChild(b);
     });
+    /* ARM 预览入口：不加入 coreList，选中不会新建工程 */
+    var arm = document.createElement('button');
+    arm.type = 'button';
+    arm.className = 'chip-opt chip-opt-arm';
+    arm.setAttribute('role', 'option');
+    arm.setAttribute('aria-selected', 'false');
+    arm.setAttribute('data-arm-preview', '1');
+    var armName = document.createElement('b');
+    armName.textContent = 'STM32F103C8T6';
+    var armSub = document.createElement('span');
+    armSub.textContent = 'Cortex-M3 · 72 MHz · 独立预览';
+    arm.appendChild(armName);
+    arm.appendChild(armSub);
+    menu.appendChild(arm);
   }
   function syncChipPicker() {
     var sel = $('chip-select'), label = $('chip-btn-label'), btn = $('chip-btn');
@@ -7430,6 +7444,11 @@
   if ($('chip-menu')) $('chip-menu').addEventListener('click', function (e) {
     var item = e.target && e.target.closest ? e.target.closest('.chip-opt') : null;
     if (!item) return;
+    if (item.getAttribute('data-arm-preview')) {
+      chipMenuClose();
+      armPreviewOpen();
+      return;
+    }
     var sel = $('chip-select');
     var next = item.getAttribute('data-chip-id');
     chipMenuClose();
@@ -11934,6 +11953,193 @@
     var roWrap = document.querySelector('.editor-wrap');
     if (roWrap && roWrap.parentNode) roWrap.parentNode.insertBefore(roBar, roWrap);
     log('当前是只读分享模式：运行和调试都能用，编辑请先复制为自己的工程。', 'dim');
+  }
+
+  /* ---------------- STM32F103 独立预览（M1） ----------------
+     与 8051 工程完全隔离：不进 coreList、不写 project、不参与编译。
+     只在切芯菜单里提供一个入口，打开独立面板。 */
+  var armPreview = null;
+
+  function armEl(id) { return document.getElementById(id); }
+
+  function armFmt(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function armRender() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var sw = vm.rcc.cfgr & 3;
+    var tree = sw === 2 ? 'HSE 8 MHz → PLL ×9 → 72 MHz'
+      : (sw === 1 ? 'HSE 8 MHz（旁路 PLL）' : 'HSI 8 MHz（复位默认）');
+    if (armEl('arm-tree')) armEl('arm-tree').textContent = tree;
+    if (armEl('arm-bus')) {
+      armEl('arm-bus').textContent = 'APB1 ' + (vm.pclk1() / 1e6) + ' MHz · APB2 ' + (vm.pclk2() / 1e6) + ' MHz';
+    }
+    var mhz = vm.sysclk() / 1e6;
+    armEl('arm-clk').textContent = (mhz % 1 ? mhz.toFixed(2) : mhz.toFixed(0)) + ' MHz';
+    armEl('arm-cycles').textContent = armFmt(vm.cycles);
+    armEl('arm-time').textContent = (vm.cycles / vm.hclk() * 1000).toFixed(2) + ' ms';
+    armEl('arm-irq').textContent = armFmt(vm.interrupts || 0);
+    armEl('arm-txlen').textContent = armFmt(vm.board.tx.length) + ' B';
+    armEl('arm-state').textContent = vm.cpu.error ? '出错停机' : (st.running ? '运行中' : '已暂停');
+    armEl('arm-run').textContent = st.running ? '暂停' : '运行';
+
+    var led = armEl('arm-led');
+    if (led) {
+      led.classList.toggle('on', !!vm.board.led);
+      armEl('arm-led-state').textContent = vm.board.led ? '点亮' : '熄灭';
+    }
+    armEl('arm-key-state').textContent = vm.board.key ? '按下' : '未按下';
+
+    var baud = vm.usart1Baud();
+    armEl('arm-baud').textContent = baud ? Math.round(baud) + ' · 8N1' : '—';
+
+    var text = vm.board.tx.map(function (x) {
+      return String.fromCharCode(x.byte);
+    }).join('');
+    if (text.length > 1200) text = text.slice(-1200);
+    var logBox = armEl('arm-log');
+    logBox.textContent = st.hint + (text ? '\n\n' + text : '');
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function armFrame() {
+    var st = armPreview;
+    if (!st) return;
+    if (!st.running) { st.raf = 0; return; }
+    st.raf = requestAnimationFrame(armFrame);
+    var vm = st.vm;
+    /* 每帧推进 2 ms 虚拟时间，保证不同机器上波形节奏一致 */
+    var target = vm.cycles + Math.round(vm.hclk() / 500);
+    var steps = 0;
+    while (vm.cycles < target && steps < 120000) {
+      var cost = vm.cpu.step();
+      if (!cost) break;
+      vm.advance(cost);
+      steps++;
+    }
+    if (vm.cpu.error) {
+      st.running = false;
+      st.raf = 0;
+      armRender();
+      log('STM32 预览停机：' + vm.cpu.error.toString(), 'err');
+      return;
+    }
+    armRender();
+  }
+
+  function armSetRunning(on) {
+    var st = armPreview;
+    if (!st) return;
+    st.running = !!on;
+    if (st.running && !st.raf) st.raf = requestAnimationFrame(armFrame);
+    armRender();
+  }
+
+  function armLoadDemo(name, paused) {
+    var st = armPreview;
+    if (!st || !window.STM32DEMO) return;
+    var pkg;
+    if (name === 'hello') {
+      pkg = window.STM32DEMO.buildHello();
+      st.hint = '示例：开 USART1 时钟、配 PA9 复用推挽、写 BRR 与 CR1，然后连续发送 13 个字节。';
+    } else if (name === 'systick') {
+      pkg = window.STM32DEMO.buildSystick();
+      st.hint = '示例：SysTick 每 1 ms 触发一次中断，处理函数给 0x20000000 的计数加一。';
+    } else {
+      name = 'blink';
+      pkg = window.STM32DEMO.buildBlink();
+      st.hint = '示例：开 GPIOC 时钟、配 PC13 推挽输出，主循环延时翻转 BSRR。';
+    }
+    st.demo = name;
+    st.vm.load(pkg.flash);
+    var tabs = document.querySelectorAll('[data-arm-demo]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-arm-demo') === name);
+    }
+    st.running = false;
+    armSetRunning(!paused);
+  }
+
+  function armPreviewClose() {
+    var st = armPreview;
+    if (st) {
+      st.running = false;
+      if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
+    }
+    var mask = armEl('dlg-arm');
+    if (mask) {
+      mask.classList.remove('on');
+      mask.setAttribute('aria-hidden', 'true');
+    }
+    if ($('chip-btn')) { try { $('chip-btn').focus(); } catch (e) {} }
+  }
+
+  function armPreviewCreate() {
+    var st = {
+      vm: new window.STM32F103.STM32F103(),
+      demo: 'blink',
+      running: false,
+      raf: 0,
+      hint: ''
+    };
+    armPreview = st;
+
+    armEl('arm-run').onclick = function () {
+      armSetRunning(!st.running);
+    };
+    armEl('arm-reset').onclick = function () {
+      armLoadDemo(st.demo, true);
+    };
+    armEl('arm-close').onclick = armPreviewClose;
+
+    var tabs = document.querySelectorAll('[data-arm-demo]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].onclick = function () {
+        armLoadDemo(this.getAttribute('data-arm-demo'), false);
+      };
+    }
+
+    var key = armEl('arm-key');
+    function keyDown(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      st.vm.setKey(true);
+      armRender();
+    }
+    function keyUp() {
+      st.vm.setKey(false);
+      armRender();
+    }
+    key.addEventListener('pointerdown', keyDown);
+    key.addEventListener('pointerup', keyUp);
+    key.addEventListener('pointerleave', keyUp);
+    key.addEventListener('pointercancel', keyUp);
+    key.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyDown(); }
+    });
+    key.addEventListener('keyup', keyUp);
+
+    var mask = armEl('dlg-arm');
+    if (mask) mask.addEventListener('click', function (e) {
+      if (e.target === mask) armPreviewClose();
+    });
+  }
+
+  function armPreviewOpen() {
+    if (!window.STM32F103 || !window.STM32DEMO) {
+      log('STM32 预览模块未加载，请刷新页面后重试。', 'err');
+      return;
+    }
+    var mask = armEl('dlg-arm');
+    if (!mask) return;
+    if (!armPreview) armPreviewCreate();
+    mask.classList.add('on');
+    mask.setAttribute('aria-hidden', 'false');
+    armLoadDemo(armPreview.demo || 'blink', false);
+    try { armEl('arm-close').focus({ preventScroll: true }); } catch (e) { try { armEl('arm-close').focus(); } catch (e2) {} }
+    log('STM32F103C8T6 预览：独立板级，不会改动当前工程。', 'dim');
   }
 
   log('已就绪', 'ok');

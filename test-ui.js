@@ -141,8 +141,13 @@ try {
   const chipBtn = registry['chip-btn'];
   const chipMenu = registry['chip-menu'];
   const chipLabel = registry['chip-btn-label'];
-  if (!chipBtn || !chipMenu || chipMenu.children.length !== 4) {
+  if (!chipBtn || !chipMenu || chipMenu.children.length !== 5) {
     console.log('FAIL 自绘芯片菜单未渲染');
+    process.exit(1);
+  }
+  const armEntry = chipMenu.children[chipMenu.children.length - 1];
+  if (!armEntry.getAttribute('data-arm-preview')) {
+    console.log('FAIL 切芯菜单最后一项不是 STM32 预览入口');
     process.exit(1);
   }
   if (!chipLabel || chipLabel.textContent !== 'STC89C52RC') {

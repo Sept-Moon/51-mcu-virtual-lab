@@ -812,6 +812,71 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   </div>
 </div>
 
+<div class="dlg-mask" id="dlg-arm" aria-hidden="true">
+  <div class="dlg dlg-arm" role="dialog" aria-modal="true" aria-labelledby="arm-title">
+    <div class="arm-head">
+      <div class="arm-id">
+        <h3 id="arm-title">STM32F103C8T6</h3>
+        <p class="arm-sub">Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM</p>
+      </div>
+      <span class="arm-tag">M1 预览</span>
+    </div>
+    <div class="arm-grid">
+      <section class="arm-board" aria-label="开发板">
+        <div class="arm-mcu">
+          <b>STM32F103C8T6</b>
+          <span>LQFP48</span>
+        </div>
+        <div class="arm-pinrow">
+          <span class="arm-pin">PA0</span>
+          <button id="arm-key" class="arm-key" type="button">按键</button>
+          <b id="arm-key-state">未按下</b>
+        </div>
+        <div class="arm-pinrow">
+          <span class="arm-pin">PC13</span>
+          <i id="arm-led" class="arm-led" aria-hidden="true"></i>
+          <b id="arm-led-state">熄灭</b>
+        </div>
+        <div class="arm-pinrow">
+          <span class="arm-pin">PA9 / PA10</span>
+          <span class="arm-uart">USART1</span>
+          <b id="arm-baud">—</b>
+        </div>
+        <p class="arm-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
+        <div class="arm-tree">
+          <i>时钟树</i>
+          <b id="arm-tree">HSI 8 MHz（复位默认）</b>
+          <span id="arm-bus">APB1 8 MHz · APB2 8 MHz</span>
+        </div>
+      </section>
+      <section class="arm-read" aria-label="运行状态">
+        <div class="arm-stats">
+          <div><i>系统时钟</i><b id="arm-clk">8 MHz</b></div>
+          <div><i>内核周期</i><b id="arm-cycles">0</b></div>
+          <div><i>虚拟时间</i><b id="arm-time">0.00 ms</b></div>
+          <div><i>SysTick 中断</i><b id="arm-irq">0</b></div>
+          <div><i>USART1 发送</i><b id="arm-txlen">0 B</b></div>
+          <div><i>运行状态</i><b id="arm-state">已暂停</b></div>
+        </div>
+        <div class="arm-demos" role="group" aria-label="示例固件">
+          <button type="button" data-arm-demo="blink" class="on">点灯</button>
+          <button type="button" data-arm-demo="hello">串口 Hello</button>
+          <button type="button" data-arm-demo="systick">SysTick 计数</button>
+        </div>
+        <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
+      </section>
+    </div>
+    <div class="arm-foot">
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1。</span>
+      <div class="arm-acts">
+        <button id="arm-run" class="play sm" type="button">运行</button>
+        <button id="arm-reset" class="ghost" type="button">复位</button>
+        <button id="arm-close" class="ghost" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="dlg-mask" id="dlg-slots" aria-hidden="true">
   <div class="dlg dlg-slots" role="dialog" aria-modal="true" aria-labelledby="slots-title">
     <h3 id="slots-title">工程槽位</h3>
@@ -890,6 +955,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
 <script>
 /*__VM__*/
+</script>
+<script>
+/*__ARM__*/
+/*__STM32__*/
+/*__STM32DEMO__*/
 </script>
 <script>
 /*__HW__*/

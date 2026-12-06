@@ -175,6 +175,53 @@ function withVectors(reset, handler15) {
   ok((st.read32(0xE000E010) & 0x00010000) !== 0 || ticks > 0, 'COUNTFLAG 在读取时可见');
 }
 
+/* ---------- 示例固件（预览面板同源） ---------- */
+{
+  const demo = require('./src/stm32-demo.js');
+
+  const blink = demo.buildBlink(500);
+  const b = new STM32F103();
+  b.load(blink.flash);
+  let last = b.board.led;
+  let changes = 0;
+  for (let i = 0; i < 100000 && changes < 3; i++) {
+    const cost = b.cpu.step();
+    if (!cost) break;
+    b.advance(cost);
+    if (b.board.led !== last) { changes++; last = b.board.led; }
+  }
+  ok(b.cpu.error === null, '点灯示例固件执行无错误');
+  ok(changes >= 3, '点灯示例按延时翻转 PC13，翻转 ' + changes + ' 次');
+
+  const hello = demo.buildHello();
+  const h = new STM32F103();
+  h.load(hello.flash);
+  h.run(800);
+  const text = h.board.tx.map(function (x) { return String.fromCharCode(x.byte); }).join('');
+  ok(text === 'Hello STM32\r\n', '串口示例输出 Hello STM32，实际 ' + JSON.stringify(text));
+  ok(h.usart1.brr === 0x271, '串口示例写入 BRR=0x271');
+
+  const y = demo.buildSystick();
+  const s = new STM32F103();
+  s.load(y.flash);
+  /* 记录每次中断发生时的周期，用相邻两次的差看节拍 */
+  const marks = [];
+  let lastCnt = 0;
+  for (let i = 0; i < 500000 && marks.length < 4; i++) {
+    const c = s.cpu.step();
+    if (!c) break;
+    s.advance(c);
+    const n = s.cpu.read32(0x20000000);
+    if (n > lastCnt) { lastCnt = n; marks.push(s.cycles); }
+  }
+  ok(s.cpu.error === null, 'SysTick 示例固件执行无错误');
+  ok(lastCnt >= 3, 'SysTick 示例累计 ' + lastCnt + ' 次中断');
+  const per = marks.length >= 3 ? (marks[marks.length - 1] - marks[marks.length - 2]) : 0;
+  ok(per > 71000 && per < 74000, 'SysTick 相邻中断间隔约 72000 周期（1 ms），实测 ' + per);
+  s.run(1000);
+  ok(s.inHandler === false, 'SysTick 示例中断返回线程模式');
+}
+
 /* ---------- 总线边界 ---------- */
 {
   const st = new STM32F103();

@@ -4778,6 +4778,158 @@ html.light .chip-preview-head { background: rgba(250, 250, 252, .95); }
 /* 通用确认/输入框永远在最上层，避免被槽位、切芯弹窗压住 */
 #dlg { z-index: 360; }
 
+/* ===== STM32F103 独立预览（M1） ===== */
+.dlg-arm,
+.dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); max-height: 88vh; overflow: auto; }
+html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
+.arm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.arm-id h3 { margin: 0; font-size: 16px; letter-spacing: .2px; }
+.arm-sub { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.arm-tag {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid rgba(63, 154, 214, .35);
+  border-radius: 999px;
+  color: var(--accent-strong);
+  font-size: 10px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.arm-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; margin-top: 16px; }
+.arm-board {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.arm-mcu {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+  background: rgba(var(--fg-rgb), .03);
+}
+.arm-mcu b { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+.arm-mcu span { display: block; margin-top: 2px; font-size: 9.5px; letter-spacing: .12em; color: var(--faint); }
+.arm-pinrow {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 11px;
+}
+.arm-pin { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.arm-pinrow b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.arm-key {
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(var(--fg-rgb), .04);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.arm-key:active { transform: translateY(1px); border-color: var(--accent); }
+.arm-led {
+  justify-self: start;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(var(--fg-rgb), .22);
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), .08);
+  transition: background .12s, box-shadow .12s, border-color .12s;
+}
+.arm-led.on {
+  border-color: #e8a94f;
+  background: #f0b45a;
+  box-shadow: 0 0 9px rgba(240, 180, 90, .55);
+}
+.arm-uart { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.arm-hint { margin: 12px 0 0; font-size: 10px; line-height: 1.65; color: var(--faint); }
+.arm-tree {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.arm-tree i { display: block; font-style: normal; font-size: 9.5px; color: var(--faint); }
+.arm-tree b {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.arm-tree span { display: block; margin-top: 2px; font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+.arm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.arm-stats > div {
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.arm-stats i { display: block; font-style: normal; font-size: 9.5px; color: var(--faint); }
+.arm-stats b {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.arm-demos { display: flex; gap: 6px; margin-top: 10px; }
+.arm-demos button {
+  flex: 1;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.arm-demos button:hover { color: var(--ink); }
+.arm-demos button.on {
+  border-color: rgba(63, 154, 214, .45);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.arm-log {
+  margin: 10px 0 0;
+  height: 130px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(var(--fg-rgb), .03);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.arm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.arm-note { font-size: 10px; line-height: 1.5; color: var(--faint); }
+.arm-acts { display: flex; gap: 8px; flex: 0 0 auto; }
+.chip-opt-arm { margin-top: 4px; border-top: 1px solid var(--line-soft); border-radius: 0 0 8px 8px; }
+@media (max-width: 720px) {
+  .arm-grid { grid-template-columns: 1fr; }
+  .arm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arm-foot { flex-direction: column; align-items: stretch; }
+  .arm-acts { justify-content: flex-end; }
+}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
@@ -5564,6 +5716,71 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <div class="dlg-f">
       <button id="chip-diff-cancel" class="ghost" type="button">取消</button>
       <button id="chip-diff-go" class="play sm" type="button">复制并新建</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-arm" aria-hidden="true">
+  <div class="dlg dlg-arm" role="dialog" aria-modal="true" aria-labelledby="arm-title">
+    <div class="arm-head">
+      <div class="arm-id">
+        <h3 id="arm-title">STM32F103C8T6</h3>
+        <p class="arm-sub">Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM</p>
+      </div>
+      <span class="arm-tag">M1 预览</span>
+    </div>
+    <div class="arm-grid">
+      <section class="arm-board" aria-label="开发板">
+        <div class="arm-mcu">
+          <b>STM32F103C8T6</b>
+          <span>LQFP48</span>
+        </div>
+        <div class="arm-pinrow">
+          <span class="arm-pin">PA0</span>
+          <button id="arm-key" class="arm-key" type="button">按键</button>
+          <b id="arm-key-state">未按下</b>
+        </div>
+        <div class="arm-pinrow">
+          <span class="arm-pin">PC13</span>
+          <i id="arm-led" class="arm-led" aria-hidden="true"></i>
+          <b id="arm-led-state">熄灭</b>
+        </div>
+        <div class="arm-pinrow">
+          <span class="arm-pin">PA9 / PA10</span>
+          <span class="arm-uart">USART1</span>
+          <b id="arm-baud">—</b>
+        </div>
+        <p class="arm-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
+        <div class="arm-tree">
+          <i>时钟树</i>
+          <b id="arm-tree">HSI 8 MHz（复位默认）</b>
+          <span id="arm-bus">APB1 8 MHz · APB2 8 MHz</span>
+        </div>
+      </section>
+      <section class="arm-read" aria-label="运行状态">
+        <div class="arm-stats">
+          <div><i>系统时钟</i><b id="arm-clk">8 MHz</b></div>
+          <div><i>内核周期</i><b id="arm-cycles">0</b></div>
+          <div><i>虚拟时间</i><b id="arm-time">0.00 ms</b></div>
+          <div><i>SysTick 中断</i><b id="arm-irq">0</b></div>
+          <div><i>USART1 发送</i><b id="arm-txlen">0 B</b></div>
+          <div><i>运行状态</i><b id="arm-state">已暂停</b></div>
+        </div>
+        <div class="arm-demos" role="group" aria-label="示例固件">
+          <button type="button" data-arm-demo="blink" class="on">点灯</button>
+          <button type="button" data-arm-demo="hello">串口 Hello</button>
+          <button type="button" data-arm-demo="systick">SysTick 计数</button>
+        </div>
+        <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
+      </section>
+    </div>
+    <div class="arm-foot">
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1。</span>
+      <div class="arm-acts">
+        <button id="arm-run" class="play sm" type="button">运行</button>
+        <button id="arm-reset" class="ghost" type="button">复位</button>
+        <button id="arm-close" class="ghost" type="button">关闭</button>
+      </div>
     </div>
   </div>
 </div>
@@ -10769,6 +10986,1514 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
            sfrNames: SFR_NAMES.slice(), bitNames: Object.keys(BIT_ALIAS) };
 });
 
+</script>
+<script>
+/* ==========================================================================
+ * ARM Cortex-M3 / Thumb 最小核（纯逻辑，无 DOM 依赖，可在浏览器或 Node 中运行）
+ *
+ * 定位：给 STM32F103C8T6 预览版打地基，不冒充完整 ARMv7-M。
+ * 已实现：存储器映射读写、复位向量、Thumb 16 位常用指令、BL、
+ *         CBZ/CBNZ、PUSH/POP、LDM/STM、条件分支、位带之外的普通内存。
+ * 未实现：32 位 Thumb-2 大部分编码、异常/NVIC、SysTick、外设寄存器
+ *         （下一阶段由 stm32 芯片模型接入）。
+ *
+ * 时间基准：cycles 为指令周期估算，后续由芯片模型换算成虚拟毫秒。
+ * ========================================================================== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ARM = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var FLASH_BASE = 0x08000000;
+  var SRAM_BASE = 0x20000000;
+
+  function ArmError(message, addr) {
+    this.name = 'ArmError';
+    this.message = message;
+    this.addr = addr >>> 0;
+  }
+  ArmError.prototype = Object.create(Error.prototype);
+  ArmError.prototype.toString = function () {
+    return (this.addr ? '0x' + this.addr.toString(16) + '：' : '') + this.message;
+  };
+
+  function signExtend(value, bits) {
+    var shift = 32 - bits;
+    return (value << shift) >> shift;
+  }
+
+  function ThumbCore(options) {
+    var o = options || {};
+    this.flashBase = FLASH_BASE;
+    this.flash = new Uint8Array(o.flashSize || 0x10000);
+    this.sramBase = SRAM_BASE;
+    this.sram = new Uint8Array(o.sramSize || 0x5000);
+    this.periph = o.periph || null;
+    this.onExceptionReturn = o.onExceptionReturn || null;
+    this.r = new Uint32Array(16);
+    this.n = false;
+    this.z = false;
+    this.c = false;
+    this.v = false;
+    this.cycles = 0;
+    this.error = null;
+    this.halted = false;
+    this.svcPending = false;
+    this.reset();
+  }
+
+  /* ---------- 存储器 ---------- */
+
+  ThumbCore.prototype.loadImage = function (bytes, addr) {
+    var base = (addr === undefined ? this.flashBase : addr) >>> 0;
+    for (var i = 0; i < bytes.length; i++) {
+      var a = base + i;
+      if (a >= this.flashBase && a < this.flashBase + this.flash.length) {
+        this.flash[a - this.flashBase] = bytes[i] & 0xFF;
+      } else if (a >= this.sramBase && a < this.sramBase + this.sram.length) {
+        this.sram[a - this.sramBase] = bytes[i] & 0xFF;
+      } else {
+        throw new ArmError('装载地址不在 Flash/SRAM 内', a);
+      }
+    }
+  };
+
+  ThumbCore.prototype.regionOf = function (addr) {
+    if (addr >= this.flashBase && addr < this.flashBase + this.flash.length) return this.flash;
+    if (addr >= this.sramBase && addr < this.sramBase + this.sram.length) return this.sram;
+    return null;
+  };
+
+  ThumbCore.prototype.read8 = function (addr) {
+    var m = this.regionOf(addr);
+    if (!m) {
+      if (this.periph) return this.periph.read8(addr) & 0xFF;
+      throw new ArmError('读未映射地址（外设尚未建模）', addr);
+    }
+    return m[addr - (m === this.flash ? this.flashBase : this.sramBase)];
+  };
+
+  ThumbCore.prototype.write8 = function (addr, value) {
+    var m = this.regionOf(addr);
+    if (!m) {
+      if (this.periph) { this.periph.write8(addr, value & 0xFF); return; }
+      throw new ArmError('写未映射地址（外设尚未建模）', addr);
+    }
+    if (m === this.flash) throw new ArmError('Flash 只读', addr);
+    m[addr - this.sramBase] = value & 0xFF;
+  };
+
+  ThumbCore.prototype.read16 = function (addr) {
+    if (!this.regionOf(addr) && this.periph) return this.periph.read16(addr) & 0xFFFF;
+    return (this.read8(addr) | (this.read8(addr + 1) << 8)) >>> 0;
+  };
+
+  ThumbCore.prototype.read32 = function (addr) {
+    if (!this.regionOf(addr) && this.periph) return this.periph.read32(addr) >>> 0;
+    return (this.read8(addr) | (this.read8(addr + 1) << 8) |
+      (this.read8(addr + 2) << 16) | (this.read8(addr + 3) << 24)) >>> 0;
+  };
+
+  ThumbCore.prototype.write16 = function (addr, value) {
+    if (!this.regionOf(addr) && this.periph) { this.periph.write16(addr, value & 0xFFFF); return; }
+    this.write8(addr, value & 0xFF);
+    this.write8(addr + 1, (value >>> 8) & 0xFF);
+  };
+
+  ThumbCore.prototype.write32 = function (addr, value) {
+    if (!this.regionOf(addr) && this.periph) { this.periph.write32(addr, value >>> 0); return; }
+    this.write8(addr, value & 0xFF);
+    this.write8(addr + 1, (value >>> 8) & 0xFF);
+    this.write8(addr + 2, (value >>> 16) & 0xFF);
+    this.write8(addr + 3, (value >>> 24) & 0xFF);
+  };
+
+  /* ---------- 寄存器与标志 ---------- */
+
+  ThumbCore.prototype.get = function (i) {
+    return i === 15 ? this.r[15] >>> 0 : this.r[i] >>> 0;
+  };
+
+  ThumbCore.prototype.set = function (i, value) {
+    value = value >>> 0;
+    if (i === 15) this.r[15] = value & 0xFFFFFFFE;
+    else this.r[i] = value;
+  };
+
+  ThumbCore.prototype.setNZ = function (value) {
+    value = value >>> 0;
+    this.n = (value & 0x80000000) !== 0;
+    this.z = value === 0;
+  };
+
+  /* a + b + carry，返回 {value, carry, overflow} */
+  ThumbCore.prototype.addWithCarry = function (a, b, carryIn) {
+    var unsigned = a + b + (carryIn ? 1 : 0);
+    var value = unsigned >>> 0;
+    var carry = unsigned > 0xFFFFFFFF;
+    var sa = a >>> 31, sb = b >>> 31, sr = value >>> 31;
+    var overflow = (sa === sb) && (sa !== sr);
+    return { value: value, carry: carry, overflow: overflow };
+  };
+
+  ThumbCore.prototype.condPass = function (cond) {
+    switch (cond) {
+      case 0x0: return this.z;
+      case 0x1: return !this.z;
+      case 0x2: return this.c;
+      case 0x3: return !this.c;
+      case 0x4: return this.n;
+      case 0x5: return !this.n;
+      case 0x6: return this.v;
+      case 0x7: return !this.v;
+      case 0x8: return this.c && !this.z;
+      case 0x9: return !this.c || this.z;
+      case 0xA: return this.n === this.v;
+      case 0xB: return this.n !== this.v;
+      case 0xC: return !this.z && this.n === this.v;
+      case 0xD: return this.z || this.n !== this.v;
+      default: return false;
+    }
+  };
+
+  /* ---------- 复位与执行 ---------- */
+
+  ThumbCore.prototype.reset = function () {
+    for (var i = 0; i < 16; i++) this.r[i] = 0;
+    this.r[13] = this.read32(this.flashBase);
+    this.r[15] = this.read32(this.flashBase + 4) & 0xFFFFFFFE;
+    this.r[14] = 0xFFFFFFFF;
+    this.n = this.z = this.c = this.v = false;
+    this.cycles = 0;
+    this.error = null;
+    this.halted = false;
+    this.svcPending = false;
+  };
+
+  ThumbCore.prototype.fetch16 = function (addr) {
+    return this.read16(addr);
+  };
+
+  ThumbCore.prototype.step = function () {
+    if (this.error || this.halted) return 0;
+    var addr = this.r[15] >>> 0;
+    var hw;
+    try {
+      hw = this.fetch16(addr);
+    } catch (e) {
+      this.error = e;
+      return 0;
+    }
+    this.r[15] = addr + 2;
+    var cost;
+    try {
+      cost = this.exec(hw, addr);
+    } catch (e) {
+      this.error = e;
+      return 0;
+    }
+    this.cycles += cost || 1;
+    return cost || 1;
+  };
+
+  /* 执行一条 16 位 Thumb 指令；返回估算周期数 */
+  ThumbCore.prototype.exec = function (hw, addr) {
+    var rd, rn, rm, imm, val, res, shift, amount;
+
+    /* 000xx：移位立即数（00011 是 ADD/SUB，单独走下一支） */
+    if ((hw & 0xE000) === 0x0000 && (hw & 0x1800) !== 0x1800) {
+      shift = (hw >>> 11) & 3;
+      amount = (hw >>> 6) & 0x1F;
+      rm = hw & 7;
+      rd = (hw >>> 3) & 7;
+      val = this.get(rm);
+      res = this.shiftValue(val, shift, amount);
+      this.set(rd, res.value);
+      this.setNZ(res.value);
+      return 1;
+    }
+
+    /* 00011：ADD/SUB 寄存器或 3 位立即数 */
+    if ((hw & 0xF800) === 0x1800) {
+      var sub = (hw >>> 9) & 1;
+      var immForm = (hw >>> 10) & 1;
+      rn = (hw >>> 3) & 7;
+      rd = hw & 7;
+      var operand = immForm ? ((hw >>> 6) & 7) : this.get((hw >>> 6) & 7);
+      if (sub) {
+        val = this.get(rn);
+        res = this.addWithCarry(val, (~operand) >>> 0, true);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+      } else {
+        res = this.addWithCarry(this.get(rn), operand >>> 0, false);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+      }
+      return 1;
+    }
+
+    /* 001xx：MOV/CMP/ADD/SUB 8 位立即数 */
+    if ((hw & 0xE000) === 0x2000) {
+      var op2 = (hw >>> 11) & 3;
+      rd = (hw >>> 8) & 7;
+      imm = hw & 0xFF;
+      val = this.get(rd);
+      if (op2 === 0) {
+        this.set(rd, imm);
+        this.setNZ(imm);
+      } else if (op2 === 1) {
+        res = this.addWithCarry(val, (~imm) >>> 0, true);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+      } else if (op2 === 2) {
+        res = this.addWithCarry(val, imm, false);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+      } else {
+        res = this.addWithCarry(val, (~imm) >>> 0, true);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+      }
+      return 1;
+    }
+
+    /* 010000：数据处理 */
+    if ((hw & 0xFC00) === 0x4000) {
+      return this.execAlu(hw);
+    }
+
+    /* 010001：高寄存器 ADD/CMP/MOV、BX */
+    if ((hw & 0xFC00) === 0x4400) {
+      var op3 = (hw >>> 8) & 3;
+      rn = (hw >>> 3) & 7;
+      rd = (hw & 7) | ((hw >>> 4) & 8);
+      if (op3 === 0) {
+        res = this.addWithCarry(this.get(rd), this.get(rn), false);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      }
+      if (op3 === 1) {
+        res = this.addWithCarry(this.get(rd), (~this.get(rn)) >>> 0, true);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      }
+      if (op3 === 2) {
+        this.set(rd, this.get(rn));
+        return 1;
+      }
+      val = this.get((hw >>> 3) & 0xF);
+      if (val >= 0xFFFFFFF0 && this.onExceptionReturn) {
+        this.onExceptionReturn(val);
+        return 3;
+      }
+      this.r[15] = val & 0xFFFFFFFE;
+      return 3;
+    }
+
+    /* 01001：LDR 字面量 */
+    if ((hw & 0xF800) === 0x4800) {
+      rd = (hw >>> 8) & 7;
+      imm = (hw & 0xFF) * 4;
+      val = this.read32(((addr + 4) & 0xFFFFFFFC) + imm);
+      this.set(rd, val);
+      return 2;
+    }
+
+    /* 0101：寄存器偏移寻址 */
+    if ((hw & 0xF000) === 0x5000) {
+      var op5 = (hw >>> 9) & 7;
+      rm = (hw >>> 6) & 7;
+      rn = (hw >>> 3) & 7;
+      rd = hw & 7;
+      var scale = (op5 === 0 || op5 === 4) ? 4 : (op5 === 1 || op5 === 5) ? 2 : 1;
+      var ea = (this.get(rn) + this.get(rm) * scale) >>> 0;
+      return this.loadStore(op5, rd, ea);
+    }
+
+    /* 0110/0111/1000：5 位立即数偏移 */
+    if ((hw & 0xE000) === 0x6000) {
+      var kind = (hw >>> 11) & 3;
+      imm = (hw >>> 6) & 0x1F;
+      rn = (hw >>> 3) & 7;
+      rd = hw & 7;
+      ea = this.get(rn);
+      if (kind === 0) return this.loadStore(0, rd, (ea + imm * 4) >>> 0);
+      if (kind === 1) return this.loadStore(4, rd, (ea + imm * 4) >>> 0);
+      if (kind === 2) return this.loadStore(2, rd, (ea + imm) >>> 0);
+      return this.loadStore(6, rd, (ea + imm) >>> 0);
+    }
+
+    /* 1000：半字立即数 */
+    if ((hw & 0xF000) === 0x8000) {
+      imm = (hw >>> 6) & 0x1F;
+      rn = (hw >>> 3) & 7;
+      rd = hw & 7;
+      ea = (this.get(rn) + imm * 2) >>> 0;
+      return this.loadStore((hw & 0x0800) ? 5 : 1, rd, ea);
+    }
+
+    /* 1001：SP 相对 */
+    if ((hw & 0xF000) === 0x9000) {
+      rd = (hw >>> 8) & 7;
+      imm = (hw & 0xFF) * 4;
+      ea = (this.get(13) + imm) >>> 0;
+      return this.loadStore((hw & 0x0800) ? 4 : 0, rd, ea);
+    }
+
+    /* 1010：ADR */
+    if ((hw & 0xF000) === 0xA000) {
+      rd = (hw >>> 8) & 7;
+      imm = (hw & 0xFF) * 4;
+      this.set(rd, ((addr + 4) & 0xFFFFFFFC) + imm);
+      return 1;
+    }
+
+    /* 1011：SP 调整、PUSH/POP、CBZ/CBNZ */
+    if ((hw & 0xF000) === 0xB000) {
+      if ((hw & 0xFF00) === 0xB000) {
+        imm = (hw & 0x7F) * 4;
+        this.set(13, (hw & 0x80) ? this.get(13) - imm : this.get(13) + imm);
+        return 1;
+      }
+      if ((hw & 0xFE00) === 0xB400) {
+        var list = hw & 0xFF;
+        var extra = (hw & 0x0100) ? 1 : 0;
+        var count = 0;
+        for (var i = 0; i < 8; i++) if (list & (1 << i)) count++;
+        count += extra;
+        var sp = (this.get(13) - count * 4) >>> 0;
+        var cursor = sp;
+        for (i = 0; i < 8; i++) {
+          if (list & (1 << i)) {
+            this.write32(cursor, this.get(i));
+            cursor += 4;
+          }
+        }
+        if (extra) this.write32(cursor, this.get(14));
+        this.set(13, sp);
+        return 2 + count;
+      }
+      if ((hw & 0xFE00) === 0xBC00) {
+        list = hw & 0xFF;
+        var popPc = (hw & 0x0100) !== 0;
+        sp = this.get(13);
+        cursor = sp;
+        for (i = 0; i < 8; i++) {
+          if (list & (1 << i)) {
+            this.set(i, this.read32(cursor));
+            cursor += 4;
+          }
+        }
+        if (popPc) {
+          this.r[15] = this.read32(cursor) & 0xFFFFFFFE;
+          cursor += 4;
+        }
+        this.set(13, cursor);
+        return 2 + (popPc ? 1 : 0);
+      }
+      if ((hw & 0xF500) === 0xB100) {
+        imm = ((hw >>> 3) & 0x1F) * 2;
+        rn = hw & 7;
+        var nonzero = (hw & 0x0800) !== 0;
+        val = this.get(rn);
+        if ((val !== 0) === nonzero) {
+          this.r[15] = (addr + 4 + imm) >>> 0;
+          return 2;
+        }
+        return 1;
+      }
+      throw new ArmError('未实现的 1011 类指令 0x' + hw.toString(16), addr);
+    }
+
+    /* 1100：LDM/STM */
+    if ((hw & 0xF000) === 0xC000) {
+      var load = (hw & 0x0800) !== 0;
+      rn = (hw >>> 8) & 7;
+      list = hw & 0xFF;
+      var base = this.get(rn);
+      var ptr = base;
+      var wrote = 0;
+      for (i = 0; i < 8; i++) {
+        if (list & (1 << i)) {
+          if (load) this.set(i, this.read32(ptr));
+          else this.write32(ptr, this.get(i));
+          ptr += 4;
+          wrote++;
+        }
+      }
+      if (!(load && (list & (1 << rn)))) {
+        this.set(rn, (base + wrote * 4) >>> 0);
+      }
+      return 2 + wrote;
+    }
+
+    /* 1101：条件分支 / SVC */
+    if ((hw & 0xF000) === 0xD000) {
+      var cond = (hw >>> 8) & 0xF;
+      if (cond === 0xF) {
+        this.svcPending = true;
+        this.halted = true;
+        return 2;
+      }
+      if (cond === 0xE) throw new ArmError('UDF 未定义指令', addr);
+      imm = signExtend(hw & 0xFF, 8) * 2;
+      if (this.condPass(cond)) {
+        this.r[15] = (addr + 4 + imm) >>> 0;
+        return 3;
+      }
+      return 1;
+    }
+
+    /* 11100：无条件跳转 */
+    if ((hw & 0xF800) === 0xE000) {
+      imm = signExtend(hw & 0x7FF, 11) * 2;
+      this.r[15] = (addr + 4 + imm) >>> 0;
+      return 3;
+    }
+
+    /* 11110/11111：BL */
+    if ((hw & 0xF800) === 0xF000) {
+      var hw2 = this.fetch16(this.r[15]);
+      this.r[15] = (this.r[15] + 2) >>> 0;
+      if ((hw2 & 0x8000) === 0) throw new ArmError('不支持 BLX 立即数', addr);
+      var s = (hw >>> 10) & 1;
+      var j1 = (hw2 >>> 13) & 1;
+      var j2 = (hw2 >>> 11) & 1;
+      var i1 = (j1 ^ s ^ 1) & 1;
+      var i2 = (j2 ^ s ^ 1) & 1;
+      var off = (s << 24) | (i1 << 23) | (i2 << 22) |
+        ((hw & 0x3FF) << 12) | ((hw2 & 0x7FF) << 1);
+      off = signExtend(off, 25);
+      this.r[14] = (addr + 4) | 1;
+      this.r[15] = (this.r[15] + off) >>> 0;
+      return 4;
+    }
+
+    throw new ArmError('未实现的 Thumb 指令 0x' + hw.toString(16), addr);
+  };
+
+  /* 移位：type 0=LSL 1=LSR 2=ASR 3=保留 */
+  ThumbCore.prototype.shiftValue = function (value, type, amount) {
+    var carry;
+    if (amount === 0) return { value: value >>> 0, carry: this.c };
+    if (type === 0) {
+      if (amount < 32) {
+        carry = ((value >>> (32 - amount)) & 1) !== 0;
+        return { value: (value << amount) >>> 0, carry: carry };
+      }
+      carry = amount === 32 ? (value & 1) !== 0 : false;
+      return { value: 0, carry: carry };
+    }
+    if (type === 1) {
+      if (amount < 32) {
+        carry = ((value >>> (amount - 1)) & 1) !== 0;
+        return { value: (value >>> amount) >>> 0, carry: carry };
+      }
+      carry = amount === 32 ? (value & 0x80000000) !== 0 : false;
+      return { value: 0, carry: carry };
+    }
+    /* ASR */
+    if (amount < 32) {
+      carry = ((value >> (amount - 1)) & 1) !== 0;
+      return { value: (value >> amount) >>> 0, carry: carry };
+    }
+    carry = (value & 0x80000000) !== 0;
+    return { value: (value >> 31) >>> 0, carry: carry };
+  };
+
+  /* 010000 数据处理 */
+  ThumbCore.prototype.execAlu = function (hw) {
+    var op = (hw >>> 6) & 0xF;
+    var rm = (hw >>> 3) & 7;
+    var rd = hw & 7;
+    var a = this.get(rd);
+    var b = this.get(rm);
+    var res;
+    switch (op) {
+      case 0x0:
+        this.set(rd, a & b);
+        this.setNZ(a & b);
+        return 1;
+      case 0x1:
+        this.set(rd, a ^ b);
+        this.setNZ(a ^ b);
+        return 1;
+      case 0x2:
+        res = this.shiftValue(a, 0, b & 0xFF);
+        this.set(rd, res.value);
+        this.setNZ(res.value);
+        this.c = res.carry;
+        return 1;
+      case 0x3:
+        res = this.shiftValue(a, 1, b & 0xFF);
+        this.set(rd, res.value);
+        this.setNZ(res.value);
+        this.c = res.carry;
+        return 1;
+      case 0x4:
+        res = this.shiftValue(a, 2, b & 0xFF);
+        this.set(rd, res.value);
+        this.setNZ(res.value);
+        this.c = res.carry;
+        return 1;
+      case 0x5:
+        res = this.addWithCarry(a, b, this.c);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      case 0x6:
+        res = this.addWithCarry(a, (~b) >>> 0, this.c);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      case 0x7:
+        res = this.shiftValue(a, 3, b & 0xFF);
+        this.set(rd, res.value);
+        this.setNZ(res.value);
+        this.c = res.carry;
+        return 1;
+      case 0x8:
+        this.n = (a & b & 0x80000000) !== 0;
+        this.z = (a & b) === 0;
+        return 1;
+      case 0x9:
+        res = this.addWithCarry(0, (~b) >>> 0, true);
+        this.set(rd, res.value);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      case 0xA:
+        res = this.addWithCarry(a, (~b) >>> 0, true);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      case 0xB:
+        res = this.addWithCarry(a, b, false);
+        this.n = (res.value & 0x80000000) !== 0;
+        this.z = res.value === 0;
+        this.c = res.carry;
+        this.v = res.overflow;
+        return 1;
+      case 0xC:
+        this.set(rd, a | b);
+        this.setNZ(a | b);
+        return 1;
+      case 0xD:
+        res = Math.imul(a, b) >>> 0;
+        this.set(rd, res);
+        this.setNZ(res);
+        return 2;
+      case 0xE:
+        this.set(rd, a & (~b));
+        this.setNZ(a & (~b));
+        return 1;
+      default:
+        this.set(rd, (~b) >>> 0);
+        this.setNZ((~b) >>> 0);
+        return 1;
+    }
+  };
+
+  /* 装载/存储：kind 0=STR 1=STRH 2=STRB 4=LDR 5=LDRH 6=LDRB */
+  ThumbCore.prototype.loadStore = function (kind, rd, addr) {
+    var v;
+    if (kind === 0) {
+      this.write32(addr, this.get(rd));
+      return 2;
+    }
+    if (kind === 1) {
+      this.write16(addr, this.get(rd));
+      return 2;
+    }
+    if (kind === 2) {
+      this.write8(addr, this.get(rd));
+      return 2;
+    }
+    if (kind === 4) {
+      v = this.read32(addr);
+    } else if (kind === 5) {
+      v = this.read16(addr);
+    } else if (kind === 6) {
+      v = this.read8(addr);
+    } else {
+      throw new ArmError('暂不支持有符号字节/半字装载', addr);
+    }
+    this.set(rd, v);
+    return 2;
+  };
+
+  ThumbCore.prototype.run = function (maxSteps) {
+    var n = 0;
+    while (!this.error && !this.halted && n < (maxSteps || 100000)) {
+      this.step();
+      n++;
+    }
+    return n;
+  };
+
+  return {
+    ThumbCore: ThumbCore,
+    ArmError: ArmError,
+    FLASH_BASE: FLASH_BASE,
+    SRAM_BASE: SRAM_BASE
+  };
+});
+/* ==========================================================================
+ * STM32F103C8T6 芯片模型（预览版 M1）
+ *
+ * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送。
+ * 未建模：TIM、ADC、SPI、CAN、USB、DMA、位带、低功耗。
+ * 未建模的外设地址一律抛 ArmError，不静默返回 0。
+ * ========================================================================== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./arm.js'));
+  else root.STM32F103 = factory(root.ARM);
+})(typeof self !== 'undefined' ? self : this, function (ARM) {
+  'use strict';
+
+  var FLASH_BASE = 0x08000000;
+  var SRAM_BASE = 0x20000000;
+  var RCC_BASE = 0x40021000;
+  var AFIO_BASE = 0x40010000;
+  var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
+  var USART1_BASE = 0x40013800;
+  var SYSTICK_BASE = 0xE000E010;
+  var NVIC_BASE = 0xE000E100;
+  var SCB_BASE = 0xE000ED00;
+
+  var APB2_BIT = { A: 2, B: 3, C: 4 };
+  var HSE_HZ = 8000000;
+  var HSI_HZ = 8000000;
+
+  function inRange(addr, base, size) {
+    return addr >= base && addr < base + size;
+  }
+
+  var HPRE = [1, 1, 1, 1, 1, 1, 1, 1, 2, 4, 8, 16, 64, 128, 256, 512];
+  var PPRE = [1, 1, 1, 1, 2, 4, 8, 16];
+  var PLLMUL = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
+
+  function STM32F103(options) {
+    var o = options || {};
+    this.ledPort = o.ledPort || 'C';
+    this.ledPin = o.ledPin === undefined ? 13 : o.ledPin;
+    this.ledActiveLow = o.ledActiveLow !== false;
+    this.keyPort = o.keyPort || 'A';
+    this.keyPin = o.keyPin === undefined ? 0 : o.keyPin;
+
+    var self = this;
+    this.cpu = new ARM.ThumbCore({
+      flashSize: 0x10000,
+      sramSize: 0x5000,
+      periph: this,
+      onExceptionReturn: function (value) { self.leaveException(value); }
+    });
+
+    this.board = {
+      led: false,
+      key: false,
+      tx: [],
+      faults: []
+    };
+
+    this.reset();
+  }
+
+  /* ---------- 复位 ---------- */
+
+  STM32F103.prototype.reset = function () {
+    this.rcc = {
+      cr: 0x00000083,      /* HSION=1、HSITRIM=16、HSIRDY=1 */
+      cfgr: 0x00000000,
+      apb2enr: 0x00000000,
+      apb1enr: 0x00000000,
+      bdcr: 0x00000000,
+      csr: 0x0C000000
+    };
+    this.gpio = {};
+    for (var p in GPIO_BASE) {
+      if (!Object.prototype.hasOwnProperty.call(GPIO_BASE, p)) continue;
+      this.gpio[p] = { crl: 0x44444444, crh: 0x44444444, odr: 0, lckr: 0 };
+    }
+    this.usart1 = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
+    this.systick = { ctrl: 0x00000004, load: 0, val: 0, countflag: false };
+    this.nvic = { iser: 0, ispr: 0, ipr: {} };
+    this.vtor = FLASH_BASE;
+    this.pendingSysTick = false;
+    this.interrupts = 0;
+    this.inHandler = false;
+    this.activeException = -1;
+    this.systickFraction = 0;
+    this.cycles = 0;
+    this.board.led = false;
+    this.board.tx.length = 0;
+    this.board.faults.length = 0;
+    this.cpu.reset();
+  };
+
+  STM32F103.prototype.load = function (bytes, addr) {
+    this.cpu.loadImage(bytes, addr === undefined ? FLASH_BASE : addr);
+    this.reset();
+  };
+
+  STM32F103.prototype.read32 = function (addr) {
+    addr = addr >>> 0;
+    if (inRange(addr, GPIO_BASE.A, 0x400) || inRange(addr, GPIO_BASE.B, 0x400) ||
+      inRange(addr, GPIO_BASE.C, 0x400)) {
+      var port = inRange(addr, GPIO_BASE.A, 0x400) ? 'A' :
+        inRange(addr, GPIO_BASE.B, 0x400) ? 'B' : 'C';
+      return this.readGpio(port, addr - GPIO_BASE[port]);
+    }
+    if (inRange(addr, RCC_BASE, 0x400)) return this.readRcc(addr - RCC_BASE);
+    if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart1(addr - USART1_BASE);
+    if (inRange(addr, AFIO_BASE, 0x400)) return 0;
+    if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
+    if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
+    if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
+    throw new ARM.ArmError('访问未建模外设（M1 只有 RCC/GPIO/SysTick/NVIC/USART1）', addr);
+  };
+
+  STM32F103.prototype.write32 = function (addr, value) {
+    addr = addr >>> 0;
+    value = value >>> 0;
+    if (inRange(addr, GPIO_BASE.A, 0x400) || inRange(addr, GPIO_BASE.B, 0x400) ||
+      inRange(addr, GPIO_BASE.C, 0x400)) {
+      var port = inRange(addr, GPIO_BASE.A, 0x400) ? 'A' :
+        inRange(addr, GPIO_BASE.B, 0x400) ? 'B' : 'C';
+      return this.writeGpio(port, addr - GPIO_BASE[port], value);
+    }
+    if (inRange(addr, RCC_BASE, 0x400)) return this.writeRcc(addr - RCC_BASE, value);
+    if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart1(addr - USART1_BASE, value);
+    if (inRange(addr, AFIO_BASE, 0x400)) return undefined;
+    if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
+    if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
+    if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
+    throw new ARM.ArmError('访问未建模外设（M1 只有 RCC/GPIO/SysTick/NVIC/USART1）', addr);
+  };
+
+  STM32F103.prototype.read8 = function (addr) {
+    var word = this.read32(addr & 0xFFFFFFFC);
+    return (word >>> ((addr & 3) * 8)) & 0xFF;
+  };
+
+  STM32F103.prototype.write8 = function (addr, value) {
+    var base = addr & 0xFFFFFFFC;
+    var shift = (addr & 3) * 8;
+    var word = this.read32(base);
+    word = (word & ~(0xFF << shift)) | ((value & 0xFF) << shift);
+    this.write32(base, word >>> 0);
+  };
+
+  STM32F103.prototype.read16 = function (addr) {
+    var word = this.read32(addr & 0xFFFFFFFC);
+    return (addr & 2) ? (word >>> 16) & 0xFFFF : word & 0xFFFF;
+  };
+
+  STM32F103.prototype.write16 = function (addr, value) {
+    var base = addr & 0xFFFFFFFC;
+    var word = this.read32(base);
+    word = (addr & 2) ? ((word & 0xFFFF) | ((value & 0xFFFF) << 16)) :
+      ((word & 0xFFFF0000) | (value & 0xFFFF));
+    this.write32(base, word >>> 0);
+  };
+
+  /* ---------- RCC ---------- */
+
+  STM32F103.prototype.hseReady = function () { return true; };
+  STM32F103.prototype.pllReady = function () {
+    return (this.rcc.cr & 0x01000000) !== 0;
+  };
+
+  STM32F103.prototype.sysclk = function () {
+    var sw = this.rcc.cfgr & 3;
+    if (sw === 1) return this.hseReady() ? HSE_HZ : HSI_HZ;
+    if (sw === 2) {
+      if (!this.pllReady()) return HSI_HZ;
+      var mul = PLLMUL[(this.rcc.cfgr >>> 18) & 0xF];
+      var src = (this.rcc.cfgr & 0x00010000) ? HSE_HZ : HSI_HZ / 2;
+      return src * mul;
+    }
+    return HSI_HZ;
+  };
+
+  STM32F103.prototype.hclk = function () {
+    return this.sysclk() / HPRE[(this.rcc.cfgr >>> 4) & 0xF];
+  };
+
+  STM32F103.prototype.pclk1 = function () {
+    return this.hclk() / PPRE[(this.rcc.cfgr >>> 8) & 7];
+  };
+
+  STM32F103.prototype.pclk2 = function () {
+    return this.hclk() / PPRE[(this.rcc.cfgr >>> 11) & 7];
+  };
+
+  STM32F103.prototype.readRcc = function (off) {
+    switch (off) {
+      case 0x00:
+        return (this.rcc.cr & 0x01000000) |
+          (this.pllReady() ? 0x02000000 : 0) |
+          (this.hseReady() ? 0x00020000 : 0) | 0x00000083;
+      case 0x04: {
+        var sw = this.rcc.cfgr & 3;
+        var sws = (sw === 2 && this.pllReady()) ? 2 : (sw === 1 && this.hseReady() ? 1 : 0);
+        return ((this.rcc.cfgr & 0x3FFFFFF3) | (sws << 2)) >>> 0;
+      }
+      case 0x08: return 0;                    /* CIR */
+      case 0x18: return this.rcc.apb2enr >>> 0;
+      case 0x1C: return this.rcc.apb1enr >>> 0;
+      case 0x20: return this.rcc.bdcr >>> 0;
+      case 0x24: return this.rcc.csr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeRcc = function (off, value) {
+    switch (off) {
+      case 0x00:
+        this.rcc.cr = (value & 0x03010000) | 0x00000083;
+        return;
+      case 0x04:
+        this.rcc.cfgr = value & 0x3FFFFFF3;
+        return;
+      case 0x18:
+        this.rcc.apb2enr = value & 0x007FFFFF;
+        return;
+      case 0x1C:
+        this.rcc.apb1enr = value & 0x1FFFFFFF;
+        return;
+      case 0x20:
+        this.rcc.bdcr = value & 0x00018300;
+        return;
+      case 0x24:
+        this.rcc.csr = value & 0x01FF0000;
+        return;
+      default:
+        return;
+    }
+  };
+
+  STM32F103.prototype.gpioClockOn = function (port) {
+    return (this.rcc.apb2enr & (1 << APB2_BIT[port])) !== 0;
+  };
+
+  /* ---------- GPIO ---------- */
+
+  STM32F103.prototype.pinMode = function (port, pin) {
+    var g = this.gpio[port];
+    var word = pin < 8 ? g.crl : g.crh;
+    var shift = (pin & 7) * 4;
+    return {
+      mode: (word >>> shift) & 3,
+      cnf: (word >>> (shift + 2)) & 3
+    };
+  };
+
+  STM32F103.prototype.readGpio = function (port, off) {
+    var g = this.gpio[port];
+    if (!this.gpioClockOn(port)) return 0;
+    switch (off) {
+      case 0x00: return g.crl >>> 0;
+      case 0x04: return g.crh >>> 0;
+      case 0x08: {
+        var idr = 0;
+        for (var pin = 0; pin < 16; pin++) {
+          var m = this.pinMode(port, pin);
+          if (m.mode === 0) {
+            var level = 0;
+            if (port === this.keyPort && pin === this.keyPin) level = this.board.key ? 0 : 1;
+            else if (m.cnf === 2) level = 1;   /* 上拉 */
+            else if (m.cnf === 1) level = 0;   /* 下拉 */
+            if (level) idr |= 1 << pin;
+          } else if (g.odr & (1 << pin)) {
+            idr |= 1 << pin;
+          }
+        }
+        return idr >>> 0;
+      }
+      case 0x0C: return g.odr >>> 0;
+      case 0x10: return 0;
+      case 0x14: return 0;
+      case 0x18: return g.lckr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeGpio = function (port, off, value) {
+    var g = this.gpio[port];
+    if (!this.gpioClockOn(port)) return;
+    switch (off) {
+      case 0x00: g.crl = value >>> 0; break;
+      case 0x04: g.crh = value >>> 0; break;
+      case 0x0C: g.odr = value & 0xFFFF; break;
+      case 0x10:
+        g.odr = (g.odr | (value & 0xFFFF)) & ~((value >>> 16) & 0xFFFF);
+        break;
+      case 0x14:
+        g.odr = g.odr & ~(value & 0xFFFF);
+        break;
+      case 0x18: g.lckr = value >>> 0; break;
+      default: break;
+    }
+    g.odr &= 0xFFFF;
+    this.updateLed();
+  };
+
+  STM32F103.prototype.updateLed = function () {
+    var g = this.gpio[this.ledPort];
+    var m = this.pinMode(this.ledPort, this.ledPin);
+    if (!g || !this.gpioClockOn(this.ledPort) || m.mode === 0) {
+      this.board.led = false;
+      return;
+    }
+    var high = (g.odr & (1 << this.ledPin)) !== 0;
+    this.board.led = this.ledActiveLow ? !high : high;
+  };
+
+  /* ---------- USART1 ---------- */
+
+  STM32F103.prototype.usart1On = function () {
+    return (this.rcc.apb2enr & (1 << 14)) !== 0;
+  };
+
+  STM32F103.prototype.usart1Baud = function () {
+    var brr = this.usart1.brr;
+    if (!brr) return 0;
+    var mantissa = brr >>> 4;
+    var fraction = brr & 0xF;
+    var div = mantissa + fraction / 16;
+    if (!div) return 0;
+    return this.pclk2() / (16 * div);
+  };
+
+  STM32F103.prototype.readUsart1 = function (off) {
+    if (!this.usart1On()) return 0;
+    switch (off) {
+      case 0x00: return this.usart1.sr >>> 0;
+      case 0x04: return this.usart1.dr >>> 0;
+      case 0x08: return this.usart1.brr >>> 0;
+      case 0x0C: return this.usart1.cr1 >>> 0;
+      case 0x10: return this.usart1.cr2 >>> 0;
+      case 0x14: return this.usart1.cr3 >>> 0;
+      case 0x18: return 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeUsart1 = function (off, value) {
+    if (!this.usart1On()) return;
+    switch (off) {
+      case 0x00: this.usart1.sr = (this.usart1.sr & 0xC0) | (value & 0x3F); break;
+      case 0x04:
+        this.usart1.dr = value & 0x1FF;
+        if ((this.usart1.cr1 & 0x2000) && (this.usart1.cr1 & 0x0008)) {
+          this.board.tx.push({ byte: value & 0xFF, cycles: this.cycles });
+          this.usart1.sr |= 0x40;
+        }
+        break;
+      case 0x08: this.usart1.brr = value & 0xFFFF; break;
+      case 0x0C: this.usart1.cr1 = value & 0x3FFF; break;
+      case 0x10: this.usart1.cr2 = value & 0x3FFF; break;
+      case 0x14: this.usart1.cr3 = value & 0x07FF; break;
+      default: break;
+    }
+  };
+
+  /* ---------- SysTick ---------- */
+
+  STM32F103.prototype.readSystick = function (off) {
+    switch (off) {
+      case 0x00: {
+        var v = this.systick.ctrl & 7;
+        if (this.systick.countflag) v |= 0x00010000;
+        this.systick.countflag = false;
+        return v >>> 0;
+      }
+      case 0x04: return this.systick.load & 0xFFFFFF;
+      case 0x08: return this.systick.val & 0xFFFFFF;
+      case 0x0C: return 0x1D99CB;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeSystick = function (off, value) {
+    switch (off) {
+      case 0x00:
+        this.systick.ctrl = value & 7;
+        if ((value & 1) && this.systick.val === 0) this.systick.val = this.systick.load;
+        return;
+      case 0x04:
+        this.systick.load = value & 0xFFFFFF;
+        return;
+      case 0x08:
+        this.systick.val = 0;
+        this.systick.countflag = false;
+        return;
+      default:
+        return;
+    }
+  };
+
+  /* ---------- NVIC / SCB ---------- */
+
+  STM32F103.prototype.readNvic = function (off) {
+    if (off < 0x100) return this.nvic.iser >>> 0;
+    if (off < 0x200) return 0;
+    if (off < 0x300) return this.nvic.ispr >>> 0;
+    return this.nvic.ipr[off] || 0;
+  };
+
+  STM32F103.prototype.writeNvic = function (off, value) {
+    if (off < 0x100) { this.nvic.iser |= value; return; }
+    if (off < 0x180) { this.nvic.iser &= ~value; return; }
+    if (off < 0x200) { this.nvic.ispr |= value; return; }
+    if (off < 0x280) { this.nvic.ispr &= ~value; return; }
+    if (off < 0x300) return;
+    this.nvic.ipr[off] = value & 0xFF;
+  };
+
+  STM32F103.prototype.readScb = function (off) {
+    if (off === 0x00) return 0x410FC231;        /* CPUID：Cortex-M3 r2p1 */
+    if (off === 0x04) return 0;                  /* ICSR */
+    if (off === 0x08) return this.vtor >>> 0;    /* VTOR */
+    if (off === 0x0C) return 0xFA050000;         /* AIRCR */
+    return 0;
+  };
+
+  STM32F103.prototype.writeScb = function (off, value) {
+    if (off === 0x08) this.vtor = value & 0xFFFFFF80;
+    if (off === 0x0C && (value & 0xFFFF0000) === 0x05FA0000) {
+      if (value & 4) this.reset();
+    }
+  };
+
+  /* ---------- 异常 ---------- */
+
+  STM32F103.prototype.vectorOf = function (num) {
+    return this.cpu.read32((this.vtor + num * 4) >>> 0) & 0xFFFFFFFE;
+  };
+
+  STM32F103.prototype.enterException = function (num) {
+    var cpu = this.cpu;
+    this.interrupts++;
+    var sp = (cpu.get(13) - 32) >>> 0;
+    cpu.write32(sp + 0x00, cpu.get(0));
+    cpu.write32(sp + 0x04, cpu.get(1));
+    cpu.write32(sp + 0x08, cpu.get(2));
+    cpu.write32(sp + 0x0C, cpu.get(3));
+    cpu.write32(sp + 0x10, cpu.get(12));
+    cpu.write32(sp + 0x14, cpu.r[14]);
+    cpu.write32(sp + 0x18, cpu.get(15));
+    cpu.write32(sp + 0x1C, 0x01000000);
+    cpu.set(13, sp);
+    cpu.r[14] = 0xFFFFFFF9;
+    cpu.r[15] = this.vectorOf(num);
+    this.inHandler = true;
+    this.activeException = num;
+  };
+
+  STM32F103.prototype.leaveException = function (value) {
+    var cpu = this.cpu;
+    var sp = cpu.get(13);
+    cpu.set(0, cpu.read32(sp + 0x00));
+    cpu.set(1, cpu.read32(sp + 0x04));
+    cpu.set(2, cpu.read32(sp + 0x08));
+    cpu.set(3, cpu.read32(sp + 0x0C));
+    cpu.set(12, cpu.read32(sp + 0x10));
+    cpu.r[14] = cpu.read32(sp + 0x14);
+    var pc = cpu.read32(sp + 0x18);
+    cpu.set(13, (sp + 32) >>> 0);
+    cpu.r[15] = pc & 0xFFFFFFFE;
+    this.inHandler = false;
+    this.activeException = -1;
+    if (value !== 0xFFFFFFF9 && value !== 0xFFFFFFF1) {
+      this.board.faults.push('异常的 EXC_RETURN 0x' + value.toString(16));
+    }
+  };
+
+  /* ---------- 时间推进 ---------- */
+
+  STM32F103.prototype.advance = function (cycles) {
+    this.cycles += cycles;
+    var st = this.systick;
+    if ((st.ctrl & 1) && st.load > 0) {
+      var ticks = cycles;
+      if (!(st.ctrl & 4)) {
+        this.systickFraction += cycles;
+        ticks = Math.floor(this.systickFraction / 8);
+        this.systickFraction -= ticks * 8;
+      }
+      if (st.val === 0) st.val = st.load;
+      while (ticks > 0) {
+        var d = Math.min(ticks, st.val);
+        st.val -= d;
+        ticks -= d;
+        if (st.val === 0) {
+          st.countflag = true;
+          st.val = st.load;
+          if (st.ctrl & 2) this.pendingSysTick = true;
+        }
+      }
+    }
+    this.checkInterrupt();
+  };
+
+  STM32F103.prototype.checkInterrupt = function () {
+    if (this.inHandler) return;
+    if (this.pendingSysTick && (this.systick.ctrl & 2)) {
+      this.pendingSysTick = false;
+      this.enterException(15);
+    }
+  };
+
+  STM32F103.prototype.run = function (maxSteps) {
+    var n = 0;
+    var limit = maxSteps || 100000;
+    while (!this.cpu.error && !this.cpu.halted && n < limit) {
+      var cost = this.cpu.step();
+      if (!cost) break;
+      this.advance(cost);
+      n++;
+    }
+    return n;
+  };
+
+  STM32F103.prototype.runMicros = function (micros) {
+    var target = this.cycles + Math.round(micros * this.hclk() / 1e6);
+    var n = 0;
+    while (!this.cpu.error && !this.cpu.halted && this.cycles < target && n < 2000000) {
+      var cost = this.cpu.step();
+      if (!cost) break;
+      this.advance(cost);
+      n++;
+    }
+    return n;
+  };
+
+  STM32F103.prototype.setKey = function (pressed) {
+    this.board.key = !!pressed;
+  };
+
+  return {
+    STM32F103: STM32F103,
+    FLASH_BASE: FLASH_BASE,
+    SRAM_BASE: SRAM_BASE,
+    RCC_BASE: RCC_BASE,
+    GPIO_BASE: GPIO_BASE,
+    USART1_BASE: USART1_BASE,
+    SYSTICK_BASE: SYSTICK_BASE,
+    HSE_HZ: HSE_HZ,
+    HSI_HZ: HSI_HZ
+  };
+});
+/* ==========================================================================
+ * STM32F103 示例固件生成器（手写 Thumb 机器码，供预览面板与回归使用）
+ *
+ * 只覆盖演示需要的几条指令：LDR 字面量、STR/LDR 寄存器偏移、MOVS/SUBS、
+ * ADD/CMP/BNE、B、BX LR。生成的镜像带向量表，可直接喂给 STM32F103。
+ * ========================================================================== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.STM32DEMO = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var FLASH_BASE = 0x08000000;
+  var STACK_TOP = 0x20005000;
+
+  function Prog(base) {
+    this.base = base || 0x08000100;
+    this.items = [];
+  }
+
+  Prog.prototype.label = function (name) {
+    this.items.push({ k: 'label', name: name });
+  };
+
+  Prog.prototype.raw = function (hw) {
+    this.items.push({ k: 'raw', hw: hw & 0xFFFF });
+  };
+
+  /* LDR rd,[pc,#imm]：字面量统一放在代码之后、4 字节对齐 */
+  Prog.prototype.ldr = function (rd, value) {
+    this.items.push({ k: 'ldr', rd: rd & 7, value: value >>> 0 });
+  };
+
+  /* STR rd,[rn,#imm]（imm 为 0..124，4 的倍数） */
+  Prog.prototype.str = function (rd, rn, imm) {
+    this.raw(0x6000 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
+  /* LDR rd,[rn,#imm] */
+  Prog.prototype.ldrReg = function (rd, rn, imm) {
+    this.raw(0x6800 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
+  Prog.prototype.movs = function (rd, imm) {
+    this.raw(0x2000 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.subs = function (rd, imm) {
+    this.raw(0x3800 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.adds = function (rd, imm) {
+    this.raw(0x3000 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.cmp = function (rd, imm) {
+    this.raw(0x2800 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.eors = function (rd, rm) {
+    this.raw(0x4040 | ((rm & 7) << 3) | (rd & 7));
+  };
+
+  Prog.prototype.bx = function (reg) {
+    this.raw(0x4700 | ((reg & 0xF) << 3));
+  };
+
+  Prog.prototype.b = function (label) {
+    this.items.push({ k: 'b', label: label });
+  };
+
+  Prog.prototype.bne = function (label) {
+    this.items.push({ k: 'bne', label: label });
+  };
+
+  Prog.prototype.assemble = function () {
+    var addr = this.base;
+    var i, it;
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.k === 'label') { it.addr = addr; continue; }
+      it.addr = addr;
+      addr += 2;
+    }
+    var byName = {};
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.k === 'label') byName[it.name] = it.addr;
+    }
+    var litStart = (addr + 3) & ~3;
+    var lits = [];
+    var words = [];
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.k === 'label') continue;
+      if (it.k === 'raw') { words.push(it.hw & 0xFFFF); continue; }
+      if (it.k === 'ldr') {
+        var litAddr = litStart + lits.length * 4;
+        var base = (it.addr + 4) & ~3;
+        var off = litAddr - base;
+        if (off < 0 || off > 1020 || off % 4) throw new Error('字面量超出 LDR 范围：' + off);
+        words.push(0x4800 | (it.rd << 8) | (off / 4));
+        lits.push(it.value);
+        continue;
+      }
+      var target = byName[it.label];
+      if (target === undefined) throw new Error('未定义标号：' + it.label);
+      var delta = target - (it.addr + 4);
+      if (delta % 2) throw new Error('分支目标未对齐：' + it.label);
+      var half = delta / 2;
+      if (it.k === 'b') {
+        if (half < -2048 || half > 2047) throw new Error('B 超出范围');
+        words.push(0xE000 | (half & 0x7FF));
+      } else {
+        if (half < -256 || half > 255) throw new Error('BNE 超出范围');
+        words.push(0xD100 | (half & 0xFF));
+      }
+    }
+    var total = litStart + lits.length * 4;
+    var bytes = new Uint8Array(total - this.base);
+    var self = this;
+    function putAt(a, v) {
+      var o = a - self.base;
+      bytes[o] = v & 0xFF;
+      bytes[o + 1] = (v >>> 8) & 0xFF;
+    }
+    for (i = 0; i < words.length; i++) putAt(this.base + i * 2, words[i]);
+    for (i = 0; i < lits.length; i++) {
+      putAt(litStart + i * 4, lits[i]);
+      putAt(litStart + i * 4 + 2, (lits[i] >>> 16) & 0xFFFF);
+    }
+    return bytes;
+  };
+
+  function image(reset, handler15, codeBase, code) {
+    var flash = new Uint8Array(0x10000);
+    flash.set(code, codeBase - FLASH_BASE);
+    function put(a, v) {
+      var o = a - FLASH_BASE;
+      flash[o] = v & 0xFF;
+      flash[o + 1] = (v >>> 8) & 0xFF;
+      flash[o + 2] = (v >>> 16) & 0xFF;
+      flash[o + 3] = (v >>> 24) & 0xFF;
+    }
+    put(FLASH_BASE, STACK_TOP);
+    put(FLASH_BASE + 4, reset | 1);
+    if (handler15) put(FLASH_BASE + 0x3C, handler15 | 1);
+    return flash;
+  }
+
+  /* 时钟初始化：HSE 8 MHz → PLL ×9 → SYSCLK 72 MHz。
+     真机上这里要轮询 HSERDY/PLLRDY；模型里就绪位即时置起，只用一小段
+     延时循环代替等待，保持指令形态和真实启动代码接近。 */
+  function setupClock(p) {
+    p.ldr(0, 0x40021000);       /* RCC_CR */
+    p.ldr(1, 0x01010000);       /* HSEON | PLLON */
+    p.str(1, 0);
+    p.ldr(0, 0x40021004);       /* RCC_CFGR */
+    p.ldr(1, 0x001D0002);       /* PLLSRC=HSE, PLLMUL=×9, SW=PLL */
+    p.str(1, 0);
+    p.ldr(3, 200);
+    p.label('pllwait');
+    p.subs(3, 1);
+    p.bne('pllwait');
+  }
+
+  /* 时钟 + PC13 推挽输出 */
+  function setupLed(p) {
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 4);           /* IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz */
+    p.str(1, 0);
+  }
+
+  /* 主循环延时翻转 PC13（72 MHz 下默认约 0.1 s 翻转一次） */
+  function buildBlink(delay) {
+    var wait = delay || 600000;
+    var p = new Prog();
+    setupLed(p);
+    p.ldr(0, 0x40011010);       /* GPIOC_BSRR */
+    p.ldr(1, 1 << 13);          /* 置位：PC13 高 → 灭 */
+    p.ldr(2, 1 << 29);          /* 复位：PC13 低 → 亮 */
+    p.label('loop');
+    p.str(1, 0);
+    p.ldr(3, wait);
+    p.label('w1');
+    p.subs(3, 1);
+    p.bne('w1');
+    p.str(2, 0);
+    p.ldr(3, wait);
+    p.label('w2');
+    p.subs(3, 1);
+    p.bne('w2');
+    p.b('loop');
+    return {
+      name: '点灯',
+      flash: image(0x08000100, 0, 0x08000100, p.assemble())
+    };
+  }
+
+  /* 串口 Hello：72 MHz、开 GPIOA/USART1 时钟、配 PA9 复用推挽、115200 8N1 */
+  function buildHello() {
+    var text = 'Hello STM32\r\n';
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);
+    p.ldr(1, (1 << 2) | (1 << 14));
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH */
+    p.ldr(1, 0x444444B4);       /* PA9：复用推挽 50 MHz */
+    p.str(1, 0);
+    p.ldr(0, 0x4001380C);       /* USART1_CR1 */
+    p.ldr(1, 0x2008);           /* UE | TE */
+    p.str(1, 0);
+    p.ldr(0, 0x40013808);       /* USART1_BRR */
+    p.ldr(1, 0x271);            /* 72 MHz / 115200 */
+    p.str(1, 0);
+    p.ldr(0, 0x40013804);       /* USART1_DR */
+    for (var i = 0; i < text.length; i++) {
+      p.movs(1, text.charCodeAt(i));
+      p.str(1, 0);
+    }
+    p.label('end');
+    p.b('end');
+    return {
+      name: '串口',
+      flash: image(0x08000100, 0, 0x08000100, p.assemble())
+    };
+  }
+
+  /* SysTick 1 ms 中断（72 MHz）：处理函数给 0x20000000 的计数加一 */
+  function buildSystick() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0xE000E010);
+    p.ldr(1, 71999);            /* 72 MHz / 72000 = 1 ms */
+    p.str(1, 0, 4);             /* LOAD */
+    p.movs(1, 0);
+    p.str(1, 0, 8);             /* VAL */
+    p.movs(1, 7);               /* ENABLE | TICKINT | CLKSOURCE */
+    p.str(1, 0, 0);             /* CTRL */
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(0x08000200);
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: 'SysTick',
+      flash: image(0x08000100, 0x08000200, 0x08000100, merge(p.assemble(), h.assemble()))
+    };
+  }
+
+  /* 把两段代码合进同一块 Flash 镜像 */
+  function merge(low, high) {
+    var gap = 0x08000200 - 0x08000100;
+    var out = new Uint8Array(gap + high.length);
+    out.set(low);
+    out.set(high, gap);
+    return out;
+  }
+
+  return {
+    buildBlink: buildBlink,
+    buildHello: buildHello,
+    buildSystick: buildSystick
+  };
+});
 </script>
 <script>
 /* ==========================================================================
@@ -23323,6 +25048,20 @@ void main(void)
       b.appendChild(sub);
       menu.appendChild(b);
     });
+    /* ARM 预览入口：不加入 coreList，选中不会新建工程 */
+    var arm = document.createElement('button');
+    arm.type = 'button';
+    arm.className = 'chip-opt chip-opt-arm';
+    arm.setAttribute('role', 'option');
+    arm.setAttribute('aria-selected', 'false');
+    arm.setAttribute('data-arm-preview', '1');
+    var armName = document.createElement('b');
+    armName.textContent = 'STM32F103C8T6';
+    var armSub = document.createElement('span');
+    armSub.textContent = 'Cortex-M3 · 72 MHz · 独立预览';
+    arm.appendChild(armName);
+    arm.appendChild(armSub);
+    menu.appendChild(arm);
   }
   function syncChipPicker() {
     var sel = $('chip-select'), label = $('chip-btn-label'), btn = $('chip-btn');
@@ -23656,6 +25395,11 @@ void main(void)
   if ($('chip-menu')) $('chip-menu').addEventListener('click', function (e) {
     var item = e.target && e.target.closest ? e.target.closest('.chip-opt') : null;
     if (!item) return;
+    if (item.getAttribute('data-arm-preview')) {
+      chipMenuClose();
+      armPreviewOpen();
+      return;
+    }
     var sel = $('chip-select');
     var next = item.getAttribute('data-chip-id');
     chipMenuClose();
@@ -28160,6 +29904,193 @@ void main(void)
     var roWrap = document.querySelector('.editor-wrap');
     if (roWrap && roWrap.parentNode) roWrap.parentNode.insertBefore(roBar, roWrap);
     log('当前是只读分享模式：运行和调试都能用，编辑请先复制为自己的工程。', 'dim');
+  }
+
+  /* ---------------- STM32F103 独立预览（M1） ----------------
+     与 8051 工程完全隔离：不进 coreList、不写 project、不参与编译。
+     只在切芯菜单里提供一个入口，打开独立面板。 */
+  var armPreview = null;
+
+  function armEl(id) { return document.getElementById(id); }
+
+  function armFmt(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function armRender() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var sw = vm.rcc.cfgr & 3;
+    var tree = sw === 2 ? 'HSE 8 MHz → PLL ×9 → 72 MHz'
+      : (sw === 1 ? 'HSE 8 MHz（旁路 PLL）' : 'HSI 8 MHz（复位默认）');
+    if (armEl('arm-tree')) armEl('arm-tree').textContent = tree;
+    if (armEl('arm-bus')) {
+      armEl('arm-bus').textContent = 'APB1 ' + (vm.pclk1() / 1e6) + ' MHz · APB2 ' + (vm.pclk2() / 1e6) + ' MHz';
+    }
+    var mhz = vm.sysclk() / 1e6;
+    armEl('arm-clk').textContent = (mhz % 1 ? mhz.toFixed(2) : mhz.toFixed(0)) + ' MHz';
+    armEl('arm-cycles').textContent = armFmt(vm.cycles);
+    armEl('arm-time').textContent = (vm.cycles / vm.hclk() * 1000).toFixed(2) + ' ms';
+    armEl('arm-irq').textContent = armFmt(vm.interrupts || 0);
+    armEl('arm-txlen').textContent = armFmt(vm.board.tx.length) + ' B';
+    armEl('arm-state').textContent = vm.cpu.error ? '出错停机' : (st.running ? '运行中' : '已暂停');
+    armEl('arm-run').textContent = st.running ? '暂停' : '运行';
+
+    var led = armEl('arm-led');
+    if (led) {
+      led.classList.toggle('on', !!vm.board.led);
+      armEl('arm-led-state').textContent = vm.board.led ? '点亮' : '熄灭';
+    }
+    armEl('arm-key-state').textContent = vm.board.key ? '按下' : '未按下';
+
+    var baud = vm.usart1Baud();
+    armEl('arm-baud').textContent = baud ? Math.round(baud) + ' · 8N1' : '—';
+
+    var text = vm.board.tx.map(function (x) {
+      return String.fromCharCode(x.byte);
+    }).join('');
+    if (text.length > 1200) text = text.slice(-1200);
+    var logBox = armEl('arm-log');
+    logBox.textContent = st.hint + (text ? '\n\n' + text : '');
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function armFrame() {
+    var st = armPreview;
+    if (!st) return;
+    if (!st.running) { st.raf = 0; return; }
+    st.raf = requestAnimationFrame(armFrame);
+    var vm = st.vm;
+    /* 每帧推进 2 ms 虚拟时间，保证不同机器上波形节奏一致 */
+    var target = vm.cycles + Math.round(vm.hclk() / 500);
+    var steps = 0;
+    while (vm.cycles < target && steps < 120000) {
+      var cost = vm.cpu.step();
+      if (!cost) break;
+      vm.advance(cost);
+      steps++;
+    }
+    if (vm.cpu.error) {
+      st.running = false;
+      st.raf = 0;
+      armRender();
+      log('STM32 预览停机：' + vm.cpu.error.toString(), 'err');
+      return;
+    }
+    armRender();
+  }
+
+  function armSetRunning(on) {
+    var st = armPreview;
+    if (!st) return;
+    st.running = !!on;
+    if (st.running && !st.raf) st.raf = requestAnimationFrame(armFrame);
+    armRender();
+  }
+
+  function armLoadDemo(name, paused) {
+    var st = armPreview;
+    if (!st || !window.STM32DEMO) return;
+    var pkg;
+    if (name === 'hello') {
+      pkg = window.STM32DEMO.buildHello();
+      st.hint = '示例：开 USART1 时钟、配 PA9 复用推挽、写 BRR 与 CR1，然后连续发送 13 个字节。';
+    } else if (name === 'systick') {
+      pkg = window.STM32DEMO.buildSystick();
+      st.hint = '示例：SysTick 每 1 ms 触发一次中断，处理函数给 0x20000000 的计数加一。';
+    } else {
+      name = 'blink';
+      pkg = window.STM32DEMO.buildBlink();
+      st.hint = '示例：开 GPIOC 时钟、配 PC13 推挽输出，主循环延时翻转 BSRR。';
+    }
+    st.demo = name;
+    st.vm.load(pkg.flash);
+    var tabs = document.querySelectorAll('[data-arm-demo]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-arm-demo') === name);
+    }
+    st.running = false;
+    armSetRunning(!paused);
+  }
+
+  function armPreviewClose() {
+    var st = armPreview;
+    if (st) {
+      st.running = false;
+      if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
+    }
+    var mask = armEl('dlg-arm');
+    if (mask) {
+      mask.classList.remove('on');
+      mask.setAttribute('aria-hidden', 'true');
+    }
+    if ($('chip-btn')) { try { $('chip-btn').focus(); } catch (e) {} }
+  }
+
+  function armPreviewCreate() {
+    var st = {
+      vm: new window.STM32F103.STM32F103(),
+      demo: 'blink',
+      running: false,
+      raf: 0,
+      hint: ''
+    };
+    armPreview = st;
+
+    armEl('arm-run').onclick = function () {
+      armSetRunning(!st.running);
+    };
+    armEl('arm-reset').onclick = function () {
+      armLoadDemo(st.demo, true);
+    };
+    armEl('arm-close').onclick = armPreviewClose;
+
+    var tabs = document.querySelectorAll('[data-arm-demo]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].onclick = function () {
+        armLoadDemo(this.getAttribute('data-arm-demo'), false);
+      };
+    }
+
+    var key = armEl('arm-key');
+    function keyDown(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      st.vm.setKey(true);
+      armRender();
+    }
+    function keyUp() {
+      st.vm.setKey(false);
+      armRender();
+    }
+    key.addEventListener('pointerdown', keyDown);
+    key.addEventListener('pointerup', keyUp);
+    key.addEventListener('pointerleave', keyUp);
+    key.addEventListener('pointercancel', keyUp);
+    key.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyDown(); }
+    });
+    key.addEventListener('keyup', keyUp);
+
+    var mask = armEl('dlg-arm');
+    if (mask) mask.addEventListener('click', function (e) {
+      if (e.target === mask) armPreviewClose();
+    });
+  }
+
+  function armPreviewOpen() {
+    if (!window.STM32F103 || !window.STM32DEMO) {
+      log('STM32 预览模块未加载，请刷新页面后重试。', 'err');
+      return;
+    }
+    var mask = armEl('dlg-arm');
+    if (!mask) return;
+    if (!armPreview) armPreviewCreate();
+    mask.classList.add('on');
+    mask.setAttribute('aria-hidden', 'false');
+    armLoadDemo(armPreview.demo || 'blink', false);
+    try { armEl('arm-close').focus({ preventScroll: true }); } catch (e) { try { armEl('arm-close').focus(); } catch (e2) {} }
+    log('STM32F103C8T6 预览：独立板级，不会改动当前工程。', 'dim');
   }
 
   log('已就绪', 'ok');

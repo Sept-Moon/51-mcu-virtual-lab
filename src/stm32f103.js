@@ -81,6 +81,7 @@
     this.nvic = { iser: 0, ispr: 0, ipr: {} };
     this.vtor = FLASH_BASE;
     this.pendingSysTick = false;
+    this.interrupts = 0;
     this.inHandler = false;
     this.activeException = -1;
     this.systickFraction = 0;
@@ -435,6 +436,7 @@
 
   STM32F103.prototype.enterException = function (num) {
     var cpu = this.cpu;
+    this.interrupts++;
     var sp = (cpu.get(13) - 32) >>> 0;
     cpu.write32(sp + 0x00, cpu.get(0));
     cpu.write32(sp + 0x04, cpu.get(1));

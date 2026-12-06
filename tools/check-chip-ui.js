@@ -72,9 +72,10 @@ async function chooseChip(page, id) {
 
   const menu = await openChipMenu(page);
   assert(menu.open && menu.expanded === 'true', '点击芯片按钮展开自绘菜单');
-  assert(menu.items.length === 4 && menu.items[1][0] === 'stc15f2k60s2'
+  assert(menu.items.length === 5 && menu.items[1][0] === 'stc15f2k60s2'
     && menu.items[2][0] === 'stc12c5a60s2' && menu.items[3][0] === 'stc8a8k64s4a12',
-    '自绘菜单列出四颗芯片');
+    '自绘菜单列出四颗可切芯片 + 末尾 STM32 预览入口');
+  assert((menu.items[4][1] || '').indexOf('STM32F103C8T6') >= 0, '末尾一项是 STM32F103C8T6 预览');
   assert(menu.dark, '自绘菜单使用深色底而不是原生白底：' + menu.bg);
   await page.screenshot({ path: path.join(OUT, 'chip-menu-open.png') });
 

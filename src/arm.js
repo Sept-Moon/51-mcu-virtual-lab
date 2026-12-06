@@ -430,7 +430,7 @@
         var nonzero = (hw & 0x0800) !== 0;
         val = this.get(rn);
         if ((val !== 0) === nonzero) {
-          this.r[15] = (this.r[15] + imm) >>> 0;
+          this.r[15] = (addr + 4 + imm) >>> 0;
           return 2;
         }
         return 1;
@@ -471,7 +471,7 @@
       if (cond === 0xE) throw new ArmError('UDF 未定义指令', addr);
       imm = signExtend(hw & 0xFF, 8) * 2;
       if (this.condPass(cond)) {
-        this.r[15] = (this.r[15] + imm) >>> 0;
+        this.r[15] = (addr + 4 + imm) >>> 0;
         return 3;
       }
       return 1;
@@ -480,7 +480,7 @@
     /* 11100：无条件跳转 */
     if ((hw & 0xF800) === 0xE000) {
       imm = signExtend(hw & 0x7FF, 11) * 2;
-      this.r[15] = (this.r[15] + imm) >>> 0;
+      this.r[15] = (addr + 4 + imm) >>> 0;
       return 3;
     }
 

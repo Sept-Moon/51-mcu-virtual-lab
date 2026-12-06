@@ -1,0 +1,274 @@
+/* ==========================================================================
+ * STM32F103 示例固件生成器（手写 Thumb 机器码，供预览面板与回归使用）
+ *
+ * 只覆盖演示需要的几条指令：LDR 字面量、STR/LDR 寄存器偏移、MOVS/SUBS、
+ * ADD/CMP/BNE、B、BX LR。生成的镜像带向量表，可直接喂给 STM32F103。
+ * ========================================================================== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.STM32DEMO = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var FLASH_BASE = 0x08000000;
+  var STACK_TOP = 0x20005000;
+
+  function Prog(base) {
+    this.base = base || 0x08000100;
+    this.items = [];
+  }
+
+  Prog.prototype.label = function (name) {
+    this.items.push({ k: 'label', name: name });
+  };
+
+  Prog.prototype.raw = function (hw) {
+    this.items.push({ k: 'raw', hw: hw & 0xFFFF });
+  };
+
+  /* LDR rd,[pc,#imm]：字面量统一放在代码之后、4 字节对齐 */
+  Prog.prototype.ldr = function (rd, value) {
+    this.items.push({ k: 'ldr', rd: rd & 7, value: value >>> 0 });
+  };
+
+  /* STR rd,[rn,#imm]（imm 为 0..124，4 的倍数） */
+  Prog.prototype.str = function (rd, rn, imm) {
+    this.raw(0x6000 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
+  /* LDR rd,[rn,#imm] */
+  Prog.prototype.ldrReg = function (rd, rn, imm) {
+    this.raw(0x6800 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
+  Prog.prototype.movs = function (rd, imm) {
+    this.raw(0x2000 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.subs = function (rd, imm) {
+    this.raw(0x3800 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.adds = function (rd, imm) {
+    this.raw(0x3000 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.cmp = function (rd, imm) {
+    this.raw(0x2800 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  Prog.prototype.eors = function (rd, rm) {
+    this.raw(0x4040 | ((rm & 7) << 3) | (rd & 7));
+  };
+
+  Prog.prototype.bx = function (reg) {
+    this.raw(0x4700 | ((reg & 0xF) << 3));
+  };
+
+  Prog.prototype.b = function (label) {
+    this.items.push({ k: 'b', label: label });
+  };
+
+  Prog.prototype.bne = function (label) {
+    this.items.push({ k: 'bne', label: label });
+  };
+
+  Prog.prototype.assemble = function () {
+    var addr = this.base;
+    var i, it;
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.k === 'label') { it.addr = addr; continue; }
+      it.addr = addr;
+      addr += 2;
+    }
+    var byName = {};
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.k === 'label') byName[it.name] = it.addr;
+    }
+    var litStart = (addr + 3) & ~3;
+    var lits = [];
+    var words = [];
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.k === 'label') continue;
+      if (it.k === 'raw') { words.push(it.hw & 0xFFFF); continue; }
+      if (it.k === 'ldr') {
+        var litAddr = litStart + lits.length * 4;
+        var base = (it.addr + 4) & ~3;
+        var off = litAddr - base;
+        if (off < 0 || off > 1020 || off % 4) throw new Error('字面量超出 LDR 范围：' + off);
+        words.push(0x4800 | (it.rd << 8) | (off / 4));
+        lits.push(it.value);
+        continue;
+      }
+      var target = byName[it.label];
+      if (target === undefined) throw new Error('未定义标号：' + it.label);
+      var delta = target - (it.addr + 4);
+      if (delta % 2) throw new Error('分支目标未对齐：' + it.label);
+      var half = delta / 2;
+      if (it.k === 'b') {
+        if (half < -2048 || half > 2047) throw new Error('B 超出范围');
+        words.push(0xE000 | (half & 0x7FF));
+      } else {
+        if (half < -256 || half > 255) throw new Error('BNE 超出范围');
+        words.push(0xD100 | (half & 0xFF));
+      }
+    }
+    var total = litStart + lits.length * 4;
+    var bytes = new Uint8Array(total - this.base);
+    var self = this;
+    function putAt(a, v) {
+      var o = a - self.base;
+      bytes[o] = v & 0xFF;
+      bytes[o + 1] = (v >>> 8) & 0xFF;
+    }
+    for (i = 0; i < words.length; i++) putAt(this.base + i * 2, words[i]);
+    for (i = 0; i < lits.length; i++) {
+      putAt(litStart + i * 4, lits[i]);
+      putAt(litStart + i * 4 + 2, (lits[i] >>> 16) & 0xFFFF);
+    }
+    return bytes;
+  };
+
+  function image(reset, handler15, codeBase, code) {
+    var flash = new Uint8Array(0x10000);
+    flash.set(code, codeBase - FLASH_BASE);
+    function put(a, v) {
+      var o = a - FLASH_BASE;
+      flash[o] = v & 0xFF;
+      flash[o + 1] = (v >>> 8) & 0xFF;
+      flash[o + 2] = (v >>> 16) & 0xFF;
+      flash[o + 3] = (v >>> 24) & 0xFF;
+    }
+    put(FLASH_BASE, STACK_TOP);
+    put(FLASH_BASE + 4, reset | 1);
+    if (handler15) put(FLASH_BASE + 0x3C, handler15 | 1);
+    return flash;
+  }
+
+  /* 时钟初始化：HSE 8 MHz → PLL ×9 → SYSCLK 72 MHz。
+     真机上这里要轮询 HSERDY/PLLRDY；模型里就绪位即时置起，只用一小段
+     延时循环代替等待，保持指令形态和真实启动代码接近。 */
+  function setupClock(p) {
+    p.ldr(0, 0x40021000);       /* RCC_CR */
+    p.ldr(1, 0x01010000);       /* HSEON | PLLON */
+    p.str(1, 0);
+    p.ldr(0, 0x40021004);       /* RCC_CFGR */
+    p.ldr(1, 0x001D0002);       /* PLLSRC=HSE, PLLMUL=×9, SW=PLL */
+    p.str(1, 0);
+    p.ldr(3, 200);
+    p.label('pllwait');
+    p.subs(3, 1);
+    p.bne('pllwait');
+  }
+
+  /* 时钟 + PC13 推挽输出 */
+  function setupLed(p) {
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 4);           /* IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz */
+    p.str(1, 0);
+  }
+
+  /* 主循环延时翻转 PC13（72 MHz 下默认约 0.1 s 翻转一次） */
+  function buildBlink(delay) {
+    var wait = delay || 600000;
+    var p = new Prog();
+    setupLed(p);
+    p.ldr(0, 0x40011010);       /* GPIOC_BSRR */
+    p.ldr(1, 1 << 13);          /* 置位：PC13 高 → 灭 */
+    p.ldr(2, 1 << 29);          /* 复位：PC13 低 → 亮 */
+    p.label('loop');
+    p.str(1, 0);
+    p.ldr(3, wait);
+    p.label('w1');
+    p.subs(3, 1);
+    p.bne('w1');
+    p.str(2, 0);
+    p.ldr(3, wait);
+    p.label('w2');
+    p.subs(3, 1);
+    p.bne('w2');
+    p.b('loop');
+    return {
+      name: '点灯',
+      flash: image(0x08000100, 0, 0x08000100, p.assemble())
+    };
+  }
+
+  /* 串口 Hello：72 MHz、开 GPIOA/USART1 时钟、配 PA9 复用推挽、115200 8N1 */
+  function buildHello() {
+    var text = 'Hello STM32\r\n';
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);
+    p.ldr(1, (1 << 2) | (1 << 14));
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH */
+    p.ldr(1, 0x444444B4);       /* PA9：复用推挽 50 MHz */
+    p.str(1, 0);
+    p.ldr(0, 0x4001380C);       /* USART1_CR1 */
+    p.ldr(1, 0x2008);           /* UE | TE */
+    p.str(1, 0);
+    p.ldr(0, 0x40013808);       /* USART1_BRR */
+    p.ldr(1, 0x271);            /* 72 MHz / 115200 */
+    p.str(1, 0);
+    p.ldr(0, 0x40013804);       /* USART1_DR */
+    for (var i = 0; i < text.length; i++) {
+      p.movs(1, text.charCodeAt(i));
+      p.str(1, 0);
+    }
+    p.label('end');
+    p.b('end');
+    return {
+      name: '串口',
+      flash: image(0x08000100, 0, 0x08000100, p.assemble())
+    };
+  }
+
+  /* SysTick 1 ms 中断（72 MHz）：处理函数给 0x20000000 的计数加一 */
+  function buildSystick() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0xE000E010);
+    p.ldr(1, 71999);            /* 72 MHz / 72000 = 1 ms */
+    p.str(1, 0, 4);             /* LOAD */
+    p.movs(1, 0);
+    p.str(1, 0, 8);             /* VAL */
+    p.movs(1, 7);               /* ENABLE | TICKINT | CLKSOURCE */
+    p.str(1, 0, 0);             /* CTRL */
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(0x08000200);
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: 'SysTick',
+      flash: image(0x08000100, 0x08000200, 0x08000100, merge(p.assemble(), h.assemble()))
+    };
+  }
+
+  /* 把两段代码合进同一块 Flash 镜像 */
+  function merge(low, high) {
+    var gap = 0x08000200 - 0x08000100;
+    var out = new Uint8Array(gap + high.length);
+    out.set(low);
+    out.set(high, gap);
+    return out;
+  }
+
+  return {
+    buildBlink: buildBlink,
+    buildHello: buildHello,
+    buildSystick: buildSystick
+  };
+});

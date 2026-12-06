@@ -108,7 +108,7 @@ function vmWith(words, data) {
     0x2103,   /* 0x102 MOVS r1,#3 */
     0x3001,   /* 0x104 ADDS r0,#1 */
     0x3901,   /* 0x106 SUBS r1,#1 */
-    0xD1FD    /* 0x108 BNE 0x104 */
+    0xD1FC    /* 0x108 BNE 0x104：偏移以 PC=0x10C 为基准，-8 */
   ];
   const vm = vmWith(words);
   vm.run(11);
@@ -120,7 +120,7 @@ function vmWith(words, data) {
 {
   const words = [
     0x2000,   /* 0x100 MOVS r0,#0 */
-    0xB108,   /* 0x102 CBZ r0, +2（跳过下一条） */
+    0xB100,   /* 0x102 CBZ r0, +0（PC=0x106，跳过 0x104） */
     0x2109,   /* 0x104 MOVS r1,#9（应被跳过） */
     0x2205    /* 0x106 MOVS r2,#5 */
   ];
