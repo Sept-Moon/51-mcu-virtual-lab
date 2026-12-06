@@ -12,6 +12,8 @@
 
   var FLASH_BASE = 0x08000000;
   var STACK_TOP = 0x20005000;
+  var CODE_BASE = 0x08000100;
+  var HANDLER_BASE = 0x08000400;
 
   function Prog(base) {
     this.base = base || 0x08000100;
@@ -132,9 +134,13 @@
     return bytes;
   };
 
-  function image(reset, handler15, codeBase, code) {
+  /* 把若干段代码拼成完整 Flash 镜像，并填向量表。
+     vectors：{ 异常号: 处理函数地址 }，例如 { 15: 0x08000400, 44: 0x08000400 } */
+  function image(reset, vectors, chunks) {
     var flash = new Uint8Array(0x10000);
-    flash.set(code, codeBase - FLASH_BASE);
+    for (var i = 0; i < chunks.length; i++) {
+      flash.set(chunks[i].bytes, chunks[i].base - FLASH_BASE);
+    }
     function put(a, v) {
       var o = a - FLASH_BASE;
       flash[o] = v & 0xFF;
@@ -144,19 +150,27 @@
     }
     put(FLASH_BASE, STACK_TOP);
     put(FLASH_BASE + 4, reset | 1);
-    if (handler15) put(FLASH_BASE + 0x3C, handler15 | 1);
+    for (var num in vectors) {
+      if (!Object.prototype.hasOwnProperty.call(vectors, num)) continue;
+      put(FLASH_BASE + Number(num) * 4, vectors[num] | 1);
+    }
     return flash;
   }
 
-  /* 时钟初始化：HSE 8 MHz → PLL ×9 → SYSCLK 72 MHz。
+  function chunk(base, prog) {
+    return { base: base, bytes: prog.assemble() };
+  }
+
+  /* 时钟初始化：HSE 8 MHz → PLL ×9 → SYSCLK 72 MHz，APB1 二分频 36 MHz。
      真机上这里要轮询 HSERDY/PLLRDY；模型里就绪位即时置起，只用一小段
-     延时循环代替等待，保持指令形态和真实启动代码接近。 */
+     延时循环代替等待，保持指令形态和真实启动代码接近。
+     APB1 不得超过 36 MHz；APB1 分频≠1 时定时器时钟翻倍，所以 TIM2CLK 仍是 72 MHz。 */
   function setupClock(p) {
     p.ldr(0, 0x40021000);       /* RCC_CR */
     p.ldr(1, 0x01010000);       /* HSEON | PLLON */
     p.str(1, 0);
     p.ldr(0, 0x40021004);       /* RCC_CFGR */
-    p.ldr(1, 0x001D0002);       /* PLLSRC=HSE, PLLMUL=×9, SW=PLL */
+    p.ldr(1, 0x001D0402);       /* PLLSRC=HSE, PLLMUL=×9, PPRE1=/2, SW=PLL */
     p.str(1, 0);
     p.ldr(3, 200);
     p.label('pllwait');
@@ -197,7 +211,7 @@
     p.b('loop');
     return {
       name: '点灯',
-      flash: image(0x08000100, 0, 0x08000100, p.assemble())
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
     };
   }
 
@@ -227,7 +241,7 @@
     p.b('end');
     return {
       name: '串口',
-      flash: image(0x08000100, 0, 0x08000100, p.assemble())
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
     };
   }
 
@@ -245,7 +259,7 @@
     p.label('loop');
     p.b('loop');
 
-    var h = new Prog(0x08000200);
+    var h = new Prog(HANDLER_BASE);
     h.ldr(0, 0x20000000);
     h.ldrReg(1, 0, 0);
     h.adds(1, 1);
@@ -253,22 +267,75 @@
     h.bx(14);
     return {
       name: 'SysTick',
-      flash: image(0x08000100, 0x08000200, 0x08000100, merge(p.assemble(), h.assemble()))
+      flash: image(CODE_BASE, { 15: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
     };
   }
 
-  /* 把两段代码合进同一块 Flash 镜像 */
-  function merge(low, high) {
-    var gap = 0x08000200 - 0x08000100;
-    var out = new Uint8Array(gap + high.length);
-    out.set(low);
-    out.set(high, gap);
-    return out;
+  /* TIM2 PWM：PA1/PA2/PA3 分别输出 25% / 50% / 75%，1 kHz，
+     同时开更新中断（异常 44），处理函数清 UIF 并给 0x20000000 计数加一。
+     PA0 留给按键，所以不用 CH1。 */
+  function buildPwm() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 2);           /* IOPAEN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, 1 << 0);           /* TIM2EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0x4444BBB8);       /* PA0 上拉输入；PA1~PA3 复用推挽 50 MHz */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40000000);       /* TIM2 基址 */
+    p.ldr(1, 71);
+    p.str(1, 0, 0x28);          /* PSC：72 MHz / 72 = 1 MHz */
+    p.ldr(1, 999);
+    p.str(1, 0, 0x2C);          /* ARR：1 MHz / 1000 = 1 kHz */
+    p.ldr(1, 250);
+    p.str(1, 0, 0x38);          /* CCR2：25% */
+    p.ldr(1, 500);
+    p.str(1, 0, 0x3C);          /* CCR3：50% */
+    p.ldr(1, 750);
+    p.str(1, 0, 0x40);          /* CCR4：75% */
+    p.ldr(1, 0x6800);
+    p.str(1, 0, 0x18);          /* CCMR1：OC2M=PWM1、OC2PE */
+    p.ldr(1, 0x6868);
+    p.str(1, 0, 0x1C);          /* CCMR2：OC3M/OC4M=PWM1、OC3PE/OC4PE */
+    p.ldr(1, 0x1110);
+    p.str(1, 0, 0x20);          /* CCER：CC2E、CC3E、CC4E */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x14);          /* EGR：UG 装载影子寄存器 */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x0C);          /* DIER：UIE */
+    p.ldr(1, 0x0081);
+    p.str(1, 0, 0x00);          /* CR1：CEN | ARPE */
+
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER */
+    p.ldr(1, 1 << 28);          /* TIM2_IRQn */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40000010);       /* TIM2_SR */
+    h.movs(1, 0);
+    h.str(1, 0, 0);             /* 写 0 清 UIF 与 CCxIF */
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: 'PWM',
+      flash: image(CODE_BASE, { 44: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
   }
 
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
-    buildSystick: buildSystick
+    buildSystick: buildSystick,
+    buildPwm: buildPwm
   };
 });

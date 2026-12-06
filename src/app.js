@@ -11996,13 +11996,105 @@
     var baud = vm.usart1Baud();
     armEl('arm-baud').textContent = baud ? Math.round(baud) + ' · 8N1' : '—';
 
+    armRenderPwm();
+
     var text = vm.board.tx.map(function (x) {
       return String.fromCharCode(x.byte);
     }).join('');
     if (text.length > 1200) text = text.slice(-1200);
+    var faults = vm.board.faults.length ? '\n\n[告警] ' + vm.board.faults.join('\n[告警] ') : '';
     var logBox = armEl('arm-log');
-    logBox.textContent = st.hint + (text ? '\n\n' + text : '');
+    logBox.textContent = st.hint + (text ? '\n\n' + text : '') + faults;
     logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  /* TIM2 PWM 卡片：频率、更新次数、三路占空比与波形 */
+  function armRenderPwm() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var freq = vm.tim2Freq();
+    var head = armEl('arm-pwm-freq');
+    if (head) {
+      head.textContent = freq
+        ? (freq >= 1000 ? (freq / 1000).toFixed(freq % 1000 ? 2 : 0) + ' kHz' : freq.toFixed(1) + ' Hz') +
+          ' · PSC ' + vm.tim2.pscAct + ' · ARR ' + vm.tim2.arrAct
+        : '未运行';
+    }
+    var upd = armEl('arm-pwm-upd');
+    if (upd) upd.textContent = '更新 ' + armFmt(vm.tim2.updates) + ' 次';
+
+    for (var i = 1; i <= 3; i++) {
+      var cell = armEl('arm-pwm-duty' + i);
+      if (!cell) continue;
+      var info = vm.tim2Channel(i);
+      cell.textContent = !info.enabled ? '关'
+        : (info.duty < 0 ? '非 PWM' : (info.duty * 100).toFixed(1) + '%');
+    }
+    armDrawWave();
+  }
+
+  /* 用最近 3 个周期画三路波形；窗口跟着周期长度走 */
+  function armDrawWave() {
+    var cv = armEl('arm-pwm-wave');
+    if (!cv) return;
+    var st = armPreview;
+    var vm = st.vm;
+    var g = cv.getContext('2d');
+    var w = cv.width;
+    var h = cv.height;
+    g.clearRect(0, 0, w, h);
+    var period = vm.tim2PeriodCycles();
+    var running = vm.tim2Running() && period > 0;
+    var span = running ? period * 3 : 1;
+    var end = vm.cycles;
+    var start = Math.max(0, end - span);
+    var rowH = h / 3;
+
+    g.font = '10px ui-monospace, Consolas, monospace';
+    g.textBaseline = 'middle';
+    for (var i = 1; i <= 3; i++) {
+      var info = vm.tim2Channel(i);
+      var top = (i - 1) * rowH;
+      g.strokeStyle = 'rgba(255,255,255,.07)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(0, top + rowH - 0.5);
+      g.lineTo(w, top + rowH - 0.5);
+      g.stroke();
+
+      g.fillStyle = 'rgba(255,255,255,.38)';
+      g.fillText('P' + info.name, 6, top + rowH / 2);
+
+      if (!running || !info.driven) continue;
+      var wave = vm.board.pwm[i];
+      var hi = top + 7;
+      var lo = top + rowH - 9;
+      g.strokeStyle = '#3f9ad6';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      var level = wave.base;
+      var idx = 0;
+      while (idx < wave.edges.length && wave.edges[idx].t <= start) {
+        level = wave.edges[idx].v;
+        idx++;
+      }
+      g.moveTo(0, level ? hi : lo);
+      for (; idx < wave.edges.length; idx++) {
+        var e = wave.edges[idx];
+        if (e.t > end) break;
+        var x = (e.t - start) / span * w;
+        g.lineTo(x, level ? hi : lo);
+        level = e.v;
+        g.lineTo(x, level ? hi : lo);
+      }
+      g.lineTo(w, level ? hi : lo);
+      g.stroke();
+    }
+    if (!running) {
+      g.fillStyle = 'rgba(255,255,255,.32)';
+      g.fillText('TIM2 未使能', w / 2 - 32, h / 2);
+    }
   }
 
   function armFrame() {
@@ -12048,6 +12140,9 @@
     } else if (name === 'systick') {
       pkg = window.STM32DEMO.buildSystick();
       st.hint = '示例：SysTick 每 1 ms 触发一次中断，处理函数给 0x20000000 的计数加一。';
+    } else if (name === 'pwm') {
+      pkg = window.STM32DEMO.buildPwm();
+      st.hint = '示例：TIM2 1 kHz，PA1/PA2/PA3 分别输出 25% / 50% / 75%，并开更新中断（异常 44）。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();
@@ -12059,8 +12154,31 @@
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-arm-demo') === name);
     }
+    if (name === 'pwm') armSyncSlider();
     st.running = false;
     armSetRunning(!paused);
+  }
+
+  /* 滑杆按当前 ARR 换算成 CCR2；ARR 变了要重新同步 */
+  function armSyncSlider() {
+    var st = armPreview;
+    var slider = armEl('arm-pwm-slider');
+    if (!st || !slider) return;
+    var info = st.vm.tim2Channel(1);
+    var pct = info.duty >= 0 ? Math.round(info.duty * 100) : 0;
+    slider.value = String(pct);
+    armEl('arm-pwm-setv').textContent = pct + '%';
+  }
+
+  function armSetDuty(pct) {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var total = vm.tim2.arr + 1;
+    var ccr = Math.round(total * Math.max(0, Math.min(100, pct)) / 100);
+    vm.write32(0x40000038, ccr);            /* TIM2_CCR2 */
+    armEl('arm-pwm-setv').textContent = Math.round(pct) + '%';
+    armRender();
   }
 
   function armPreviewClose() {
@@ -12100,6 +12218,12 @@
       tabs[i].onclick = function () {
         armLoadDemo(this.getAttribute('data-arm-demo'), false);
       };
+    }
+
+    var slider = armEl('arm-pwm-slider');
+    if (slider) {
+      slider.oninput = function () { armSetDuty(Number(this.value)); };
+      slider.onchange = function () { armSetDuty(Number(this.value)); };
     }
 
     var key = armEl('arm-key');

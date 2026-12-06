@@ -30,7 +30,20 @@ async function armState(page) {
       log: el('arm-log').textContent,
       clock: el('arm-clk').textContent,
       baud: el('arm-baud').textContent,
-      key: el('arm-key-state').textContent
+      key: el('arm-key-state').textContent,
+      pwmFreq: el('arm-pwm-freq').textContent,
+      pwmUpd: el('arm-pwm-upd').textContent,
+      duty1: el('arm-pwm-duty1').textContent,
+      duty2: el('arm-pwm-duty2').textContent,
+      duty3: el('arm-pwm-duty3').textContent,
+      setv: el('arm-pwm-setv').textContent,
+      wavePixels: (() => {
+        const cv = el('arm-pwm-wave');
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++;
+        return n;
+      })()
     };
   });
 }
@@ -108,6 +121,32 @@ async function armState(page) {
     await sleep(1400);
     st = await armState(page);
     ok(st.irq > 0, 'SysTick 示例产生中断，计数 ' + st.irq);
+
+    /* TIM2 PWM 示例 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="pwm"]').click());
+    await sleep(1200);
+    st = await armState(page);
+    ok(st.pwmFreq.indexOf('1 kHz') === 0, 'PWM 卡片显示 1 kHz：' + st.pwmFreq);
+    ok(st.duty1 === '25.0%' && st.duty2 === '50.0%' && st.duty3 === '75.0%',
+      '三路占空比 25% / 50% / 75%：' + st.duty1 + ' ' + st.duty2 + ' ' + st.duty3);
+    ok(st.wavePixels > 400, '波形画布有内容，非透明像素 ' + st.wavePixels);
+    ok(st.pwmUpd.indexOf('更新') === 0 && Number(st.pwmUpd.replace(/[^\d]/g, '')) > 0,
+      '更新事件计数在增长：' + st.pwmUpd);
+    const updBefore = Number(st.pwmUpd.replace(/[^\d]/g, ''));
+
+    /* 拖滑杆改 PA1 占空比 */
+    await page.evaluate(() => {
+      const s = document.getElementById('arm-pwm-slider');
+      s.value = '60';
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await sleep(600);
+    st = await armState(page);
+    ok(st.setv === '60%', '滑杆读数跟随到 60%：' + st.setv);
+    ok(st.duty1 === '60.0%', 'PA1 占空比改成 60%：' + st.duty1);
+    ok(st.duty2 === '50.0%', 'PA2 不受影响：' + st.duty2);
+    ok(Number(st.pwmUpd.replace(/[^\d]/g, '')) > updBefore, '改占空比后定时器继续跑');
+    ok(st.log.indexOf('告警') < 0, 'PWM 示例没有未建模告警');
     await page.screenshot({ path: SHOT });
     console.log('截图：' + SHOT);
 

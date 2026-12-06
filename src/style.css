@@ -4876,8 +4876,7 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
 }
 .arm-log {
   margin: 10px 0 0;
-  height: 130px;
-  overflow: auto;
+  height: 130px;  overflow: auto;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -4901,9 +4900,70 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
 .arm-note { font-size: 10px; line-height: 1.5; color: var(--faint); }
 .arm-acts { display: flex; gap: 8px; flex: 0 0 auto; }
 .chip-opt-arm { margin-top: 4px; border-top: 1px solid var(--line-soft); border-radius: 0 0 8px 8px; }
+
+/* TIM2 PWM 卡片 */
+.arm-pwm {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.arm-pwm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.arm-pwm-head i { font-style: normal; font-size: 9.5px; color: var(--faint); }
+.arm-pwm-head b {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.arm-pwm-head span { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+.arm-pwm canvas {
+  display: block;
+  width: 100%;
+  height: 104px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(var(--fg-rgb), .03);
+}
+.arm-pwm-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.arm-pwm-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+}
+.arm-pwm-row span { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.arm-pwm-row b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.arm-pwm-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--faint);
+}
+.arm-pwm-set input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.arm-pwm-set b {
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
 @media (max-width: 720px) {
   .arm-grid { grid-template-columns: 1fr; }
   .arm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arm-pwm-rows { grid-template-columns: 1fr; }
   .arm-foot { flex-direction: column; align-items: stretch; }
   .arm-acts { justify-content: flex-end; }
 }

@@ -2,8 +2,8 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送。
- * 未建模：TIM、ADC、SPI、CAN、USB、DMA、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）。
+ * 未建模：TIM1/3/4、ADC、SPI、CAN、USB、DMA、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -18,9 +18,19 @@
   var AFIO_BASE = 0x40010000;
   var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
   var USART1_BASE = 0x40013800;
+  var TIM2_BASE = 0x40000000;
   var SYSTICK_BASE = 0xE000E010;
   var NVIC_BASE = 0xE000E100;
   var SCB_BASE = 0xE000ED00;
+
+  var TIM2_IRQN = 28;          /* NVIC ISER 第 28 位 */
+  var TIM2_EXCEPTION = 44;     /* 异常号 = IRQn + 16 */
+  /* TIM2_REMAP（AFIO_MAPR bit9:8）：00 不重映射 / 01 部分 / 10 完全 / 11 保留 */
+  var TIM2_REMAP_PINS = [
+    [['A', 0], ['A', 1], ['A', 2], ['A', 3]],
+    [['A', 15], ['B', 3], ['A', 2], ['A', 3]],
+    [['A', 15], ['B', 3], ['B', 10], ['B', 11]]
+  ];
 
   var APB2_BIT = { A: 2, B: 3, C: 4 };
   var HSE_HZ = 8000000;
@@ -54,7 +64,8 @@
       led: false,
       key: false,
       tx: [],
-      faults: []
+      faults: [],
+      pwm: []
     };
 
     this.reset();
@@ -78,6 +89,30 @@
     }
     this.usart1 = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
     this.systick = { ctrl: 0x00000004, load: 0, val: 0, countflag: false };
+    this.afio = { mapr: 0 };
+    /* 复用输出引脚：由外设（目前只有 TIM2）驱动的掩码与电平 */
+    this.afMask = { A: 0, B: 0, C: 0 };
+    this.afLevel = { A: 0, B: 0, C: 0 };
+    this.tim2 = {
+      cr1: 0, cr2: 0, smcr: 0, dier: 0, sr: 0, ccmr1: 0, ccmr2: 0, ccer: 0,
+      cnt: 0, psc: 0, arr: 0xFFFF, ccr: [0, 0, 0, 0],
+      /* 影子寄存器：PSC 总是下个更新生效；ARR 看 ARPE；CCR 看 OCxPE */
+      pscAct: 0, arrAct: 0xFFFF, ccrAct: [0, 0, 0, 0],
+      pscCnt: 0, updates: 0, level: [0, 0, 0, 0],
+      /* CCMR / CCER 的派生缓存，逐拍计数时直接读数组 */
+      ccs: [0, 0, 0, 0], ocm: [0, 0, 0, 0], ope: [false, false, false, false],
+      pol: [0, 0, 0, 0], cce: [0, 0, 0, 0],
+      unsupported: false
+    };
+    this.tim2Fraction = 0;
+    this.pendingTim2 = false;
+    this.tickTime = null;
+    this.board.pwm = [];
+    for (var ch = 0; ch < 4; ch++) {
+      this.board.pwm.push({
+        ch: ch + 1, port: 'A', pin: ch, level: 0, driven: false, base: 0, edges: []
+      });
+    }
     this.nvic = { iser: 0, ispr: 0, ipr: {} };
     this.vtor = FLASH_BASE;
     this.pendingSysTick = false;
@@ -107,11 +142,12 @@
     }
     if (inRange(addr, RCC_BASE, 0x400)) return this.readRcc(addr - RCC_BASE);
     if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart1(addr - USART1_BASE);
-    if (inRange(addr, AFIO_BASE, 0x400)) return 0;
+    if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim2(addr - TIM2_BASE);
+    if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
-    throw new ARM.ArmError('访问未建模外设（M1 只有 RCC/GPIO/SysTick/NVIC/USART1）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -125,11 +161,12 @@
     }
     if (inRange(addr, RCC_BASE, 0x400)) return this.writeRcc(addr - RCC_BASE, value);
     if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart1(addr - USART1_BASE, value);
-    if (inRange(addr, AFIO_BASE, 0x400)) return undefined;
+    if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim2(addr - TIM2_BASE, value);
+    if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（M1 只有 RCC/GPIO/SysTick/NVIC/USART1）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -266,6 +303,9 @@
             else if (m.cnf === 2) level = 1;   /* 上拉 */
             else if (m.cnf === 1) level = 0;   /* 下拉 */
             if (level) idr |= 1 << pin;
+          } else if (this.afMask[port] & (1 << pin)) {
+            /* 复用输出：电平由外设决定，ODR 不参与 */
+            if (this.afLevel[port] & (1 << pin)) idr |= 1 << pin;
           } else if (g.odr & (1 << pin)) {
             idr |= 1 << pin;
           }
@@ -307,8 +347,31 @@
       this.board.led = false;
       return;
     }
-    var high = (g.odr & (1 << this.ledPin)) !== 0;
+    var bit = 1 << this.ledPin;
+    var high = (this.afMask[this.ledPort] & bit)
+      ? (this.afLevel[this.ledPort] & bit) !== 0
+      : (g.odr & bit) !== 0;
     this.board.led = this.ledActiveLow ? !high : high;
+  };
+
+  /* 复用推挽输出：MODE≠00 且 CNF=10 */
+  STM32F103.prototype.isAfOutput = function (port, pin) {
+    var m = this.pinMode(port, pin);
+    return m.mode !== 0 && m.cnf === 2;
+  };
+
+  /* ---------- AFIO ---------- */
+
+  STM32F103.prototype.readAfio = function (off) {
+    if (off === 0x04) return this.afio.mapr >>> 0;
+    return 0;
+  };
+
+  STM32F103.prototype.writeAfio = function (off, value) {
+    if (off === 0x04) {
+      this.afio.mapr = value & 0x00007FFF;
+      this.tim2Drive();
+    }
   };
 
   /* ---------- USART1 ---------- */
@@ -393,6 +456,318 @@
       default:
         return;
     }
+  };
+
+  /* ---------- TIM2（M2：向上计数 / 输出比较 / PWM / 更新中断） ---------- */
+
+  STM32F103.prototype.tim2On = function () {
+    return (this.rcc.apb1enr & 0x00000001) !== 0;
+  };
+
+  /* APB1 分频≠1 时定时器时钟翻倍 */
+  STM32F103.prototype.tim2Clock = function () {
+    var ppre1 = PPRE[(this.rcc.cfgr >>> 8) & 7];
+    return ppre1 === 1 ? this.pclk1() : this.pclk1() * 2;
+  };
+
+  STM32F103.prototype.tim2Running = function () {
+    return this.tim2On() && (this.tim2.cr1 & 1) === 1 && !this.tim2.unsupported;
+  };
+
+  STM32F103.prototype.tim2PeriodCounts = function () {
+    return (this.tim2.pscAct + 1) * (this.tim2.arrAct + 1);
+  };
+
+  STM32F103.prototype.tim2Freq = function () {
+    if (!this.tim2Running()) return 0;
+    var counts = this.tim2PeriodCounts();
+    return counts ? this.tim2Clock() / counts : 0;
+  };
+
+  /* 一个完整周期折合多少 HCLK 周期（波形窗口用） */
+  STM32F103.prototype.tim2PeriodCycles = function () {
+    var hclk = this.hclk();
+    var clk = this.tim2Clock();
+    if (!hclk || !clk) return 0;
+    return this.tim2PeriodCounts() * hclk / clk;
+  };
+
+  /* 引脚高电平占比 0..1；不是 PWM 模式返回 -1 */
+  STM32F103.prototype.tim2Duty = function (i) {
+    var t = this.tim2;
+    if (t.ccs[i] !== 0) return -1;
+    var mode = t.ocm[i];
+    if (mode !== 6 && mode !== 7) return -1;
+    var total = t.arrAct + 1;
+    if (!total) return -1;
+    var ratio = Math.min(1, Math.max(0, t.ccrAct[i] / total));
+    var high = mode === 6 ? ratio : 1 - ratio;
+    return t.pol[i] ? 1 - high : high;
+  };
+
+  /* 面板与测试用的通道快照 */
+  STM32F103.prototype.tim2Channel = function (i) {
+    var w = this.board.pwm[i];
+    return {
+      ch: i + 1,
+      port: w.port,
+      pin: w.pin,
+      name: w.port + w.pin,
+      enabled: this.tim2.cce[i] === 1,
+      mode: this.tim2.ocm[i],
+      pwm: this.tim2Duty(i) >= 0,
+      duty: this.tim2Duty(i),
+      level: w.level,
+      driven: w.driven,
+      ccr: this.tim2.ccrAct[i],
+      arr: this.tim2.arrAct
+    };
+  };
+
+  STM32F103.prototype.tim2Fault = function (msg) {
+    if (this.board.faults.indexOf(msg) < 0) this.board.faults.push(msg);
+  };
+
+  STM32F103.prototype.tim2Field = function (i) {
+    return { word: i < 2 ? this.tim2.ccmr1 : this.tim2.ccmr2, shift: (i & 1) * 8 };
+  };
+
+  /* CCMR / CCER 变化后刷新派生缓存，并检查是否落在未建模的模式上 */
+  STM32F103.prototype.tim2Refresh = function () {
+    var t = this.tim2;
+    var bad = [];
+    for (var i = 0; i < 4; i++) {
+      var f = this.tim2Field(i);
+      t.ccs[i] = (f.word >>> f.shift) & 3;
+      t.ocm[i] = (f.word >>> (f.shift + 4)) & 7;
+      t.ope[i] = ((f.word >>> (f.shift + 3)) & 1) === 1;
+      t.pol[i] = (t.ccer >>> (i * 4 + 1)) & 1;
+      t.cce[i] = (t.ccer >>> (i * 4)) & 1;
+      if (t.ccs[i] !== 0) bad.push('CH' + (i + 1) + ' 输入捕获');
+    }
+    if (t.cr1 & 0x10) bad.push('向下计数');
+    if ((t.cr1 >>> 5) & 3) bad.push('中央对齐');
+    if (t.smcr & 7) bad.push('从模式');
+    t.unsupported = bad.length > 0;
+    if (bad.length) this.tim2Fault('TIM2 尚未建模：' + bad.join('、'));
+  };
+
+  STM32F103.prototype.readTim2 = function (off) {
+    if (!this.tim2On()) return 0;
+    var t = this.tim2;
+    switch (off) {
+      case 0x00: return t.cr1 >>> 0;
+      case 0x04: return t.cr2 >>> 0;
+      case 0x08: return t.smcr >>> 0;
+      case 0x0C: return t.dier >>> 0;
+      case 0x10: return t.sr >>> 0;
+      case 0x14: return 0;                      /* EGR 只写 */
+      case 0x18: return t.ccmr1 >>> 0;
+      case 0x1C: return t.ccmr2 >>> 0;
+      case 0x20: return t.ccer >>> 0;
+      case 0x24: return t.cnt & 0xFFFF;
+      case 0x28: return t.psc & 0xFFFF;
+      case 0x2C: return t.arr & 0xFFFF;
+      case 0x30: return 0;                      /* RCR：通用定时器没有 */
+      case 0x34: case 0x38: case 0x3C: case 0x40:
+        return t.ccr[(off - 0x34) / 4] & 0xFFFF;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeTim2 = function (off, value) {
+    if (!this.tim2On()) return;
+    var t = this.tim2;
+    switch (off) {
+      case 0x00:
+        t.cr1 = value & 0x03FF;
+        this.tim2Refresh();
+        this.tim2Drive();
+        return;
+      case 0x04: t.cr2 = value & 0xFFFF; return;
+      case 0x08:
+        t.smcr = value & 0xFFFF;
+        this.tim2Refresh();
+        return;
+      case 0x0C: t.dier = value & 0x7FFF; return;
+      case 0x10: t.sr = t.sr & (value & 0x1FFF); return;   /* 写 0 清除 */
+      case 0x14: this.tim2Egr(value & 0x7F); return;
+      case 0x18: case 0x1C:
+        if (off === 0x18) t.ccmr1 = value & 0xFFFF; else t.ccmr2 = value & 0xFFFF;
+        this.tim2Refresh();
+        this.tim2Drive();
+        return;
+      case 0x20:
+        t.ccer = value & 0x3333;
+        this.tim2Refresh();
+        this.tim2Drive();
+        return;
+      case 0x24:
+        t.cnt = value & 0xFFFF;
+        this.tim2Drive();
+        return;
+      case 0x28: t.psc = value & 0xFFFF; return;          /* 影子，下个更新生效 */
+      case 0x2C:
+        t.arr = value & 0xFFFF;
+        if (!(t.cr1 & 0x80)) t.arrAct = t.arr;            /* ARPE=0 立即生效 */
+        return;
+      case 0x34: case 0x38: case 0x3C: case 0x40: {
+        var i = (off - 0x34) / 4;
+        t.ccr[i] = value & 0xFFFF;
+        if (!t.ope[i]) t.ccrAct[i] = t.ccr[i];             /* OCxPE=0 立即生效 */
+        this.tim2Drive();
+        return;
+      }
+      default: return;
+    }
+  };
+
+  STM32F103.prototype.tim2LoadShadows = function () {
+    var t = this.tim2;
+    t.pscAct = t.psc;
+    if (t.cr1 & 0x80) t.arrAct = t.arr;
+    for (var i = 0; i < 4; i++) if (t.ope[i]) t.ccrAct[i] = t.ccr[i];
+  };
+
+  STM32F103.prototype.tim2Egr = function (value) {
+    var t = this.tim2;
+    if (value & 1) {                                   /* UG：强制更新 */
+      t.cnt = 0;
+      t.pscCnt = 0;
+      this.tim2LoadShadows();
+      t.sr |= 1;
+      if (t.dier & 1) this.pendingTim2 = true;
+    }
+    for (var i = 0; i < 4; i++) {
+      if (value & (2 << i)) {                          /* CCxG */
+        t.sr |= 2 << i;
+        if (t.dier & (2 << i)) this.pendingTim2 = true;
+      }
+    }
+    if (value & 0x40) {                                /* TG */
+      t.sr |= 0x40;
+      if (t.dier & 0x40) this.pendingTim2 = true;
+    }
+    this.tim2Drive();
+  };
+
+  /* 计数溢出产生的更新事件 */
+  STM32F103.prototype.tim2Update = function () {
+    var t = this.tim2;
+    t.updates++;
+    if (t.cr1 & 0x02) return;                          /* UDIS：屏蔽更新事件 */
+    this.tim2LoadShadows();
+    t.sr |= 1;
+    if (t.dier & 1) this.pendingTim2 = true;
+  };
+
+  STM32F103.prototype.tim2Active = function (i) { return this.tim2.pol[i] ? 0 : 1; };
+  STM32F103.prototype.tim2Inact = function (i) { return this.tim2.pol[i] ? 1 : 0; };
+
+  STM32F103.prototype.tim2Pins = function () {
+    var remap = (this.afio.mapr >>> 8) & 3;
+    return TIM2_REMAP_PINS[remap] || TIM2_REMAP_PINS[0];
+  };
+
+  /* 把通道电平落到引脚；只有 CCxE=1 且引脚配成复用推挽才真正驱动 */
+  STM32F103.prototype.tim2Output = function (i, level) {
+    var p = this.tim2Pins()[i];
+    var w = this.board.pwm[i];
+    w.port = p[0];
+    w.pin = p[1];
+    var bit = 1 << p[1];
+    var on = this.tim2.cce[i] === 1 && this.gpioClockOn(p[0]) && this.isAfOutput(p[0], p[1]);
+    if (!on) {
+      if (w.driven) {
+        this.afMask[p[0]] &= ~bit;
+        this.afLevel[p[0]] &= ~bit;
+        this.updateLed();
+      }
+      w.driven = false;
+      return;
+    }
+    w.driven = true;
+    this.afMask[p[0]] |= bit;
+    if (level) this.afLevel[p[0]] |= bit; else this.afLevel[p[0]] &= ~bit;
+    if (w.level !== level) {
+      w.level = level;
+      w.edges.push({ t: this.tickTime === null ? this.cycles : this.tickTime, v: level });
+      if (w.edges.length > 512) {
+        w.base = w.edges[0].v;
+        w.edges.shift();
+      }
+    }
+    this.updateLed();
+  };
+
+  /* 寄存器写入后重算连续型输出模式（强制电平、PWM）的电平 */
+  STM32F103.prototype.tim2Drive = function () {
+    var t = this.tim2;
+    for (var i = 0; i < 4; i++) {
+      if (t.ccs[i] !== 0) continue;
+      var mode = t.ocm[i];
+      var level = t.level[i];
+      if (mode === 4) level = this.tim2Inact(i);
+      else if (mode === 5) level = this.tim2Active(i);
+      else if (mode === 6) level = t.cnt < t.ccrAct[i] ? this.tim2Active(i) : this.tim2Inact(i);
+      else if (mode === 7) level = t.cnt < t.ccrAct[i] ? this.tim2Inact(i) : this.tim2Active(i);
+      t.level[i] = level;
+      this.tim2Output(i, level);
+    }
+  };
+
+  /* 推进一个 TIM2 时钟节拍 */
+  STM32F103.prototype.stepTim2 = function () {
+    var t = this.tim2;
+    if (t.pscCnt < t.pscAct) { t.pscCnt++; return; }
+    t.pscCnt = 0;
+    t.cnt++;
+    if (t.cnt > t.arrAct) {
+      t.cnt = 0;
+      this.tim2Update();
+    }
+    var cnt = t.cnt;
+    for (var i = 0; i < 4; i++) {
+      if (t.ccs[i] !== 0) continue;
+      var mode = t.ocm[i];
+      var ccr = t.ccrAct[i];
+      var match = cnt === ccr;
+      if (match) {
+        t.sr |= 2 << i;
+        if (t.dier & (2 << i)) this.pendingTim2 = true;
+      }
+      var level = t.level[i];
+      if (mode === 6) level = cnt < ccr ? this.tim2Active(i) : this.tim2Inact(i);
+      else if (mode === 7) level = cnt < ccr ? this.tim2Inact(i) : this.tim2Active(i);
+      else if (match && mode === 1) level = this.tim2Active(i);
+      else if (match && mode === 2) level = this.tim2Inact(i);
+      else if (match && mode === 3) level = level ? 0 : 1;
+      else if (mode === 4) level = this.tim2Inact(i);
+      else if (mode === 5) level = this.tim2Active(i);
+      if (level !== t.level[i]) {
+        t.level[i] = level;
+        this.tim2Output(i, level);
+      }
+    }
+  };
+
+  STM32F103.prototype.tickTim2 = function (cycles) {
+    if (!this.tim2Running()) return;
+    var hclk = this.hclk();
+    if (!hclk) return;
+    this.tim2Fraction += cycles * this.tim2Clock() / hclk;
+    var ticks = Math.floor(this.tim2Fraction);
+    this.tim2Fraction -= ticks;
+    if (!ticks) return;
+    /* advance() 可能一次推进很多周期，边沿要落在各自的节拍上，
+       否则波形会塌成一条竖线 */
+    var start = this.cycles - cycles;
+    var per = cycles / ticks;
+    for (var i = 0; i < ticks; i++) {
+      this.tickTime = start + (i + 1) * per;
+      this.stepTim2();
+    }
+    this.tickTime = null;
   };
 
   /* ---------- NVIC / SCB ---------- */
@@ -496,14 +871,21 @@
         }
       }
     }
+    this.tickTim2(cycles);
     this.checkInterrupt();
   };
 
   STM32F103.prototype.checkInterrupt = function () {
     if (this.inHandler) return;
+    /* 未建模优先级仲裁：异常号小者优先（SysTick 15 先于 TIM2 44） */
     if (this.pendingSysTick && (this.systick.ctrl & 2)) {
       this.pendingSysTick = false;
       this.enterException(15);
+      return;
+    }
+    if (this.pendingTim2 && (this.tim2.dier & 0x1F) && (this.nvic.iser & (1 << TIM2_IRQN))) {
+      this.pendingTim2 = false;
+      this.enterException(TIM2_EXCEPTION);
     }
   };
 
@@ -542,6 +924,9 @@
     RCC_BASE: RCC_BASE,
     GPIO_BASE: GPIO_BASE,
     USART1_BASE: USART1_BASE,
+    TIM2_BASE: TIM2_BASE,
+    TIM2_IRQN: TIM2_IRQN,
+    TIM2_EXCEPTION: TIM2_EXCEPTION,
     SYSTICK_BASE: SYSTICK_BASE,
     HSE_HZ: HSE_HZ,
     HSI_HZ: HSI_HZ

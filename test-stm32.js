@@ -220,15 +220,220 @@ function withVectors(reset, handler15) {
   ok(per > 71000 && per < 74000, 'SysTick 相邻中断间隔约 72000 周期（1 ms），实测 ' + per);
   s.run(1000);
   ok(s.inHandler === false, 'SysTick 示例中断返回线程模式');
+
+  const pw = demo.buildPwm();
+  const w = new STM32F103();
+  w.load(pw.flash);
+  w.run(200000);
+  ok(w.cpu.error === null, 'PWM 示例固件执行无错误');
+  ok(w.tim2Freq() === 1000, 'PWM 示例 TIM2 频率 1 kHz，实测 ' + w.tim2Freq());
+  ok(near(w.tim2Duty(1), 0.25, 1e-9) && near(w.tim2Duty(2), 0.5, 1e-9) &&
+    near(w.tim2Duty(3), 0.75, 1e-9), 'PWM 示例 PA1/PA2/PA3 占空比 25% / 50% / 75%');
+  ok(w.board.pwm[1].driven && w.board.pwm[2].driven && w.board.pwm[3].driven,
+    'PWM 示例三路都真正驱动引脚');
+  ok(w.board.pwm[1].edges.length >= 6, 'PWM 示例记录到波形边沿，共 ' + w.board.pwm[1].edges.length + ' 个');
+  const upd = w.cpu.read32(0x20000000);
+  ok(upd >= 3, 'PWM 示例更新中断累计 ' + upd + ' 次');
+  ok(w.inHandler === false, 'PWM 示例中断返回线程模式');
+  ok(w.board.faults.length === 0, 'PWM 示例没有未建模模式告警');
+}
+
+/* ---------- TIM2（M2） ---------- */
+{
+  const T = 0x40000000;
+  const st = new STM32F103();
+
+  /* 时钟门控：APB1ENR.TIM2EN 未置位时寄存器不可访问 */
+  st.write32(T + 0x28, 71);
+  ok(st.read32(T + 0x28) === 0, 'TIM2 时钟未开时写 PSC 被丢弃、读回 0');
+
+  /* 72 MHz、APB1 二分频 → TIM2CLK = 2 × 36 MHz */
+  st.write32(0x40021000, 0x01010000);
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+  st.write32(0x4002101C, 1);                        /* TIM2EN */
+  ok(st.tim2Clock() === 72000000, 'APB1 二分频时 TIM2CLK 为 72 MHz，实测 ' + st.tim2Clock());
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | 2); /* APB1 不分频 */
+  ok(st.tim2Clock() === 72000000, 'APB1 不分频时 TIM2CLK 等于 PCLK1 72 MHz');
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+
+  /* 计数与更新事件：PSC=71、ARR=999 → 1 kHz，周期 72000 个 HCLK 周期 */
+  st.write32(T + 0x28, 71);
+  st.write32(T + 0x2C, 999);
+  ok(st.read32(T + 0x28) === 71 && st.read32(T + 0x2C) === 999, 'PSC / ARR 读回写入值');
+  ok(st.tim2Freq() === 0, 'CEN 未置位时频率为 0');
+  st.write32(T + 0x14, 1);                          /* UG：装载影子 */
+  ok((st.read32(T + 0x10) & 1) === 1, 'UG 置起 UIF');
+  st.write32(T + 0x10, 0);                          /* 写 0 清除 */
+  ok((st.read32(T + 0x10) & 1) === 0, 'SR 写 0 清除 UIF');
+  st.write32(T + 0x00, 0x0081);                      /* CEN | ARPE */
+  ok(st.tim2Freq() === 1000, 'PSC=71、ARR=999 时频率 1 kHz，实测 ' + st.tim2Freq());
+  ok(st.tim2PeriodCycles() === 72000, '一个周期折合 72000 个 HCLK 周期');
+
+  const before = st.tim2.updates;
+  st.advance(71999);
+  ok(st.tim2.updates === before, '差一个周期时还没溢出');
+  st.advance(2);
+  ok(st.tim2.updates === before + 1, '满 72000 周期产生一次更新事件');
+  ok((st.read32(T + 0x10) & 1) === 1, '溢出后 UIF 置位');
+
+  /* 影子寄存器：ARPE=1 时改 ARR 要等下一个更新事件 */
+  st.write32(T + 0x2C, 1999);
+  ok(st.tim2.arrAct === 999, 'ARPE=1 时新 ARR 先进影子，计数仍按旧值');
+  st.write32(T + 0x14, 1);
+  ok(st.tim2.arrAct === 1999, 'UG 之后新 ARR 生效');
+  st.write32(T + 0x00, 0x0000);                      /* 停表 */
+  st.write32(T + 0x2C, 999);
+  ok(st.tim2.arrAct === 999, 'ARPE=0 时写 ARR 立即生效');
+
+  /* 未建模模式：向下计数必须停表并记账，不能静默算错 */
+  st.write32(T + 0x00, 0x0011);                      /* CEN | DIR */
+  ok(st.tim2.unsupported === true, 'DIR=1 被标记为未建模');
+  ok(st.tim2Running() === false, '未建模模式下定时器停表');
+  ok(st.board.faults.some(f => f.indexOf('向下计数') >= 0), '未建模模式记入 faults');
+  st.write32(T + 0x00, 0x0000);
+  ok(st.tim2.unsupported === false, '清掉 DIR 后恢复可运行');
+}
+
+/* ---------- TIM2 PWM 输出与引脚 ---------- */
+{
+  const T = 0x40000000;
+  const st = new STM32F103();
+  st.write32(0x40021000, 0x01010000);
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+  st.write32(0x40021018, 1 << 2);                    /* IOPAEN */
+  st.write32(0x4002101C, 1);                         /* TIM2EN */
+  st.write32(0x40010800, 0x4444BBB8);                /* PA0 上拉输入，PA1~PA3 复用推挽 */
+  st.write32(T + 0x28, 71);
+  st.write32(T + 0x2C, 999);
+  st.write32(T + 0x38, 250);                         /* CCR2 */
+  st.write32(T + 0x3C, 500);                         /* CCR3 */
+  st.write32(T + 0x40, 750);                         /* CCR4 */
+  st.write32(T + 0x18, 0x6800);
+  st.write32(T + 0x1C, 0x6868);
+  st.write32(T + 0x20, 0x1110);                      /* CC2E / CC3E / CC4E */
+  st.write32(T + 0x14, 1);
+  st.write32(T + 0x00, 0x0081);
+
+  /* 跑满 5 个周期，量 PA1 的高电平占比 */
+  for (let i = 0; i < 5; i++) st.advance(72000);
+  const w1 = st.board.pwm[1];
+  ok(w1.driven === true, 'CC2E=1 且 PA1 为复用推挽时通道真正驱动引脚');
+  const high = st.tim2Duty(1);
+  ok(near(high, 0.25, 1e-9), 'PWM1、CCR2=250/ARR=999 时 PA1 高电平占比 25%，实测 ' + high);
+  ok(near(st.tim2Duty(2), 0.5, 1e-9), 'PA2 占空比 50%');
+  ok(near(st.tim2Duty(3), 0.75, 1e-9), 'PA3 占空比 75%');
+  ok(st.tim2Duty(0) === -1, 'CH1 未配 PWM 时占空比为 -1');
+
+  /* 边沿记录：一个周期内应当出现「上升 + 下降」各一次 */
+  ok(w1.edges.length >= 8, '边沿记录足够画出波形，共 ' + w1.edges.length + ' 个');
+  let pair = -1;
+  for (let i = w1.edges.length - 2; i >= 0; i--) {
+    if (w1.edges[i].v === 1 && w1.edges[i + 1].v === 0) { pair = i; break; }
+  }
+  ok(pair >= 0, '边沿里能取到「上升后下降」的一组');
+  const span = pair >= 0 ? w1.edges[pair + 1].t - w1.edges[pair].t : -1;
+  ok(Math.abs(span - 18000) <= 72, '高电平宽度约 18000 周期（25%），实测 ' + span);
+  const period = pair >= 2 ? w1.edges[pair].t - w1.edges[pair - 2].t : -1;
+  ok(Math.abs(period - 72000) <= 144, '相邻两个上升沿相隔 72000 周期，实测 ' + period);
+
+  /* IDR 反映外设驱动的电平，ODR 不参与 */
+  const idr = st.read32(0x40010808);
+  ok(((idr >>> 1) & 1) === w1.level, 'GPIOA_IDR 的 PA1 跟随定时器输出');
+  st.write32(0x4001080C, 0x0002);                     /* ODR 置 PA1 */
+  ok(((st.read32(0x40010808) >>> 1) & 1) === w1.level, '写 ODR 不影响复用输出引脚');
+
+  /* 极性：CC2P（CCER bit5）=1 反相 */
+  st.write32(T + 0x20, 0x1130);
+  ok(near(st.tim2Duty(1), 0.75, 1e-9), 'CC2P=1 后 PA1 高电平占比变成 75%');
+
+  /* PWM2 模式与 PWM1 反相 */
+  st.write32(T + 0x20, 0x1110);
+  st.write32(T + 0x18, 0x7800);                      /* OC2M=PWM2 */
+  ok(near(st.tim2Duty(1), 0.75, 1e-9), 'OC2M=PWM2 时 PA1 高电平占比为 75%');
+  st.write32(T + 0x18, 0x6800);
+
+  /* CCxIF 在匹配时置位 */
+  st.write32(T + 0x10, 0);                           /* 清标志 */
+  st.advance(72000);
+  ok((st.read32(T + 0x10) & 0x0E) === 0x0E, '一个周期内 CC2IF/CC3IF/CC4IF 都被匹配置位');
+
+  /* 关掉 CC2E 后引脚不再被驱动 */
+  st.write32(T + 0x20, 0x1100);
+  ok(st.board.pwm[1].driven === false, 'CC2E=0 后 PA1 不再由定时器驱动');
+  ok((st.afMask.A & 2) === 0, '复用驱动掩码同步清掉');
+
+  /* 引脚没配成复用输出时，定时器照跑但不驱动引脚 */
+  const st2 = new STM32F103();
+  st2.write32(0x40021000, 0x01010000);
+  st2.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+  st2.write32(0x40021018, 1 << 2);
+  st2.write32(0x4002101C, 1);
+  st2.write32(T + 0x28, 71);
+  st2.write32(T + 0x2C, 999);
+  st2.write32(T + 0x38, 250);
+  st2.write32(T + 0x18, 0x6800);
+  st2.write32(T + 0x20, 0x0010);
+  st2.write32(T + 0x14, 1);
+  st2.write32(T + 0x00, 0x0081);
+  st2.advance(72000 * 2);
+  ok(st2.tim2.updates === 2, '引脚未配复用时定时器仍按周期计数');
+  ok(st2.board.pwm[1].driven === false, '引脚未配复用输出时通道不驱动引脚');
+
+  /* 重映射：部分重映射后 CH2 落到 PB3 */
+  st.write32(0x40010004, 1 << 8);
+  st.advance(72000);
+  ok(st.board.pwm[1].port === 'B' && st.board.pwm[1].pin === 3, 'TIM2 部分重映射后 CH2 走 PB3');
+  ok(st.board.pwm[1].driven === false, 'PB3 未配复用输出，CH2 不驱动');
+  st.write32(0x40010004, 2 << 8);
+  st.advance(72);
+  ok(st.board.pwm[3].port === 'B' && st.board.pwm[3].pin === 11, '完全重映射后 CH4 走 PB11');
+}
+
+/* ---------- TIM2 更新中断 ---------- */
+{
+  const st = new STM32F103();
+  st.write32(0x40021000, 0x01010000);
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+  st.write32(0x4002101C, 1);
+  st.write32(0x40000028, 71);
+  st.write32(0x4000002C, 999);
+  st.write32(0x40000014, 1);
+  st.write32(0x4000000C, 1);                         /* UIE */
+  st.write32(0x40000000, 0x0081);
+  st.advance(72000 * 3);
+  ok(st.interrupts === 0, 'NVIC 未使能时不进中断');
+  ok(st.pendingTim2 === true, '更新中断处于挂起状态');
+  ok(st.board.faults.length === 0, '没有异常记录');
+
+  /* 装一段只做 BX LR 的处理函数，验证向量 44 的进出 */
+  const buf = blank();
+  putWord(buf, FLASH_BASE, 0x20005000);
+  putWord(buf, FLASH_BASE + 4, 0x08000201);
+  putWord(buf, FLASH_BASE + 44 * 4, 0x08000201);
+  putCode(buf, 0x08000200, [0x4770]);                /* BX LR */
+  st.load(buf);
+  st.write32(0x40021000, 0x01010000);
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+  st.write32(0x4002101C, 1);
+  st.write32(0x40000028, 71);
+  st.write32(0x4000002C, 999);
+  st.write32(0x40000014, 1);
+  st.write32(0x4000000C, 1);
+  st.write32(0x40000000, 0x0081);
+  st.write32(0xE000E100, 1 << 28);                   /* NVIC ISER：TIM2_IRQn */
+  st.advance(72000);
+  ok(st.interrupts === 1, 'NVIC 使能后进入 TIM2 中断（异常 44）');
+  ok(st.activeException === 44, '当前异常号是 44');
+  ok(st.inHandler === true, '处于处理模式');
 }
 
 /* ---------- 总线边界 ---------- */
 {
   const st = new STM32F103();
   let threw = null;
-  try { st.read32(0x40000000); } catch (e) { threw = e; }
-  ok(threw instanceof ArmError, '访问未建模的 TIM2 抛 ArmError');
-  ok(threw && threw.addr === 0x40000000, '错误里带外设地址');
+  try { st.read32(0x40000400); } catch (e) { threw = e; }
+  ok(threw instanceof ArmError, '访问未建模的 TIM3 抛 ArmError');
+  ok(threw && threw.addr === 0x40000400, '错误里带外设地址');
 
   let flashThrew = null;
   try { st.cpu.write32(FLASH_BASE, 0); } catch (e) { flashThrew = e; }
