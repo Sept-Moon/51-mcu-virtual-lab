@@ -289,7 +289,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `test-diagnostics.js` | 编译诊断的 did-you-mean、静态提醒与误报防护 | 22 项 |
 | `test-persistence.js` | 空白启动、工程存档、启动恢复、分享工程与文件夹结构持久化、工程芯片号 | 15 项 |
 | `tools/check-chip-ui.js` | 真实浏览器切芯验收：自绘深色下拉、弹窗宽度、取消回退、复制源码、快照、刷新持久化、功能板/引脚板丝印同步、390px 窄屏不裁切 | `npm run test:chip-ui` |
-| `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收（77 项）：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、通道 15 锁死滑杆并显示 1101、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8、SPI 第 4 组引脚与 2.7 µs 时序、串口2 的 T2 波特率与收发、串口条按 `P_SW1.B7:B6` 显示 UART1 四组引脚、工程菜单 I2C 示例（卡片读数 + 串口 `I2C:5A`）、增强型 PWM 示例（周期 4095 / 2930 Hz / 62.5% / 75.0% / P1.4 / P6.5）、互补死区预设（PWM2/3、0.5 µs→6 计数、两路 49.9%）、390 宽不溢出 | `npm run test:chip8-ui` |
+| `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收（79 项）：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、通道 15 锁死滑杆并显示 1101、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8、SPI 第 4 组引脚与 2.7 µs 时序、串口2 的 T2 波特率与收发、串口条按 `P_SW1.B7:B6` 显示 UART1 四组引脚、工程菜单 I2C 示例（卡片读数 + 串口 `I2C:5A`）、增强型 PWM 示例（周期 4095 / 2930 Hz / 62.5% / 75.0% / P1.4 / P6.5）、互补死区预设（PWM2/3、0.5 µs→6 计数、两路 49.9%、波形两路矩形与两段死区）、390 宽不溢出 | `npm run test:chip8-ui` |
 | `tools/check-uart2-spi-ui.js` | 真实浏览器 STC15 UART2/SPI 验收：卡片展开、UART2 发送/回显/引脚/波特率、SPI Flash ID/读写/回环/擦除/首字节、三组引脚与无效组合、切回 89C52 收起 | `npm run test:uart2-spi` |
 | `tools/check-ccp-ui.js` | 真实浏览器 STC15 CCP 验收：捕获模式与 16 位读数、`ECOM+MAT` 比较、`CCF` 状态、`P_SW1=01` 两卡同步、`11` 无效、390px 窄屏不溢出 | `npm run test:ccp-ui` |
 | `tools/check-stc15-batch3-ui.js` | 真实浏览器 STC15 第三批验收：7 位 PWM 占空比与位数、16 位软件 PWM 周期/频率、T0CLKO/SysClkO 频率、UART2 9 位帧回显、SPI 从机/CPOL/CPHA、390px 窄屏不溢出 | `npm run test:batch3` |

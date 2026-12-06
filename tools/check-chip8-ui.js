@@ -441,6 +441,19 @@ async function chooseChip(page, chipId) {
       '互补两路占空比相等（49.9%）：' + comp.v2 + ' / ' + comp.v3);
     ok(comp.p2 === 'P2.2' && comp.p3 === 'P2.3',
       '互补仍在默认引脚：' + comp.p2 + ' / ' + comp.p3);
+    const scope = await page.evaluate(() => {
+      const el = document.getElementById('epwm-scope');
+      return {
+        hidden: el.hidden,
+        svg: !!el.querySelector('svg'),
+        hi: el.querySelectorAll('rect.hi1, rect.hi2').length,
+        gap: el.querySelectorAll('rect.gap').length,
+        width: el.getBoundingClientRect().width
+      };
+    });
+    ok(!scope.hidden && scope.svg && scope.hi >= 2,
+      '互补波形画出来：两路矩形共 ' + scope.hi + ' 个');
+    ok(scope.gap === 2, '波形标出两段死区：' + scope.gap + ' 段');
 
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });

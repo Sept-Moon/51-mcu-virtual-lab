@@ -948,6 +948,75 @@
     if (sw && sw.checked !== s.on) sw.checked = s.on;
     renderDevices();
   }
+  /* 把一个通道在一个周期内的高电平段拆出来：[起点, 终点) 的计数区间 */
+  function epwmHighSegs(ch, n) {
+    var init = (ch.cr & 0x40) ? 1 : 0;
+    var t1 = ch.t1 & 0x7FFF, t2 = ch.t2 & 0x7FFF;
+    var ev = [], segs = [], cur = init, pos = 0, i;
+    if (t2 !== t1 && t2 < n) ev.push({ k: t2, lv: 1 });
+    if (t1 < n) ev.push({ k: t1, lv: 0 });
+    ev.sort(function (a, b) { return a.k - b.k; });
+    for (i = 0; i < ev.length; i++) {
+      if (ev[i].k < pos) continue;
+      if (ev[i].k > pos) {
+        if (cur) segs.push([pos, ev[i].k]);
+        pos = ev[i].k;
+      }
+      cur = ev[i].lv;
+    }
+    if (cur && pos < n) segs.push([pos, n]);
+    return segs;
+  }
+  /* 互补两路波形：两条泳道 + 红色死区带；宽度变了才重画 */
+  function renderEpwmScope(el, inf, base) {
+    if (!el) return;
+    var a = inf && inf.ch ? inf.ch[base] : null;
+    var b = inf && inf.ch ? inf.ch[base + 1] : null;
+    if (!a || !b) {
+      el.hidden = true;
+      el.dataset.sig = '';
+      return;
+    }
+    var n = inf.period + 1;
+    var w = Math.max(150, Math.round(el.clientWidth || 260));
+    var sig = [base, w, n, a.t1, a.t2, a.cr, b.t1, b.t2, b.cr].join(',');
+    if (el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      var left = 26, span = w - left - 2;
+      var px = function (v) { return left + (v / n) * span; };
+      var segA = epwmHighSegs(a, n), segB = epwmHighSegs(b, n);
+      var s = '<svg viewBox="0 0 ' + w + ' 46" width="100%" height="46" role="img"'
+        + ' aria-label="互补两路波形与死区">';
+      s += '<text class="lbl" x="2" y="14">PWM' + base + '</text>';
+      s += '<text class="lbl" x="2" y="34">PWM' + (base + 1) + '</text>';
+      /* 死区只有几个计数，换算成像素不足 1px，按 2px 兜底画出来，位置仍以真实换向沿居中 */
+      function gapBand(x0, x1) {
+        var xa = px(x0), xb = px(x1);
+        var bw = Math.max(2, xb - xa);
+        var bx = Math.min(Math.max((xa + xb) / 2 - bw / 2, left), left + span - bw);
+        return '<rect class="gap" x="' + bx.toFixed(1) + '" y="2" width="' + bw.toFixed(1)
+          + '" height="40" rx="1"/>';
+      }
+      if (segA.length && segB.length) {
+        s += gapBand(segA[0][1], segB[0][0]);
+        s += gapBand(segB[segB.length - 1][1], n);
+      }
+      /* 每条泳道先铺 1px 低电平基线，高电平块立在基线上，空白处才读得出是 0 */
+      function lane(segs, y, cls) {
+        var out = '<rect class="base" x="' + left + '" y="' + (y + 8) + '" width="' + span
+          + '" height="1"/>';
+        segs.forEach(function (sg) {
+          out += '<rect class="' + cls + '" x="' + px(sg[0]) + '" y="' + y + '" width="'
+            + Math.max(0.6, px(sg[1]) - px(sg[0])) + '" height="8"/>';
+        });
+        return out;
+      }
+      s += lane(segA, 6, 'hi1') + lane(segB, 26, 'hi2');
+      s += '</svg>';
+      el.innerHTML = s;
+    }
+    el.hidden = false;
+  }
   function renderDevices() {
     function fmtHz(hz) {
       if (!(hz > 0) || !isFinite(hz)) return '—';
@@ -1243,6 +1312,15 @@
                 ? '选一组通道，按当前 PWM 时钟算双沿死区'
                 : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
                   + cpv.high + '/' + (cpv.period + 1));
+            }
+            var escope = $('epwm-scope');
+            if (escope) {
+              if (cpv && ew) {
+                renderEpwmScope(escope, ew, cpv.base);
+              } else {
+                escope.hidden = true;
+                escope.dataset.sig = '';
+              }
             }
           }
         }
