@@ -4195,6 +4195,72 @@
     if (high < 1) return { ok: false, reason: '死区太大，一个周期放不下两段死区' };
     return { ok: true, dt: dt, high: high, period: period, hz: hz };
   };
+  /* 高电平窗口 [a, a+w) 写成 T1/T2：跨零的窗口改用「低窗口」写法，避免一个窗口要两个翻转点 */
+  VM.prototype.pwmSetWindow = function (n, a, w, N) {
+    var ch = this.pwm.ch[n];
+    a = ((a % N) + N) % N;
+    ch.cr = (ch.cr & 0x1F) | 0x80;
+    ch.hld = 0;
+    if (w >= N) {
+      ch.cr |= 0x40;
+      ch.t2 = 0;
+      ch.t1 = N - 1;
+      ch.level = 1;
+      return;
+    }
+    var b = a + w;
+    if (a === 0) {
+      ch.cr |= 0x40;            /* CnINI=1：窗口从 0 开始，T1 落、T2 抬 */
+      ch.t1 = w;
+      ch.t2 = 0;
+    } else if (b < N) {
+      ch.t2 = a;                /* 窗口在中间：先抬后落 */
+      ch.t1 = b;
+    } else if (b === N) {
+      ch.cr |= 0x40;            /* 窗口顶到周期末：0 点落，a 点抬 */
+      ch.t1 = 0;
+      ch.t2 = a;
+    } else {
+      ch.cr |= 0x40;            /* 跨零：0 点高，b 点落，a 点抬 */
+      ch.t1 = b - N;
+      ch.t2 = a;
+    }
+    ch.level = this.pwmWindowLevel(a, w, N, this.pwm.counter);
+  };
+  VM.prototype.pwmWindowLevel = function (a, w, N, counter) {
+    if (w >= N) return 1;
+    var rel = ((counter - a) % N + N) % N;
+    return rel < w ? 1 : 0;
+  };
+  /* 三相预设：PWM0/1、2/3、4/5 三组互补，三组高边相位差 120°，死区按当前 PWM 时钟换算。
+     写完按当前计数把引脚电平摆正，运行中应用也不会闪一下。 */
+  VM.prototype.pwmApplyThreePhase = function (deadUs) {
+    var p = this.pwm, i, s, phases = [], N, dt, high, trailW, plan;
+    if (!p) return { ok: false, reason: '当前型号没有增强型 PWM' };
+    plan = this.pwmComplementaryPlan(deadUs);
+    if (!plan.ok) return plan;
+    N = plan.period + 1;
+    dt = plan.dt;
+    high = plan.high;
+    trailW = N - 2 * dt - high;
+    for (i = 0; i < 3; i++) {
+      s = Math.round(i * N / 3) % N;
+      phases.push(s);
+      this.pwmSetWindow(i * 2, s, high, N);
+      this.pwmSetWindow(i * 2 + 1, s + high + dt, trailW, N);
+    }
+    if (p.enabled) {
+      for (i = 0; i < 6; i++) this.pwmDrive(i);
+    }
+    p.comp = {
+      base: 0, dt: dt, high: high, period: plan.period, hz: plan.hz,
+      deadUs: deadUs > 0 ? deadUs : 0, mode: 'three', phases: phases
+    };
+    return {
+      ok: true, mode: 'three', dt: dt, high: high, period: plan.period, hz: plan.hz,
+      phases: phases, leadT1: p.ch[0].t1, trailT2: p.ch[1].t2, trailT1: p.ch[1].t1
+    };
+  };
   VM.prototype.pwmHighCount = function (ch, period) {
     var init = (ch.cr & 0x40) ? 1 : 0;
     var t1 = ch.t1 & 0x7FFF, t2 = ch.t2 & 0x7FFF;

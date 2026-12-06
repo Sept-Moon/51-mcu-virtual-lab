@@ -474,6 +474,31 @@ async function chooseChip(page, chipId) {
     ok(allComp.labels.join(',') === 'PWM0,PWM1',
       '四组的波形带固定看第一组：' + allComp.labels.join(','));
 
+    // 三相预设：三组各差 120°，波形带换成 PWM0/2/4 三条高边
+    await page.evaluate(() => {
+      document.getElementById('epwm-pair').value = 'three';
+      document.getElementById('epwm-dead').value = '0.5';
+      document.getElementById('epwm-apply').click();
+    });
+    await sleep(600);
+    const threePh = await page.evaluate(() => {
+      const el = document.getElementById('epwm-scope');
+      return {
+        note: document.getElementById('epwm-comp').textContent,
+        vals: [0, 1, 2, 3, 4, 5].map(i => document.getElementById('epwm-v' + i).textContent),
+        labels: Array.from(el.querySelectorAll('text')).map(t => t.textContent),
+        lanes: el.querySelectorAll('rect.hi1, rect.hi2, rect.hi3').length,
+        gaps: el.querySelectorAll('rect.gap').length
+      };
+    });
+    ok(/三相/.test(threePh.note) && /相位 0\/1365\/2731/.test(threePh.note),
+      '三相预设：结果行标出三组相位：' + threePh.note);
+    ok(threePh.vals.every(v => v === '49.9%'),
+      '三相六路占空比一致：' + threePh.vals.join(' / '));
+    ok(threePh.labels.join(',') === 'PWM0,PWM2,PWM4' && threePh.lanes >= 3 && threePh.gaps === 6,
+      '三相波形：三条高边、六段死区（' + threePh.labels.join(',') + ' / '
+        + threePh.lanes + ' / ' + threePh.gaps + '）');
+
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);

@@ -205,7 +205,7 @@ npm run test:desktop
 ├── build.py              # 把 src/ 拼成两个 HTML
 ├── test.js               # 虚拟机与硬件模型回归（138 条）
 ├── test-chip.js          # 第二颗芯片 STC15 定时器/中断/UART1 FE/UART2/SPI/CCP/时钟回归（156 条）
-├── test-chip8.js         # 第四颗芯片 STC8A8K64S4A12 核表/GPIO/定时器/UART1/ADC/PCA/SPI/UART2/硬件 I2C/增强型 PWM/导出回归（214 条）
+├── test-chip8.js         # 第四颗芯片 STC8A8K64S4A12 核表/GPIO/定时器/UART1/ADC/PCA/SPI/UART2/硬件 I2C/增强型 PWM/导出回归（217 条）
 ├── test-c51-toolchain.js # 本机编译器通道：找安装位置、临时目录真编译、报错行号（6 条）
 ├── test-timing.js        # 语句耗时表、UART1/UART2 逐位帧与 TI/S2TI 时刻、串口波形边沿（13 条）
 ├── test-ui.js            # 极简 DOM 桩跑界面代码（树、编辑器、事件）
@@ -283,13 +283,13 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 135 条断言 |
 | `test-chip.js` | STC15F2K60S2：默认 12T、AUXR 1T、T2 自动重装、T2 向量 12、ET2/IE2、P4、ADC/PWM、UART1 帧错误 FE（SMOD0/方式锁存/波特率不受影响）、UART2 收发/中断/波特率/引脚/9 位帧、SPI Flash 与回环/从机/CPOL/CPHA/主机与从机 WCOL、三组引脚切换、CCP 捕获/16 位比较/TOG/中断 7、6/7 位 PWM、16 位软件 PWM、可编程时钟、端口模式寄存器，以及 89C52 上误用 T2 / ADC_CONTR / S2CON 的明确报错 | 156 条断言 |
 | `test-chip12.js` | STC12C5A60S2：核表边界、GPIO/P4、端口模式、T0/T1 12T 与 AUXR 1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）、LVD 中断 6、ADC（AUXR1.ADRJ）、2 路 9 位 PWM（EPCnH/EPCnL）与 PCA 时钟（T0 溢出/ECI 上升沿）、捕获/比较/中断 7/P4 捕获、SPI Flash/回环/中断 9/P4 切脚、UART2 方式 0/1/2/3 与 BRT 波特率/引脚/中断 8/9 位帧、T0/T1 时钟输出、导出器件描述 | 119 条断言 |
-| `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、UART2 的 `S2SM0` 单选 8/9 位与 T2 波特率/`P_SW2` 引脚/轮询接收、SPI 四组引脚（含 `11`）/3 MHz 分频/读 JEDEC、C51 / SDCC 导出头（含 UART2/SPI SFR）、看门狗 `WDT_CONTR`（PS 分频/喂狗/溢出复位/0xC1 反面案例）、片内 EEPROM/IAP（5A→A5 触发、页擦、乱序与 IAPEN=0 报 CMD_FAIL）、模拟比较器（1.344 V 判限、`P_SW2` 切 P3.4/P4.1 输出、中断 21）、软件复位 `SWRST`、P4～P7 扩展口、绝对 xdata 与扩展 SFR 寻址、I2C 板级读数与示例例程、增强型 PWM（8 通道/双翻转点/`Cn_S`/HLD/中断 22/T2 时钟/故障检测/导出宏/示例工程/互补死区与四组一键预设） | 214 条断言 |
+| `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、UART2 的 `S2SM0` 单选 8/9 位与 T2 波特率/`P_SW2` 引脚/轮询接收、SPI 四组引脚（含 `11`）/3 MHz 分频/读 JEDEC、C51 / SDCC 导出头（含 UART2/SPI SFR）、看门狗 `WDT_CONTR`（PS 分频/喂狗/溢出复位/0xC1 反面案例）、片内 EEPROM/IAP（5A→A5 触发、页擦、乱序与 IAPEN=0 报 CMD_FAIL）、模拟比较器（1.344 V 判限、`P_SW2` 切 P3.4/P4.1 输出、中断 21）、软件复位 `SWRST`、P4～P7 扩展口、绝对 xdata 与扩展 SFR 寻址、I2C 板级读数与示例例程、增强型 PWM（8 通道/双翻转点/`Cn_S`/HLD/中断 22/T2 时钟/故障检测/导出宏/示例工程/互补死区、四组一键与三相互补预设） | 217 条断言 |
 | `test-timing.js` | 语句时间不再落在 50 µs 网格；UART1 一帧 0.3 ms 时 TI 仍为 0、1.2 ms 后完成；UART1 发送/接收逐位边沿与帧宽、RI 延迟；UART2 发送逐位边沿、S2TI 到停止位才置位 | 13 条断言 |
 | `test-ui.js` | 用极简 DOM 桩跑真实界面代码：工程树、文件夹、新建文件、断点、自动缩进、Ctrl+/ 等 | 36 条断言 |
 | `test-diagnostics.js` | 编译诊断的 did-you-mean、静态提醒与误报防护 | 22 项 |
 | `test-persistence.js` | 空白启动、工程存档、启动恢复、分享工程与文件夹结构持久化、工程芯片号 | 15 项 |
 | `tools/check-chip-ui.js` | 真实浏览器切芯验收：自绘深色下拉、弹窗宽度、取消回退、复制源码、快照、刷新持久化、功能板/引脚板丝印同步、390px 窄屏不裁切 | `npm run test:chip-ui` |
-| `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收（82 项）：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、通道 15 锁死滑杆并显示 1101、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8、SPI 第 4 组引脚与 2.7 µs 时序、串口2 的 T2 波特率与收发、串口条按 `P_SW1.B7:B6` 显示 UART1 四组引脚、工程菜单 I2C 示例（卡片读数 + 串口 `I2C:5A`）、增强型 PWM 示例（周期 4095 / 2930 Hz / 62.5% / 75.0% / P1.4 / P6.5）、互补死区预设（PWM2/3、0.5 µs→6 计数、两路 49.9%、波形两路矩形与两段死区、四组一键后八路 49.9%）、390 宽不溢出 | `npm run test:chip8-ui` |
+| `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收（85 项）：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、通道 15 锁死滑杆并显示 1101、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8、SPI 第 4 组引脚与 2.7 µs 时序、串口2 的 T2 波特率与收发、串口条按 `P_SW1.B7:B6` 显示 UART1 四组引脚、工程菜单 I2C 示例（卡片读数 + 串口 `I2C:5A`）、增强型 PWM 示例（周期 4095 / 2930 Hz / 62.5% / 75.0% / P1.4 / P6.5）、互补死区预设（PWM2/3、0.5 µs→6 计数、两路 49.9%、波形两路矩形与两段死区、四组一键后八路 49.9%、三相互补（相位 0/1365/2731、波形三条高边与六段死区））、390 宽不溢出 | `npm run test:chip8-ui` |
 | `tools/check-uart2-spi-ui.js` | 真实浏览器 STC15 UART2/SPI 验收：卡片展开、UART2 发送/回显/引脚/波特率、SPI Flash ID/读写/回环/擦除/首字节、三组引脚与无效组合、切回 89C52 收起 | `npm run test:uart2-spi` |
 | `tools/check-ccp-ui.js` | 真实浏览器 STC15 CCP 验收：捕获模式与 16 位读数、`ECOM+MAT` 比较、`CCF` 状态、`P_SW1=01` 两卡同步、`11` 无效、390px 窄屏不溢出 | `npm run test:ccp-ui` |
 | `tools/check-stc15-batch3-ui.js` | 真实浏览器 STC15 第三批验收：7 位 PWM 占空比与位数、16 位软件 PWM 周期/频率、T0CLKO/SysClkO 频率、UART2 9 位帧回显、SPI 从机/CPOL/CPHA、390px 窄屏不溢出 | `npm run test:batch3` |

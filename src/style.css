@@ -2573,6 +2573,7 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-epwm-scope .base { fill: rgba(var(--fg-rgb), .16); }
 .dev-epwm-scope .hi1 { fill: rgba(88, 182, 245, .88); }
 .dev-epwm-scope .hi2 { fill: rgba(62, 207, 146, .82); }
+.dev-epwm-scope .hi3 { fill: rgba(232, 187, 78, .8); }
 .dev-epwm-scope .gap { fill: rgba(242, 128, 112, .55); }
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }

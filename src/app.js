@@ -967,39 +967,55 @@
     if (cur && pos < n) segs.push([pos, n]);
     return segs;
   }
-  /* 互补两路波形：两条泳道 + 红色死区带；宽度变了才重画 */
-  function renderEpwmScope(el, inf, base) {
+  /* 互补波形：单组画两条泳道；三相画 PWM0/2/4 三条高边，红色窄带标死区 */
+  function renderEpwmScope(el, inf, cpv) {
     if (!el) return;
-    var a = inf && inf.ch ? inf.ch[base] : null;
-    var b = inf && inf.ch ? inf.ch[base + 1] : null;
-    if (!a || !b) {
+    var three = !!(cpv && cpv.mode === 'three');
+    var base = cpv ? (cpv.base | 0) : 0;
+    var lanes = three ? [0, 2, 4] : [base, base + 1];
+    var chans = [], i;
+    for (i = 0; i < lanes.length; i++) {
+      chans.push(inf && inf.ch ? inf.ch[lanes[i]] : null);
+    }
+    var ready = chans.every(function (c) { return !!c; });
+    if (!ready) {
       el.hidden = true;
       el.dataset.sig = '';
       return;
     }
     var n = inf.period + 1;
     var w = Math.max(150, Math.round(el.clientWidth || 260));
-    var sig = [base, w, n, a.t1, a.t2, a.cr, b.t1, b.t2, b.cr].join(',');
+    var sig = [(three ? '3' : '2'), base, w, n, cpv.dt, cpv.high,
+      lanes.map(function (k) {
+        var c = inf.ch[k];
+        return [k, c.t1, c.t2, c.cr].join(':');
+      }).join('|')].join(',');
     if (el.dataset.sig !== sig) {
       el.dataset.sig = sig;
       var left = 26, span = w - left - 2;
       var px = function (v) { return left + (v / n) * span; };
-      var segA = epwmHighSegs(a, n), segB = epwmHighSegs(b, n);
-      var s = '<svg viewBox="0 0 ' + w + ' 46" width="100%" height="46" role="img"'
-        + ' aria-label="互补两路波形与死区">';
-      s += '<text class="lbl" x="2" y="14">PWM' + base + '</text>';
-      s += '<text class="lbl" x="2" y="34">PWM' + (base + 1) + '</text>';
+      var H = 20 * lanes.length + 6;
+      var s = '<svg viewBox="0 0 ' + w + ' ' + H + '" width="100%" height="' + H + '" role="img"'
+        + ' aria-label="' + (three ? '三相互补波形与死区' : '互补两路波形与死区') + '">';
       /* 死区只有几个计数，换算成像素不足 1px，按 2px 兜底画出来，位置仍以真实换向沿居中 */
       function gapBand(x0, x1) {
         var xa = px(x0), xb = px(x1);
         var bw = Math.max(2, xb - xa);
         var bx = Math.min(Math.max((xa + xb) / 2 - bw / 2, left), left + span - bw);
         return '<rect class="gap" x="' + bx.toFixed(1) + '" y="2" width="' + bw.toFixed(1)
-          + '" height="40" rx="1"/>';
+          + '" height="' + (H - 6) + '" rx="1"/>';
       }
-      if (segA.length && segB.length) {
-        s += gapBand(segA[0][1], segB[0][0]);
-        s += gapBand(segB[segB.length - 1][1], n);
+      if (three && cpv.phases) {
+        cpv.phases.forEach(function (ph) {
+          s += gapBand(ph + cpv.high, ph + cpv.high + cpv.dt);
+          s += gapBand(ph + n - cpv.dt, ph + n);
+        });
+      } else {
+        var segA = epwmHighSegs(chans[0], n), segB = epwmHighSegs(chans[1], n);
+        if (segA.length && segB.length) {
+          s += gapBand(segA[0][1], segB[0][0]);
+          s += gapBand(segB[segB.length - 1][1], n);
+        }
       }
       /* 每条泳道先铺 1px 低电平基线，高电平块立在基线上，空白处才读得出是 0 */
       function lane(segs, y, cls) {
@@ -1011,7 +1027,12 @@
         });
         return out;
       }
-      s += lane(segA, 6, 'hi1') + lane(segB, 26, 'hi2');
+      var cls = ['hi1', 'hi2', 'hi3'];
+      lanes.forEach(function (k, idx) {
+        var y = 6 + idx * 20;
+        s += '<text class="lbl" x="2" y="' + (y + 8) + '">PWM' + k + '</text>';
+        s += lane(epwmHighSegs(chans[idx], n), y, cls[idx]);
+      });
       s += '</svg>';
       el.innerHTML = s;
     }
@@ -1310,14 +1331,16 @@
               var cpv = vm && vm.pwm ? vm.pwm.comp : null;
               ecomp.textContent = !cpv
                 ? '选一组通道，按当前 PWM 时钟算双沿死区'
-                : (cpv.all ? '四组 · 死区 ' + cpv.dt + ' 计数 · 高 ' + cpv.high + '/' + (cpv.period + 1)
-                  : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
-                    + cpv.high + '/' + (cpv.period + 1)));
+                : cpv.all ? '四组 · 死区 ' + cpv.dt + ' 计数 · 高 ' + cpv.high + '/' + (cpv.period + 1)
+                  : cpv.mode === 'three'
+                    ? ('三相 · 死区 ' + cpv.dt + ' 计数 · 相位 ' + cpv.phases.join('/'))
+                    : ('PWM' + cpv.base + '/' + (cpv.base + 1) + ' · 死区 ' + cpv.dt + ' 计数 · 高 '
+                      + cpv.high + '/' + (cpv.period + 1));
             }
             var escope = $('epwm-scope');
             if (escope) {
               if (cpv && ew) {
-                renderEpwmScope(escope, ew, cpv.base);
+                renderEpwmScope(escope, ew, cpv);
               } else {
                 escope.hidden = true;
                 escope.dataset.sig = '';
@@ -1600,9 +1623,10 @@
         var deadEl = $('epwm-dead');
         var dead = deadEl ? parseFloat(deadEl.value) : 0;
         if (!(dead >= 0)) dead = 0;
-        var r = pairRaw === 'all'
-          ? vm.pwmApplyComplementaryAll(dead)
-          : vm.pwmApplyComplementary(+pairRaw, dead);
+        var r;
+        if (pairRaw === 'all') r = vm.pwmApplyComplementaryAll(dead);
+        else if (pairRaw === 'three') r = vm.pwmApplyThreePhase(dead);
+        else r = vm.pwmApplyComplementary(+pairRaw, dead);
         if (!r.ok) {
           log('互补输出没设上：' + r.reason, 'err');
           renderDevices();
@@ -1611,7 +1635,9 @@
         var detail = '死区 ' + r.dt + ' 个计数，组内主通道 T1=' + r.leadT1 + '、从通道 T2='
           + r.trailT2 + '、T1=' + r.trailT1 + '（周期 ' + r.period + '，时钟 '
           + Math.round(r.hz) + ' Hz）。';
-        if (r.all) {
+        if (r.mode === 'three') {
+          log('三相（PWM0/1、2/3、4/5）已套上：三组高边相位 ' + r.phases.join('/') + '，' + detail, 'ok');
+        } else if (r.all) {
           log('四组（PWM0/1、2/3、4/5、6/7）都改成互补：' + detail, 'ok');
         } else {
           log('PWM' + r.base + '/' + (r.base + 1) + ' 已改成互补：' + detail, 'ok');

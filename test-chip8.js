@@ -1001,6 +1001,14 @@ void main(void) {
   const allInf = vm.pwmInfo();
   ok([0, 1, 2, 3, 4, 5, 6, 7].every(i => near(allInf.ch[i].duty, 2036 / 4096, 0.001)),
     '八路占空比都是 49.7%');
+  const rt = vm.pwmApplyThreePhase(1);
+  ok(rt.ok && rt.mode === 'three' && rt.phases.join(',') === '0,1365,2731',
+    '三相预设：三组相位 0/1365/2731，差约 1/3 周期');
+  const tInf = vm.pwmInfo();
+  ok([0, 1, 2, 3, 4, 5].every(i => near(tInf.ch[i].duty, 2036 / 4096, 0.001)),
+    '三相互补六路占空比一致');
+  ok(tInf.ch[2].t2 === 1365 && tInf.ch[4].t2 === 2731 && tInf.ch[4].t1 === 671,
+    '第二、三组高边从 1365 / 2731 起跳，跨零那组换成低窗口写法');
 }
 {
   /* 导出头：C51 用 XBYTE + unsigned int 指针，SDCC 只给字节宏（int 小端） */
