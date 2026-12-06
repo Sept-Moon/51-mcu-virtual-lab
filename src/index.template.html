@@ -494,6 +494,20 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               </div>
               <div class="dev-note" id="adc-note">10 位 · 与矩阵键盘共用 P1</div>
             </div>
+            <div class="dev-card" id="dev-l5-card" hidden>
+              <div class="dev-head"><b>看门狗 · EEPROM · 比较器</b><span id="l5-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>看门狗 <b id="wdt-state">关</b></span><span id="wdt-note">PS=000 · 32.8 ms</span></div>
+              <div class="dev-meta"><span>EEPROM <b id="iap-state">—</b></span><span id="iap-note">IAP 未启用</span></div>
+              <div class="dev-meta"><span>比较器 <b id="cmp-state">—</b></span><span id="cmp-note">CMP+ P3.7 · CMP- 1.344V</span></div>
+            </div>
+            <div class="dev-card" id="dev-extport-card" hidden>
+              <div class="dev-head"><b>扩展口 P4～P7</b><span id="extport-out" class="dev-pill is-idle">SFR</span></div>
+              <div class="dev-meta"><span>P4 <b id="ext-p4">0xFF</b></span><span id="ext-p4-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta"><span>P5 <b id="ext-p5">0xFF</b></span><span id="ext-p5-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta"><span>P6 <b id="ext-p6">0xFF</b></span><span id="ext-p6-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta"><span>P7 <b id="ext-p7">0xFF</b></span><span id="ext-p7-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-note">这四组口只有 SFR 行为：40 脚封装没引出排针，值变了不会点亮板上任何器件</div>
+            </div>
             <div class="dev-card" id="dev-lvd-card" hidden>
               <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
               <div class="dev-row">

@@ -150,6 +150,9 @@
     ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
     ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5],
     ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
+    ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
+    ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7],
+    ['CMPCR1', 0xE6], ['CMPCR2', 0xE7],
     ['P0M1', 0x93], ['P0M0', 0x94], ['P1M1', 0x91], ['P1M0', 0x92],
     ['P2M1', 0x95], ['P2M0', 0x96], ['P3M1', 0xB1], ['P3M0', 0xB2],
     ['P4M1', 0xB3], ['P4M0', 0xB4], ['P5M1', 0xC9], ['P5M0', 0xCA],
@@ -568,7 +571,10 @@
         ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
         ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
         ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5],
-        ['S2CON', 0x9A], ['S2BUF', 0x9B], ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF]
+        ['S2CON', 0x9A], ['S2BUF', 0x9B], ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
+        ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
+        ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7],
+        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
       macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20'],

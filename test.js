@@ -1382,5 +1382,30 @@ void main(void)
   hw.eepromClear();   /* 别把数据留给后面的测试 */
 }
 
+/* 非法访问：只读区与空指针 */
+{
+  const { vm } = makeVM(`
+unsigned char *p;
+unsigned char buf[8] = "Hi";
+void main(){
+  buf[0] = 'X';
+  P1 = buf[0];
+  p = "Hi";
+  p[1] = 'x';
+}
+`);
+  run(vm, 10);
+  check('字符串常量拷进数组后可写', vm.ports.P1 === 0x58, 'P1=0x' + vm.ports.P1.toString(16));
+  check('字符串常量在只读区，改写被拒绝', /只读区/.test(vm.error || ''), vm.error);
+}
+{
+  const { vm } = makeVM(`
+unsigned char *p;
+void main(){ p = 0; *p = 1; }
+`);
+  run(vm, 10);
+  check('空指针解引用：明确报空指针', /空指针/.test(vm.error || ''), vm.error);
+}
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

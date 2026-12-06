@@ -21,6 +21,28 @@ const VERSION = require('./package.json').version;
     assert.strictEqual(info.version, VERSION);
     pass('应用版本与 package.json 一致：' + info.version);
 
+    /* 本机编译器校验：菜单项在、点了真跑编译器、控制台有结论 */
+    await page.evaluate(() => {
+      const badge = document.getElementById('src-badge');
+      if (badge) badge.click();
+    });
+    await page.waitForSelector('#src-menu:not([hidden])');
+    const menuLabels = await page.$$eval('#src-menu button', els => els.map(el => el.textContent.trim()));
+    const verify = menuLabels.find(t => t.indexOf('用本机编译器校验') === 0);
+    assert.ok(!!verify, '工程菜单应有本机编译器校验：' + JSON.stringify(menuLabels));
+    await page.$$eval('#src-menu button', els => {
+      const target = els.find(el => el.textContent.trim().indexOf('用本机编译器校验') === 0);
+      if (target) target.click();
+    });
+    await page.waitForFunction(() => {
+      const el = document.getElementById('console');
+      const text = el ? el.innerText : '';
+      return /本机编译器：(通过|有错误)/.test(text);
+    }, { timeout: 40000 });
+    const compileText = await page.evaluate(() => document.getElementById('console').innerText);
+    assert.ok(/本机编译器：(通过|有错误)/.test(compileText), '编译结论应写进控制台');
+    pass('本机编译器校验：菜单调起、真编译、结论入控制台');
+
     await page.click('#dt-menu-btn');
     await page.waitForSelector('#desktop-menu:not([hidden])');
     const labels = await page.$$eval('.dm-group', els => els.map(el => {

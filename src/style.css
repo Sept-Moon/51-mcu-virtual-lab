@@ -2552,6 +2552,8 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-meta b { font-weight: 400; color: rgba(var(--fg-rgb), .88); }
 /* SPI 时序带「采样边沿 + 一字节耗时」，比其它元信息长，允许自己换行，别被侧栏裁掉 */
 #spi-timing { white-space: normal; }
+/* 扩展口 P4～P7 的位图：等宽、逐位分开，扫一眼就能数出哪几位是 0 */
+.dev-bits { font-variant-numeric: tabular-nums; letter-spacing: .14em; color: rgba(var(--fg-rgb), .58); }
 .dev-note { margin-top: 6px; font-size: 11px; line-height: 1.65; letter-spacing: .005em; color: rgba(var(--fg-rgb), .78); }
 .dev-row .dev-note { margin-top: 0; }
 /* UART2 的收发日志：和串口页同色系，但高度固定，别把侧栏撑开 */
@@ -2621,6 +2623,7 @@ html.ios .dev-hex { border-radius: 9px; }
   word-break: break-word;
 }
 #console .err { color: var(--err); }
+#console .warn { color: #d0a03c; }
 #console .ok { color: #a8d8b2; }
 #console .dim { color: rgba(var(--fg-rgb), .42); }
 

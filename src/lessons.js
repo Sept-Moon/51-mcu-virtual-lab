@@ -2090,5 +2090,224 @@ void main(void)
         }
     }
 }`
+  },
+  {
+    id: "stc8-wdt-eeprom",
+    title: "看门狗喂狗 + 片内 EEPROM 记住上电次数",
+    chapter: "STC8 看门狗与片内 EEPROM",
+    goal: "把 WDT_CONTR 写成 0x21（EN_WDT=1、PS=001 → 12 MHz 下 131.072 ms 溢出），主循环里每 50 ms 写一次 CLR_WDT 喂狗；同时在 IAP 路径下先擦页、再把 0x0000 的计数 +1 写回，用 UART1 打印 BOOT / CNT xx。跑起来后把 Delay(50) 改成 Delay(200)，就能看到看门狗真的把程序咬回 main。",
+    points: [
+      "WDT_CONTR 在 0xC1：bit7 WDT_FLAG 是只读的「刚才被狗咬过」标志，bit5 EN_WDT 才是使能，bit4 CLR_WDT 写 1 喂狗，bit3 IDL_WDT 决定空闲模式还数不数，bit2:0 是分频 PS。所以照抄网上的 0xC1 并不会开狗——0xC1 的 bit5 是 0。本例写 0x21。",
+      "溢出时间 = 12 × 32768 × 2^(PS+1) / SYSclk。12 MHz、PS=001 时是 131072 µs（131.072 ms）；PS=000 最短 65.536 ms，PS=111 最长 8.388 s。选 PS 的原则是「正常喂狗间隔的 2~3 倍」，本例 50 ms 喂一次，131 ms 窗口留了两倍余量。",
+      "CLR_WDT 是「写 1 有效、硬件自动清 0」的位：喂狗写 0x31（EN + CLR + PS=001）之后读回来 bit4 已经是 0。不能用 WDT_CONTR ^= 0x10 这类写法，容易把 EN_WDT 一起翻掉。",
+      "狗咬之后芯片自己复位：PC 回 0x0000、SFR 恢复复位值、程序从 main 重新开始，但 RAM 内容和 EEPROM 内容都保留，WDT_FLAG 置 1。所以「上电次数」写进 EEPROM 才能跨复位累计，写在 RAM 里每次都会被清掉（C51 启动代码会清 data 区）。",
+      "IAP 的六个 SFR：IAP_DATA(0xC2)、IAP_ADDRH(0xC3)、IAP_ADDRL(0xC4)、IAP_CMD(0xC5)、IAP_TRIG(0xC6)、IAP_CONTR(0xC7)。IAP_CONTR 的 bit7 是 IAPEN，没置 1 就操作，硬件直接丢弃并把 bit4 CMD_FAIL 置 1——这是最常见的一处静默失败。",
+      "触发必须严格「先写 0x5A、再写 0xA5」两次连续写 IAP_TRIG，中间不能插任何其它 SFR 写；顺序反了同样置 CMD_FAIL。本例把这两条封成 IapTrig()，所有读写擦都只调它。",
+      "IAP_CMD：0 = 空操作、1 = 读、2 = 写、3 = 扇区擦除。命令执行完硬件自动把 IAP_CMD 清 0，读的结果出现在 IAP_DATA 里。地址是 16 位，页大小 512 字节，擦除会把整页 512 字节一起变 0xFF。",
+      "写只能把 1 变成 0（和 Flash 一样），所以同一地址要改第二次必须先擦页；擦页又会把整页别的数据一起抹掉，因此「一条记录一页」是最省事的用法。本例把计数放在第 0 页第 0 字节，擦页不影响别处。",
+      "新片子/擦过的字节读回来是 0xFF，直接 +1 会得到 0x00 然后第一次就显示 CNT 00；本例先判 n == 0xFF 归零再 +1，第一次上电显示 CNT 01。",
+      "IAP_CONTR 的 bit5 是 SWRST：写 1 就是软件复位，效果和看门狗溢出一样（SFR 复位、EEPROM/RAM 保留），但不会置 WDT_FLAG。想区分「谁把我复位的」，就看 WDT_FLAG。"
+    ],
+    fileName: "main.c · STC8A8K64S4A12",
+    chipId: "stc8a8k64s4a12",
+    check: "stc8-wdt-eeprom",
+    code: `#include <REGX52.H>
+
+void UartInit(void)
+{
+    SCON = 0x50;
+    TMOD = (TMOD & 0x0F) | 0x20;
+    TH1 = 0xFD;
+    TL1 = 0xFD;
+    TR1 = 1;
+}
+
+void PutChar(unsigned char c)
+{
+    SBUF = c;
+    while (!TI) {
+    }
+    TI = 0;
+}
+
+void Puts(char *s)
+{
+    while (*s) {
+        PutChar(*s);
+        s++;
+    }
+}
+
+void PutHex(unsigned char v)
+{
+    unsigned char h;
+    h = v >> 4;
+    if (h < 10) {
+        PutChar('0' + h);
+    } else {
+        PutChar('A' + h - 10);
+    }
+    h = v & 0x0F;
+    if (h < 10) {
+        PutChar('0' + h);
+    } else {
+        PutChar('A' + h - 10);
+    }
+}
+
+void IapTrig(void)
+{
+    IAP_TRIG = 0x5A;
+    IAP_TRIG = 0xA5;
+}
+
+unsigned char EepromRead(unsigned int a)
+{
+    IAP_CONTR = 0x80;
+    IAP_CMD = 0x01;
+    IAP_ADDRH = a >> 8;
+    IAP_ADDRL = a;
+    IapTrig();
+    IAP_CMD = 0;
+    return IAP_DATA;
+}
+
+void EepromErase(unsigned int a)
+{
+    IAP_CONTR = 0x80;
+    IAP_CMD = 0x03;
+    IAP_ADDRH = a >> 8;
+    IAP_ADDRL = a;
+    IapTrig();
+    IAP_CMD = 0;
+}
+
+void EepromWrite(unsigned int a, unsigned char v)
+{
+    IAP_CONTR = 0x80;
+    IAP_CMD = 0x02;
+    IAP_ADDRH = a >> 8;
+    IAP_ADDRL = a;
+    IAP_DATA = v;
+    IapTrig();
+    IAP_CMD = 0;
+}
+
+void main(void)
+{
+    unsigned char n;
+
+    UartInit();
+    WDT_CONTR = 0x21;
+
+    Puts("BOOT\\r\\n");
+
+    n = EepromRead(0x0000);
+    if (n == 0xFF) {
+        n = 0;
+    }
+    n = n + 1;
+
+    EepromErase(0x0000);
+    EepromWrite(0x0000, n);
+
+    Puts("CNT ");
+    PutHex(n);
+    Puts("\\r\\n");
+
+    for (;;) {
+        WDT_CONTR = 0x31;
+        Delay(50);
+    }
+}`
+  },
+  {
+    id: "stc8-comparator",
+    title: "片内比较器：ADC 通道对 1.344 V 做越限判断",
+    chapter: "STC8 片内比较器",
+    goal: "CMPCR1 开 CMPEN(0x80)、把 CMP+ 切到 ADC 通道 0（PIS=0x08）、CMP- 用片内 1.344 V（NIS=0），同时打开 PIE/NIE 双边沿中断和 CMPOE 输出（合起来 0xBA）；CMPO 经 P_SW2 的 bit2 从 P4.1 引出去。把 ADC 通道 0 的滑杆从 0 拖到 5.00 V，串口就会在 LO / HI 之间翻，P4.1 也跟着翻。",
+    points: [
+      "CMPCR1 在 0xE6：bit7 CMPEN 使能、bit6 CMPIF 中断标志、bit5 PIE 上升沿、bit4 NIE 下降沿、bit3 PIS 选 CMP+ 来源、bit2 NIS 选 CMP- 来源、bit1 CMPOE 输出使能、bit0 CMPRES 只读结果。只读的 CMPRES 别用「读-改-写」去写它。",
+      "CMP+ 的两条路：PIS=0 取 P3.7 这个数字引脚（读回来只有 0 V 或 5 V 两个值），PIS=1 取 ADC 模拟通道——通道号由 ADC_CONTR 的低 4 位决定。本例 PIS=1、ADC_CONTR=0x00，CMP+ 就是 P1.0 上的模拟电压，滑杆才有意义。",
+      "CMP- 的两条路：NIS=0 用片内基准 1.344 V（这是专门给比较器/ADC 内部通道用的固定基准，不是可调的），NIS=1 用 P3.6 外部引脚。做「光敏越限」这类项目，把分压点接 P3.7、阈值用内部 1.344 V 最省事，连基准电阻都不用。",
+      "CMPIF 是「结果发生改变」才置 1，不是「结果为 1」就置 1；PIE=1 只在 0→1 时置，NIE=1 只在 1→0 时置，两个都置 1 就是双边沿。清标志要写 CMPCR1 &= ~0x40（写 0 清），清完才允许下一次进中断。",
+      "比较器中断向量是 21（入口 0x00AB），函数写成 void CmpIsr(void) interrupt 21。它不占 IE 的单独使能位，但 IE 的 bit7 EA 必须为 1，否则标志照置、不进中断——这与串口/定时器一致。",
+      "CMPOE=1 后结果会送到引脚：P_SW2 的 bit2 = 0 走 P3.4，= 1 走 P4.1。注意 P_SW2 是共用寄存器（bit0 管串口2 引脚、bit2 管 CMPO、bit4 管 I2C 等），必须读-改-写，直接赋值会把别的外设一起挪走。",
+      "P3.4 默认还是 T0 的时钟输出脚（T0CLKO），P4.1 只是普通 IO；两者都做比较器输出时建议优先 P4.1，避免和定时器时钟输出抢脚。本例就用 P4.1。",
+      "CMPCR2 在 0xE7：bit7 INVCMPO 把输出反相（CMPRES 不变，只有引脚电平反过来），bit6 DISFLT 关掉数字滤波，bit5:0 LCDTY 是滤波去抖长度。做「按键式」慢信号可以开滤波，本例要观察边沿，DISFLT=1 关掉。",
+      "比较器和 ADC 是两个独立模块：比较器只借用 ADC 的模拟通道做输入，不需要 ADC_CONTR 的 ADEN/ADCS 启动转换，也不消耗转换时间；反过来 ADC 转换时比较器照样工作。",
+      "1.344 V 对 5.00 V 满量程的比值是 26.9%，10 位下对应码值约 1101、12 位下约 1101×4。所以「滑杆超过约 1.344 V 才翻」这件事可以自己算出来验证，不必靠试。"
+    ],
+    fileName: "main.c · STC8A8K64S4A12",
+    chipId: "stc8a8k64s4a12",
+    check: "stc8-comparator",
+    code: `#include <REGX52.H>
+
+void UartInit(void)
+{
+    SCON = 0x50;
+    TMOD = (TMOD & 0x0F) | 0x20;
+    TH1 = 0xFD;
+    TL1 = 0xFD;
+    TR1 = 1;
+}
+
+void PutChar(unsigned char c)
+{
+    SBUF = c;
+    while (!TI) {
+    }
+    TI = 0;
+}
+
+void Puts(char *s)
+{
+    while (*s) {
+        PutChar(*s);
+        s++;
+    }
+}
+
+unsigned char g_edge;
+
+void CmpIsr(void) interrupt 21
+{
+    CMPCR1 &= ~0x40;
+    g_edge++;
+}
+
+void main(void)
+{
+    unsigned char now;
+
+    UartInit();
+
+    ADC_CONTR = 0x00;
+    P_SW2 |= 0x04;
+
+    CMPCR2 = 0x40;
+    CMPCR1 = 0x80 | 0x20 | 0x10 | 0x08 | 0x02;
+    IE = 0x80;
+
+    Puts("CMP\\r\\n");
+
+    now = CMPRES;
+    if (now) {
+        Puts("HI\\r\\n");
+    } else {
+        Puts("LO\\r\\n");
+    }
+
+    for (;;) {
+        if (CMPRES != now) {
+            now = CMPRES;
+            if (now) {
+                Puts("HI\\r\\n");
+            } else {
+                Puts("LO\\r\\n");
+            }
+        }
+    }
+}`
   }
 ];

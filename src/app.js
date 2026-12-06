@@ -3,6 +3,12 @@
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';
   var $ = function (id) { return document.getElementById(id); };
+  /* 定宽十六进制：板级面板显示地址/字节值用，避免 0xA 这类短写把列宽顶歪 */
+  var hexPad = function (v, w) {
+    var s = (v >>> 0).toString(16).toUpperCase().slice(-(w || 2));
+    while (s.length < (w || 2)) s = '0' + s;
+    return s;
+  };
   var ENC = (typeof C51Encoding !== 'undefined' && C51Encoding)
     || (typeof window !== 'undefined' && window.C51Encoding) || null;
   if (!ENC) {
@@ -32,6 +38,11 @@
   var portBits = {}, portHex = {};
   var lastGutterLine = -1;
   var storageWarned = false, storageRetryAt = 0, storageNotice = null;
+  /* 本次运行里看门狗/软件复位触发过几次；手动点运行或复位时清零 */
+  var wdtRestarts = 0;
+  /* 片内 EEPROM 的内容要跨“复位/重新编译”保留，否则按一下复位就把学生存进去的数擦了，
+     和真芯片行为不符。整个页面生命周期内只丢一次（刷新页面才回到全 FF）。 */
+  var eepromCache = null;
 
   /* ---------------- 控制台 ---------------- */
   function log(msg, cls) {
@@ -1089,6 +1100,76 @@
         }
         var ao = $('adc-out');
         if (ao) ao.textContent = adcPinLabel(0) + ' · ' + (devState.adc[0] || 0);
+
+        /* STC8 第三批：看门狗 / 片内 EEPROM / 比较器 */
+        var l5Card = $('dev-l5-card');
+        if (l5Card) {
+          var hasL5 = !!(chipExt.wdt || chipExt.iap || chipExt.cmp);
+          if (l5Card.hidden !== !hasL5) l5Card.hidden = !hasL5;
+          if (hasL5) {
+            var wd = vm && vm.wdtInfo ? vm.wdtInfo() : null;
+            var wdS = $('wdt-state'), wdN = $('wdt-note');
+            if (wdS) {
+              wdS.textContent = wd && wd.enabled ? '跑' : '关';
+              if (wdS.classList) wdS.classList.toggle('is-idle', !(wd && wd.enabled));
+            }
+            if (wdN && wd) {
+              wdN.textContent = 'PS=' + ('000' + wd.ps.toString(2)).slice(-3)
+                + ' · ' + (wd.limitUs / 1000).toFixed(wd.limitUs < 100000 ? 1 : 0) + ' ms'
+                + (wd.resets ? ' · 已溢出 ' + wd.resets + ' 次' : '');
+            }
+            var op = vm && vm.iap ? vm.iap.lastOp : null;
+            var iapS = $('iap-state'), iapN = $('iap-note');
+            if (iapS) iapS.textContent = !op ? '—' : (op.ok === false ? '丢弃' : ({ read: '读', write: '写', erase: '擦' }[op.cmd] || '—'));
+            if (iapN) {
+              if (!op) iapN.textContent = 'IAP 未启用';
+              else if (op.ok === false) iapN.textContent = '被丢弃：' + op.why;
+              else if (op.cmd === 'read') iapN.textContent = '0x' + hexPad(op.addr, 4) + ' → ' + hexPad(op.value, 2);
+              else if (op.cmd === 'write') iapN.textContent = '0x' + hexPad(op.addr, 4) + ' ← ' + hexPad(op.value, 2);
+              else iapN.textContent = '页 0x' + hexPad(op.page, 4) + ' 擦成 FF';
+            }
+            var cmp = vm && vm.cmpInfo ? vm.cmpInfo() : null;
+            var cmpS = $('cmp-state'), cmpN = $('cmp-note');
+            if (cmpS) cmpS.textContent = cmp && cmp.enabled ? String(cmp.result) : '—';
+            if (cmpN) {
+              if (!cmp || !cmp.enabled) cmpN.textContent = 'CMPEN=0 · 未启用';
+              else {
+                var mvText = function (mv) { return mv >= 1000 ? (mv / 1000).toFixed(2) + 'V' : mv + 'mV'; };
+                cmpN.textContent = 'CMP+ ' + mvText(cmp.plusMv) + (cmp.result ? ' > ' : ' < ')
+                  + 'CMP- ' + mvText(cmp.minusMv)
+                  + (cmp.output ? ' · 出 ' + cmp.outPin : ' · 只读 CMPRES');
+              }
+            }
+            var l5 = $('l5-out');
+            if (l5) {
+              var l5On = !!((wd && wd.enabled) || (cmp && cmp.enabled) || (op && op.ok));
+              l5.textContent = l5On ? '运行' : '停';
+              if (l5.classList) l5.classList.toggle('is-idle', !l5On);
+            }
+          }
+        }
+        /* P4~P7：只做 SFR 行为，板上没有排针，这里把字节和位图摊开给人看 */
+        var extCard = $('dev-extport-card');
+        if (extCard) {
+          var extOn = !!(chipExt.sfrNames && chipExt.sfrNames.indexOf('P4') >= 0);
+          if (extCard.hidden !== !extOn) extCard.hidden = !extOn;
+          if (extOn) {
+            ['P4', 'P5', 'P6', 'P7'].forEach(function (pn) {
+              var b = vm && vm.sfr ? (vm.sfr[pn] || 0) & 0xFF : 0xFF;
+              var hexEl = $('ext-' + pn.toLowerCase());
+              var bitsEl = $('ext-' + pn.toLowerCase() + '-bits');
+              if (hexEl) hexEl.textContent = '0x' + hexPad(b, 2);
+              if (bitsEl) {
+                var s = '';
+                for (var i = 7; i >= 0; i--) {
+                  s += (b >> i) & 1;
+                  if (i === 4) s += ' ';
+                }
+                bitsEl.textContent = s;
+              }
+            });
+          }
+        }
 
         /* LVD：只有 STC12 有；按钮注入事件，状态直接读 PCON.LVDF / IE.ELVD */
         var lvdCard = $('dev-lvd-card');
@@ -2678,6 +2759,138 @@
     ]);
   }
 
+  /* 第 31 讲：看门狗真的会咬人 + EEPROM 跨复位累计 */
+  function checkStc8WdtEeprom(ls) {
+    if (!vm || !vm.sfr || !vm.wdtInfo) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var wd = vm.wdtInfo();
+    if (!wd || !wd.enabled) {
+      lessonFail('WDT_CONTR=0x' + lessonHex(vm.sfr.WDT_CONTR, 2) + '，EN_WDT=0：'
+        + '使能位是 bit5（0x20），写 0xC1 只是把只读的 WDT_FLAG 写了个 1，狗并没有开。');
+      return;
+    }
+    if (!(wd.limitUs > 120000 && wd.limitUs < 140000)) {
+      lessonFail('看门狗溢出时间是 ' + Math.round(wd.limitUs) + ' µs，不是 131072：'
+        + 'PS 要写 001（WDT_CONTR=0x21），12 MHz 下 12×32768×2^(1+1)/12 = 131072 µs。');
+      return;
+    }
+    var out = lessonSerial();
+    if (out.indexOf('BOOT') < 0) {
+      lessonFail('串口没有启动行 BOOT：UART1 初始化 + Puts("BOOT\\r\\n") 没跑通。');
+      return;
+    }
+    if (out.indexOf('CNT ') < 0) {
+      lessonFail('没等到 CNT 计数行：确认先 EepromRead、n==0xFF 归零再 +1、擦页后 EepromWrite。');
+      return;
+    }
+    if (!vm.iap || !vm.iap.lastOp || vm.iap.lastOp.ok !== true) {
+      lessonFail('EEPROM 没写成功：最后一次 IAP 操作是 ' + (vm.iap && vm.iap.lastOp ? JSON.stringify(vm.iap.lastOp) : '无')
+        + '，检查 IAP_CONTR=0x80(IAPEN) 和 IAP_TRIG 的 5A→A5 顺序。');
+      return;
+    }
+    var b0 = vm.iap.mem[0] & 0xFF;
+    if (b0 === 0xFF) {
+      lessonFail('EEPROM 第 0 字节还是 0xFF：写之前忘了擦页或没开 IAPEN。');
+      return;
+    }
+    var vmBefore = vm;
+    var bad = '';
+    lessonSteps(ls, [
+      { wait: 600, run: function () {
+          if (!vmBefore.wdt || !(vmBefore.wdt.count < vmBefore.wdtLimitUs())) {
+            bad = '看门狗计数已经越过窗口：主循环要每 50 ms 写一次 WDT_CONTR=0x31 喂狗。';
+            return;
+          }
+          /* 模拟主循环卡死：把真实计数器推到窗口边界，之后没人喂狗，交给 serviceWdt 自己咬 */
+          vmBefore.wdt.count = vmBefore.wdtLimitUs() + 1;
+        } },
+      { wait: 40, check: function () {
+          if (bad) { lessonFail(bad); return; }
+          if (vmBefore.resetBy !== 'watchdog' || !vmBefore.done) {
+            lessonFail('看门狗没有复位：确认 WDT_CONTR 的 EN_WDT(0x20) 仍为 1，'
+              + '并且计数越过窗口时 serviceWdt 要把它咬回 main。');
+            return;
+          }
+          if (!(vmBefore.sfr.WDT_CONTR & 0x80)) {
+            lessonFail('看门狗确实复位了，但 WDT_FLAG 没置 1：溢出时应把只读标志置起来，方便判断复位来源。');
+            return;
+          }
+          lessonPass('判定通过：0x21 开狗（PS=001，131.072 ms 窗口），50 ms 喂狗不溢出；'
+            + '模拟主循环卡死后计数越过窗口，程序被咬回 main，WDT_FLAG=1；'
+            + 'EEPROM 第 0 字节为 0x' + lessonHex(b0, 2) + '，跨复位保留。');
+        } }
+    ]);
+  }
+
+  /* 第 32 讲：片内比较器 + 中断 21 + CMPO 走 P4.1 */
+  function checkStc8Comparator(ls) {
+    if (!vm || !vm.cmpInfo) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var info = vm.cmpInfo();
+    if (!info.enabled) {
+      lessonFail('CMPCR1=0x' + lessonHex(vm.sfr.CMPCR1, 2) + '，CMPEN=0：先写 CMPCR1 = 0xBA 打开比较器、ADC 通道输入与双边沿中断。');
+      return;
+    }
+    if (!(vm.sfr.CMPCR1 & 0x08)) {
+      lessonFail('PIS=0 时 CMP+ 取的是 P3.7 数字脚，滑杆不起作用：要写 CMPCR1 的 bit3（合起来 0xBA），'
+        + '并让 ADC_CONTR 的低 4 位指向通道 0。');
+      return;
+    }
+    if (vm.sfr.CMPCR1 & 0x04) {
+      lessonFail('NIS=1 时 CMP- 取 P3.6 外部电压，本例要用片内 1.344 V：bit2 保持 0。');
+      return;
+    }
+    if (!info.output) {
+      lessonFail('CMPOE=0：结果没送出去，P4.1 上看不到电平。');
+      return;
+    }
+    if (info.outPin !== 'P4.1') {
+      lessonFail('CMPO 现在接在 ' + info.outPin + '：P_SW2 的 bit2 要置 1 才是 P4.1（清零走 P3.4）。');
+      return;
+    }
+    if (lessonSerial().indexOf('CMP') < 0) {
+      lessonFail('串口没有启动行 CMP：UART1 初始化没跑通。');
+      return;
+    }
+    var bad = '';
+    lessonSteps(ls, [
+      { wait: 150, run: function () {
+          if (hw && hw.setAdc) hw.setAdc(0, 4095);
+        } },
+      { wait: 240, run: function () {
+          var t = lessonSerial();
+          if (t.indexOf('HI') < 0) {
+            bad = '通道 0 拉到 5.00 V 后没有打印 HI：'
+              + 'CMP+ 现在 ' + Math.round(vm.cmpMillivolt(true)) + ' mV，CMP- 是 '
+              + Math.round(vm.cmpMillivolt(false)) + ' mV，检查 PIS 之外还要看 ADC_CONTR 通道号。';
+            return;
+          }
+          if (!((vm.sfr.P4 >> 1) & 1)) {
+            bad = '串口说了 HI，但 P4.1 还是低：CMPOE 打开时输出引脚要跟着 CMPRES 走。';
+            return;
+          }
+          if (hw && hw.setAdc) hw.setAdc(0, 0);
+        } },
+      { wait: 240, check: function () {
+          if (bad) { lessonFail(bad); return; }
+          if (lessonSerial().indexOf('LO') < 0) {
+            lessonFail('把通道 0 拖回 0 V 后没有打印 LO：CMPRES 变化后主循环要重新打印一次。');
+            return;
+          }
+          if ((vm.sfr.P4 >> 1) & 1) {
+            lessonFail('结果已经是 LO，但 P4.1 仍为高：CMPOE 输出没有跟着结果回落。');
+            return;
+          }
+          lessonPass('判定通过：CMP+ 取 ADC 通道 0、CMP- 用片内 1.344 V，'
+            + '5.00 V 时 CMPRES=1 并打印 HI、0 V 时打印 LO，CMPO 经 P_SW2.bit2 从 P4.1 输出且电平同步翻转。');
+        } }
+    ]);
+  }
+
   /* ---- 89C52 主线四讲 ---- */
   function checkLessonLedOn() {
     var p2 = vm && vm.ports ? vm.ports.P2 : 0xFF;
@@ -3122,6 +3335,16 @@
         lessonWaitFor(ls, function () {
           return lessonSerial2().indexOf('ID ') >= 0;
         }, function () { checkStc8SpiUart2(ls); }, 3000);
+        break;
+      case 'stc8-wdt-eeprom':
+        lessonWaitFor(ls, function () {
+          return lessonSerial().indexOf('CNT ') >= 0;
+        }, function () { checkStc8WdtEeprom(ls); }, 3000);
+        break;
+      case 'stc8-comparator':
+        lessonWaitFor(ls, function () {
+          return lessonSerial().indexOf('CMP') >= 0;
+        }, function () { checkStc8Comparator(ls); }, 3000);
         break;
       default:
         lessonPass('已载入并开始运行。');
@@ -3940,6 +4163,43 @@
     return C51.compileProject(project.files);
   }
 
+  /* 用本机装的 C51 编译器再校验一遍：仿真编译只管能不能跑，真编译器还会报
+     类型不匹配、未定义标识符、参数个数不对这些“能跑但真烧录会炸”的错。
+     只有桌面版能调本地可执行文件，网页版直接说明不可用。 */
+  function verifyWithC51() {
+    var bridge = window.c51Desktop;
+    if (!bridge || typeof bridge.compile !== 'function') {
+      log('本机编译器校验只在桌面版可用；网页版拿不到本地编译器的执行权限。', 'warn');
+      return;
+    }
+    var files = (project.files || []).filter(function (f) {
+      return /\.(c|h|inc)$/i.test(f.path);
+    }).map(function (f) {
+      return { path: f.path, content: f.content == null ? '' : f.content };
+    });
+    var cn = files.filter(function (f) { return /\.c$/i.test(f.path); }).length;
+    if (!cn) { log('工程里没有 .c 文件，没什么可编译的。', 'warn'); return; }
+    log('正在用本机编译器校验 ' + cn + ' 个 .c 文件…', 'dim');
+    bridge.compile({ files: files }).then(function (r) {
+      if (!r) { log('编译器没有返回结果。', 'err'); return; }
+      if (r.missing) { log(r.log, 'warn'); return; }
+      var lines = String(r.log || '').split(/\r?\n/);
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line) continue;
+        if (/COMPILER V|COPYRIGHT/i.test(line)) { log(line, 'dim'); continue; }
+        log(line, /ERROR/i.test(line) ? 'err' : (/WARNING/i.test(line) ? 'warn' : 'dim'));
+      }
+      if (r.ok) log('本机编译器：通过（' + cn + ' 个文件）', 'ok');
+      else {
+        log('本机编译器：有错误，先按上面的行号改', 'err');
+        setBuildSum('本机编译器报错', 'err');
+      }
+    }).catch(function (e) {
+      log('调用本机编译器失败：' + (e && e.message ? e.message : e), 'err');
+    });
+  }
+
   function mapUnitLine(n) {
     if (!lastUnit || !lastUnit.map) return null;
     return lastUnit.map[n - 1] || null;
@@ -4022,6 +4282,7 @@
       { id: 'proj-keil', label: '导出 C51 工程（.uvproj）' },
       { id: 'proj-sdcc', label: '导出 SDCC 工程（实验性）' },
       { sep: true },
+      { id: 'proj-verify', label: '用本机编译器校验（C51）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -4077,6 +4338,7 @@
     if (id === 'proj-zip') { exportZip(); return; }
     if (id === 'proj-keil') { confirmExportToolchain('keil'); return; }
     if (id === 'proj-sdcc') { confirmExportToolchain('sdcc'); return; }
+    if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
       if ($('btn-save')) $('btn-save').click();
@@ -9603,8 +9865,9 @@
     try {
       hw = C51HW.createHardware();
       hw.bounce.on = bounceOn;
-      vm = new C51.VM('', hw, unit.ast, { chipId: chip.id });
+      vm = new C51.VM('', hw, unit.ast, { chipId: chip.id, stc8Eeprom: eepromCache });
       codeStale = false;
+      if (vm.stc8Eeprom) eepromCache = vm.stc8Eeprom;
       rebuildBpKeys();
       hw.syncAll(vm);
       applyDevices();
@@ -9779,6 +10042,7 @@
     else if (state !== 'paused' || !vm || vm.done) { if (!build()) return; }
     if (!vm) return;
     state = 'running';
+    wdtRestarts = 0;
     pausedAtBp = false;
     setStatus('running', '运行中');
     updateButtons();
@@ -10777,6 +11041,8 @@
   /* ---------------- 主循环 ---------------- */
   var lastTs = 0, lastScopeT = -1, lastScopeState = '';
   var lastDevT = 0, lastRtcReal = 0;
+  /* 引脚冲突只在运行中隔几百毫秒查一次，同一组冲突只提示一次 */
+  var lastPinCheck = 0, pinWarned = {};
   function frame(ts) {
     var dt = lastTs ? Math.min(60, ts - lastTs) : 16;
     lastTs = ts;
@@ -10787,6 +11053,17 @@
       lastRtcReal = nowReal;
     }
     if (state === 'running' && vm && !vm.done) {
+      if (ts - lastPinCheck > 400 && vm.pinConflicts) {
+        lastPinCheck = ts;
+        var pc = vm.pinConflicts();
+        for (var pi = 0; pi < pc.length; pi++) {
+          var pkey = pc[pi].pin + '|' + pc[pi].users.join('+');
+          if (pinWarned[pkey]) continue;
+          pinWarned[pkey] = true;
+          log('引脚冲突：' + pc[pi].pin + ' 同时被 ' + pc[pi].users.join('、')
+            + ' 占用，真芯片上只有一个能生效', 'warn');
+        }
+      }
       var pr = vm.pump(3000, dt * speed, checkBp);
       if (pr.stopped) {
         state = 'paused';
@@ -10813,6 +11090,30 @@
         setStatus('error', '运行出错');
         forceRender = true;
         updateButtons();
+      } else if (vm.done && vm.resetBy) {
+        /* 看门狗溢出 / 软件复位：真芯片会自己从头跑，模拟器也照做，但要封顶，
+           否则一个忘了喂狗的程序会每 30 ms 复位一次，把控制台刷满。 */
+        wdtRestarts++;
+        var whyText = vm.resetBy === 'software' ? '软件复位（IAP_CONTR.SWRST）' : '看门狗溢出';
+        log(whyText + '：程序复位并从 main 重新开始（第 ' + wdtRestarts + ' 次）。', 'warn');
+        if (wdtRestarts > 5) {
+          log('连续复位超过 5 次，先停住：检查 WDT_CONTR 的 PS 与喂狗位置。', 'err');
+          state = 'stopped';
+          setStatus('stopped', '连续复位');
+          forceRender = true;
+          updateButtons();
+        } else {
+          if (!build()) {
+            state = 'stopped';
+            setStatus('stopped', '复位后编译失败');
+            updateButtons();
+          } else {
+            state = 'running';
+            setStatus('running', '复位后运行中');
+            updateButtons();
+          }
+          forceRender = true;
+        }
       } else if (vm.done) {
         log('程序执行完毕（main 已返回）。想让程序一直跑，请在 main 里写 while(1)。', 'dim');
         state = 'stopped';

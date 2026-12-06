@@ -3,6 +3,7 @@
  */
 const path = require('path');
 const fs = require('fs');
+const { compileFiles } = require('./c51-toolchain');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, Menu, shell, session, screen, ipcMain, dialog } = require('electron');
 
@@ -160,6 +161,14 @@ function registerWindowIpc() {
       notes: notes.slice(0, 160)
     };
   });
+
+  /* ---------- 本机 C51 编译器 ----------
+     真正的调用逻辑在 c51-toolchain.js（Node 里也能直接测），这里只做 IPC 转发。 */
+  ipcMain.handle('c51-compile', (_event, payload) => {
+    const files = Array.isArray(payload && payload.files) ? payload.files : [];
+    return compileFiles(files);
+  });
+
 
   /* ---------- 直接按真实路径读写工程文件夹 ----------
      桌面版不再走浏览器的文件夹选择器 + 授权，主进程用 Node 的 fs 直接读盘，

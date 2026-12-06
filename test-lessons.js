@@ -436,6 +436,51 @@ if (s30) {
   ok(!(v30.sfr.S2CON & 0x01), '读走 S2BUF 后 S2RI 已清 0');
 }
 
+/* 第 31 讲：看门狗 + 片内 EEPROM */
+const s31 = window.LESSONS.filter(x => x.id === 'stc8-wdt-eeprom')[0];
+ok(!!s31 && s31.chipId === 'stc8a8k64s4a12', '讲义里存在 stc8-wdt-eeprom，芯片为 STC8A8K64S4A12');
+ok(!!s31 && /WDT_CONTR\s*=\s*0x21/.test(s31.code) && /WDT_CONTR\s*=\s*0x31/.test(s31.code),
+  '第 31 讲用 0x21 开狗（EN + PS=001）、0x31 喂狗');
+ok(!!s31 && /IAP_TRIG\s*=\s*0x5A/.test(s31.code) && /IAP_TRIG\s*=\s*0xA5/.test(s31.code)
+  && s31.code.indexOf('EepromErase(0x0000);') < s31.code.indexOf('EepromWrite(0x0000, n);'),
+  '第 31 讲按 5A→A5 触发，擦页在写回之前');
+if (s31) {
+  const hw31 = C51HW.createHardware();
+  const v31 = bootChip(s31.code, hw31, 'stc8a8k64s4a12', 60);
+  ok(!v31.error, '第 31 讲例程无运行错误' + (v31.error ? '：' + v31.error : ''));
+  ok(v31.serial.indexOf('BOOT') >= 0 && v31.serial.indexOf('CNT 01') >= 0,
+    '第 31 讲打印 BOOT 与 CNT 01，实际 ' + JSON.stringify(v31.serial));
+  const wd31 = v31.wdtInfo();
+  ok(wd31.enabled && wd31.limitUs === 131072, '看门狗已开，PS=001 窗口 131072 µs');
+  ok(v31.iap.mem[0] === 1, 'EEPROM 第 0 字节写入 01，实际 0x' + v31.iap.mem[0].toString(16));
+  pump(v31, 200);
+  ok(!v31.done && v31.wdt.count < v31.wdtLimitUs(), '50 ms 喂一次狗，200 ms 内不溢出');
+}
+
+/* 第 32 讲：片内比较器 */
+const s32 = window.LESSONS.filter(x => x.id === 'stc8-comparator')[0];
+ok(!!s32 && s32.chipId === 'stc8a8k64s4a12', '讲义里存在 stc8-comparator，芯片为 STC8A8K64S4A12');
+ok(!!s32 && /CMPCR1\s*=\s*0x80\s*\|\s*0x20\s*\|\s*0x10\s*\|\s*0x08\s*\|\s*0x02/.test(s32.code)
+  && /P_SW2\s*\|=\s*0x04/.test(s32.code), '第 32 讲开 CMPEN/PIE/NIE/CMPOE，并把 CMPO 切到 P4.1');
+ok(!!s32 && /ADC_CONTR\s*=\s*0x00/.test(s32.code) && /interrupt\s+21/.test(s32.code),
+  '第 32 讲把 CMP+ 指到 ADC 通道 0，中断函数写 interrupt 21');
+if (s32) {
+  const hw32 = C51HW.createHardware();
+  hw32.setAdc(0, 0);
+  const v32 = bootChip(s32.code, hw32, 'stc8a8k64s4a12', 40);
+  ok(!v32.error, '第 32 讲例程无运行错误' + (v32.error ? '：' + v32.error : ''));
+  ok(v32.serial.indexOf('CMP') >= 0 && v32.serial.indexOf('LO') >= 0,
+    '上电先打印 CMP 与 LO，实际 ' + JSON.stringify(v32.serial));
+  hw32.setAdc(0, 4095);
+  pump(v32, 40);
+  ok(v32.serial.indexOf('HI') >= 0, '通道 0 拉到 5.00 V 后打印 HI，实际 ' + JSON.stringify(v32.serial));
+  ok(((v32.sfr.P4 >> 1) & 1) === 1, 'CMPO 从 P4.1 输出高电平');
+  hw32.setAdc(0, 0);
+  pump(v32, 40);
+  ok(((v32.sfr.P4 >> 1) & 1) === 0, '拉回 0 V 后 P4.1 同步回落到低电平');
+  ok(v32.cmpInfo().result === 0 && v32.sfr.CMPCR1 & 0x02, 'CMPRES=0 且 CMPOE 仍开着');
+}
+
 /* 讲义数据：字段完整、不再带题目，四颗芯片都有课 */
 const missing = [];
 window.LESSONS.forEach(ls => {

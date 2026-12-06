@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('c51Desktop', {
   readBytes: (p) => ipcRenderer.invoke('c51-read-bytes', p),
   writeBytes: (p, base64) => ipcRenderer.invoke('c51-write-bytes', p, base64),
   mkdir: (p) => ipcRenderer.invoke('c51-mkdir', p),
+  /* 用本机装的 C51 编译器真编译一遍工程源码，只报错、不产出可执行文件 */
+  compile: (payload) => ipcRenderer.invoke('c51-compile', payload),
   onWindowState: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, state) => callback(state);

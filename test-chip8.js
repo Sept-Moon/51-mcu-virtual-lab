@@ -523,5 +523,219 @@ function highRatio(edges) {
   ok(EXPORT.chipProfile('stc12c5a60s2').exportable !== false, 'STC12 导出不受影响');
 }
 
+/* ---------- 8. 看门狗 / 片内 EEPROM / 比较器 ---------- */
+{
+  ok(['WDT_CONTR', 'IAP_DATA', 'IAP_ADDRH', 'IAP_ADDRL', 'IAP_CMD', 'IAP_TRIG', 'IAP_CONTR',
+    'CMPCR1', 'CMPCR2'].every(n => core.sfrNames.indexOf(n) >= 0), 'SFR 表补看门狗、IAP 与比较器寄存器');
+  ok(core.wdt && core.iap && core.cmp, '核表带 wdt / iap / cmp 描述块');
+  ok(core.cmp.vec === 21 && core.vecList.indexOf(21) >= 0, '比较器向量 21 已登记');
+  ok(core.iap.size === 1024 && core.iap.page === 512, 'EEPROM 1 KB，擦除按 512 字节页');
+}
+
+/* 8.1 看门狗：0x21 = EN + PS001 → 131.072 ms；溢出复位并置 WDT_FLAG */
+{
+  const off = runVm('void main(){ while(1); }', 200);
+  ok(!off.done && off.wdt.resets === 0, 'WDT_CONTR 复位值为 0：不写就不会咬');
+
+  const vm = runVm('void main(){ while(1); }', 1);
+  vm.writeSfr('WDT_CONTR', 0x21);
+  ok(vm.wdtInfo().enabled && vm.wdtLimitUs() === 131072, '0x21 开狗，PS=001 时窗口 131072 µs');
+  vm.writeSfr('WDT_CONTR', 0xC1);
+  ok(vm.sfr.WDT_CONTR & 0x80, 'WDT_FLAG 是只读状态位，写 0xC1 只是把 bit7 立起来，EN_WDT 仍为 0');
+  vm.writeSfr('WDT_CONTR', 0x21);
+  pumpTo(vm, 400);
+  ok(vm.done && vm.resetBy === 'watchdog' && (vm.sfr.WDT_CONTR & 0x80) && vm.wdt.resets === 1,
+    '不喂狗：131 ms 后溢出，done/resetBy=watchdog、WDT_FLAG=1');
+
+  const fed = runVm('void main(){ while(1); }', 1);
+  fed.writeSfr('WDT_CONTR', 0x21);
+  for (let i = 0; i < 30; i += 1) {
+    pumpTo(fed, fed.vtime + 50);
+    fed.writeSfr('WDT_CONTR', 0x31);
+  }
+  ok(!fed.done && fed.wdt.count < fed.wdtLimitUs(), '每 50 ms 喂一次狗（写 CLR_WDT）：计数被清零，不溢出');
+}
+
+/* 8.2 片内 EEPROM：读/写/擦、触发序列与 IAPEN */
+{
+  const vm = runVm('void main(){ while(1); }', 1);
+  ok(vm.iap.mem.length === 1024 && vm.iap.mem.every(v => v === 0xFF), 'EEPROM 初始全 0xFF');
+
+  const iapWrite = (v, addr, val) => {
+    v.writeSfr('IAP_CONTR', 0x80);
+    v.writeSfr('IAP_CMD', 0x02);
+    v.writeSfr('IAP_ADDRH', addr >> 8);
+    v.writeSfr('IAP_ADDRL', addr & 0xFF);
+    v.writeSfr('IAP_DATA', val);
+    v.writeSfr('IAP_TRIG', 0x5A);
+    v.writeSfr('IAP_TRIG', 0xA5);
+  };
+  iapWrite(vm, 0x0034, 0xA7);
+  ok(vm.iap.mem[0x34] === 0xA7 && vm.iap.lastOp.cmd === 'write', '写：0x34 变成 0xA7，命令执行后 IAP_CMD 清 0');
+  ok(vm.sfr.IAP_CMD === 0, 'IAP_CMD 执行完自动清零');
+
+  vm.writeSfr('IAP_CMD', 0x01);
+  vm.writeSfr('IAP_TRIG', 0x5A);
+  vm.writeSfr('IAP_TRIG', 0xA5);
+  ok(vm.sfr.IAP_DATA === 0xA7, '读：IAP_DATA 拿回 0xA7');
+
+  vm.writeSfr('IAP_CMD', 0x03);
+  vm.writeSfr('IAP_TRIG', 0x5A);
+  vm.writeSfr('IAP_TRIG', 0xA5);
+  ok(vm.iap.mem[0x34] === 0xFF && vm.iap.mem[0x00] === 0xFF, '擦：整页 512 字节回到 0xFF');
+
+  const bad = runVm('void main(){ while(1); }', 1);
+  bad.writeSfr('IAP_CMD', 0x02);
+  bad.writeSfr('IAP_TRIG', 0xA5);
+  ok(bad.sfr.IAP_CONTR & 0x10, '触发顺序反了（先 A5）：CMD_FAIL 置 1，操作丢弃');
+
+  const noen = runVm('void main(){ while(1); }', 1);
+  noen.writeSfr('IAP_CMD', 0x02);
+  noen.writeSfr('IAP_TRIG', 0x5A);
+  noen.writeSfr('IAP_TRIG', 0xA5);
+  ok((noen.sfr.IAP_CONTR & 0x10) && noen.iap.lastOp.why === 'IAPEN=0' && noen.iap.mem[0] === 0xFF,
+    'IAPEN=0 时操作被丢弃：CMD_FAIL=1，内容不变');
+
+  const sw = runVm('void main(){ while(1); }', 1);
+  sw.writeSfr('IAP_CONTR', 0xA0);
+  ok(sw.done && sw.resetBy === 'software', 'IAP_CONTR 写 SWRST：软件复位，resetBy=software');
+}
+
+/* 8.3 比较器：CMP+ P3.7 对内部 1.344 V，CMPO 走 P3.4 / P4.1，向量 21 */
+{
+  const vm = runVm('void main(){ while(1); }', 1);
+  vm.writePort('P3', 0x80);
+  vm.writeSfr('CMPCR1', 0x80);
+  pumpTo(vm, 5);
+  const info = vm.cmpInfo();
+  ok(info.enabled && info.result === 1 && info.plusMv === 5000 && info.minusMv === 1344,
+    'CMPEN=1、P3.7 为高：CMPRES=1（5000 mV > 1344 mV）');
+  ok(info.outPin === 'P3.4' && !info.output, 'CMPOE=0 时不输出，默认出口 P3.4');
+
+  vm.writeSfr('CMPCR1', 0x82);
+  pumpTo(vm, 12);
+  ok((vm.portValue('P3') >> 4) & 1, 'CMPOE=1：结果送到 P3.4，且没有变化时也持续驱动');
+
+  vm.writeSfr('P_SW2', 0x04);
+  pumpTo(vm, 18);
+  ok(vm.cmpInfo().outPin === 'P4.1' && ((vm.sfr.P4 >> 1) & 1) === 1, 'P_SW2.B2=1：出口改到 P4.1');
+
+  vm.writePort('P3', 0x00);
+  pumpTo(vm, 26);
+  ok(vm.cmpInfo().result === 0 && ((vm.sfr.P4 >> 1) & 1) === 0, 'P3.7 拉低：CMPRES=0，P4.1 跟着回落');
+
+  const irq = runVm('void cmp_isr() interrupt 21 { P1 = 0x00; } void main(){ P1 = 0xFF; while(1); }', 1);
+  irq.writePort('P3', 0x80);
+  irq.writeSfr('CMPCR1', 0x80 | 0x10);
+  irq.writeSfr('IE', 0x80);
+  pumpTo(irq, 8);
+  irq.writePort('P3', 0x00);
+  pumpTo(irq, 20);
+  ok(irq.portValue('P1') === 0x00 && ((irq.sfr.CMPCR1 >> 6) & 1) === 1,
+    '下降沿（NIE）进 interrupt 21：ISR 执行，CMPIF 置 1');
+
+  const inv = runVm('void main(){ while(1); }', 1);
+  inv.writePort('P3', 0x80);
+  inv.writeSfr('CMPCR2', 0x80);
+  inv.writeSfr('CMPCR1', 0x82);
+  pumpTo(inv, 10);
+  ok(((inv.portValue('P3') >> 4) & 1) === 0, 'CMPCR2.INVCMPO=1：结果反相后再送出（CMPRES 仍为 1）');
+}
+
+/* 8.4 C43 P4~P7 的 SFR 行为 + 导出头 */
+{
+  const vm = runVm('void main(){ while(1); }', 1);
+  ok([vm.sfr.P4, vm.sfr.P5, vm.sfr.P6, vm.sfr.P7].every(v => v === 0xFF), 'P4~P7 复位全高');
+  vm.writeSfr('P4', 0x0F);
+  ok(vm.sfr.P4 === 0x0F && vm.portValue('P4') === 0x0F, 'P4 可按 SFR 字节单独写，不进 40 脚预览板');
+
+  const h = EXPORT.build({
+    name: 'stc8-l5',
+    chipId: CHIP,
+    files: [{ path: 'main.c', content: 'void main(){}' }]
+  }, 'keil').generated.find(x => x.name === 'include/STC8A8K64S4A12.H').content;
+  ok(h.includes('sfr WDT_CONTR = 0xC1;') && h.includes('sfr IAP_CONTR = 0xC7;')
+    && h.includes('sfr CMPCR1 = 0xE6;') && h.includes('sfr CMPCR2 = 0xE7;'),
+    'C51 头补 WDT_CONTR / IAP 六件套 / CMPCR1 / CMPCR2');
+
+  const sd = EXPORT.build({
+    name: 'stc8-l5',
+    chipId: CHIP,
+    files: [{ path: 'main.c', content: 'void main(){}' }]
+  }, 'sdcc').generated.find(x => x.name === 'include/STC8A8K64S4A12.H').content;
+  ok(sd.includes('__sfr __at (0xC6) IAP_TRIG;') && sd.includes('__sfr __at (0xE6) CMPCR1;'),
+    'SDCC 头同样补 IAP 与比较器寄存器');
+}
+
+/* ---------- 引脚冲突 ---------- */
+{
+  const vm = runVm(`
+#include <STC8A8K64S4A12.H>
+void main(){
+  P_SW1 = 0x00;
+  SPCTL = 0x50;      /* SPEN=1，SPI 占 P1.2~P1.5 */
+  CCAPM2 = 0x42;     /* CCP2 走 PWM，占 P1.5 */
+  while(1){}
+}
+`, 2);
+  const pc = vm.pinConflicts();
+  const hit = pc.find(x => x.pin === 'P1.5');
+  ok(!!hit && hit.users.length === 2 && hit.users.join('/').indexOf('SPI') >= 0,
+    'SPI 与 PCA PWM 抢 P1.5 能被查出：' + JSON.stringify(pc));
+  ok(!pc.some(x => x.pin === 'P1.2'), '没人抢的 P1.2 不误报');
+}
+{
+  const vm = runVm(`
+#include <STC8A8K64S4A12.H>
+void main(){
+  SCON = 0x50;
+  while(1){}
+}
+`, 2);
+  ok(vm.pinConflicts().length === 0, '只开串口时没有引脚冲突');
+}
+
+/* ---------- 硬件 I2C 主机 + 板载 AT24C02 ---------- */
+{
+  const vm = runVm(`
+#include <STC8A8K64S4A12.H>
+void main(){
+  I2CCFG = 0xC0;                 /* ENI2C=1, MSSL=1 */
+  I2CMSCR = 0x81;                /* START */
+  I2CTXD = 0xA0; I2CMSCR = 0x82; /* 设备地址 + 写 */
+  I2CTXD = 0x10; I2CMSCR = 0x82; /* 字地址 */
+  I2CTXD = 0x5A; I2CMSCR = 0x82; /* 数据 */
+  I2CMSCR = 0x86;                /* STOP */
+  P3 = I2CMSST;
+  I2CMSCR = 0x81;
+  I2CTXD = 0xA0; I2CMSCR = 0x82; /* 再写一次字地址，读完会自动加 1 */
+  I2CTXD = 0x10; I2CMSCR = 0x82;
+  I2CMSCR = 0x86;
+  I2CMSCR = 0x81;
+  I2CTXD = 0xA1; I2CMSCR = 0x82; /* 设备地址 + 读 */
+  I2CMSCR = 0x84;                /* 收一个字节 */
+  P1 = I2CRXD;
+  I2CMSCR = 0x86;
+  while(1){}
+}
+`, 3);
+  ok(vm.stc8Eeprom && vm.stc8Eeprom[0x10] === 0x5A, '硬件 I2C 写进 AT24C02 的 0x10 单元');
+  ok(vm.ports.P1 === 0x5A, '硬件 I2C 读回 0x5A（P1=0x' + vm.ports.P1.toString(16) + '）');
+  ok((vm.ports.P3 & 0x02) === 0, '从机应答时 MSACKI=0');
+}
+{
+  const vm = runVm(`
+#include <STC8A8K64S4A12.H>
+void main(){
+  I2CCFG = 0xC0;
+  I2CMSCR = 0x81;
+  I2CTXD = 0xA2; I2CMSCR = 0x82;   /* 板上没有这个地址 */
+  P1 = I2CMSST;
+  while(1){}
+}
+`, 2);
+  ok((vm.ports.P1 & 0x02) === 0x02, '不存在的从机地址：MSACKI=1（无应答）');
+}
+
 console.log('\n' + (fail ? '失败 ' + fail + ' 项' : '全部通过（' + pass + ' 项）'));
 process.exit(fail ? 1 : 0);
