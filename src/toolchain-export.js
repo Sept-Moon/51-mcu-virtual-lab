@@ -100,12 +100,12 @@
       compatInclude: 'STC8A8K64S4A12.H',
       c51Header: true,
       keilHint: '工程器件已设为 `STC8A8K64S4A12`（64 KB Flash、8 KB XRAM、256 B IRAM、12 MHz）。'
-        + '包内 `include/STC8A8K64S4A12.H` 提供 P0～P7、端口模式、T0/T1/T2、UART1、'
+        + '包内 `include/STC8A8K64S4A12.H` 提供 P0～P7、端口模式、T0/T1/T2、UART1、ADC、PCA/CCP/PWM、'
         + '`AUXR`/`IE2`/`AUXINTIF` 等常用 SFR 与位名；`include/REGX52.H` 只是转到这个头的垫片。'
         + '如果目标 IDE 仍提示找不到器件，先安装对应器件支持包，或在 Device 里选同系列型号；'
         + '若编译报 `C318`，把包内 `include` 目录加入 `Include Paths`。',
       sdccHint: 'SDCC 包附带 `include/STC8A8K64S4A12.H`，按芯片资料中的寄存器地址表提供 STC8 扩展 SFR'
-        + '（`P4`～`P7`、`P0M0/P0M1`～`P7M0/P7M1`、`AUXR`、`AUXR2`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L` 等）'
+        + '（`P4`～`P7`、`P0M0/P0M1`～`P7M0/P7M1`、`AUXR`、`AUXR2`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L`、ADC 与 PCA 等）'
         + '和 `P00`～`P77` 位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC8A8K64S4A12.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
     }
@@ -141,6 +141,12 @@
     ['P4', 0xC0], ['WDT_CONTR', 0xC1], ['P5', 0xC8], ['T2H', 0xD6], ['T2L', 0xD7],
     ['PSW', 0xD0], ['ACC', 0xE0], ['P6', 0xE8], ['AUXINTIF', 0xEF], ['B', 0xF0],
     ['P7', 0xF8],
+    ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE], ['ADCCFG', 0xDE],
+    ['CCON', 0xD8], ['CMOD', 0xD9], ['CCAPM0', 0xDA], ['CCAPM1', 0xDB],
+    ['CCAPM2', 0xDC], ['CCAPM3', 0xDD], ['CL', 0xE9], ['CH', 0xF9],
+    ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
+    ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
+    ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5],
     ['P0M1', 0x93], ['P0M0', 0x94], ['P1M1', 0x91], ['P1M0', 0x92],
     ['P2M1', 0x95], ['P2M0', 0x96], ['P3M1', 0xB1], ['P3M0', 0xB2],
     ['P4M1', 0xB3], ['P4M0', 0xB4], ['P5M1', 0xC9], ['P5M0', 0xCA],
@@ -153,6 +159,8 @@
     ['SM0', 'SCON', 7], ['SM1', 'SCON', 6], ['SM2', 'SCON', 5], ['REN', 'SCON', 4],
     ['TB8', 'SCON', 3], ['RB8', 'SCON', 2], ['TI', 'SCON', 1], ['RI', 'SCON', 0],
     ['EA', 'IE', 7], ['ELVD', 'IE', 6], ['EADC', 'IE', 5], ['ES', 'IE', 4],
+    ['CF', 'CCON', 7], ['CR', 'CCON', 6], ['CCF3', 'CCON', 3], ['CCF2', 'CCON', 2],
+    ['CCF1', 'CCON', 1], ['CCF0', 'CCON', 0],
     ['ET1', 'IE', 3], ['EX1', 'IE', 2], ['ET0', 'IE', 1], ['EX0', 'IE', 0],
     ['PPCA', 'IP', 7], ['PLVD', 'IP', 6], ['PADC', 'IP', 5], ['PS', 'IP', 4],
     ['PT1', 'IP', 3], ['PX1', 'IP', 2], ['PT0', 'IP', 1], ['PX0', 'IP', 0],
@@ -165,7 +173,8 @@
     ['T0x12', '0x80'], ['T1x12', '0x40'], ['UART_M0x6', '0x20'],
     ['T2R', '0x10'], ['T2_CT', '0x08'], ['T2x12', '0x04'], ['EXTRAM', '0x02'], ['S1ST2', '0x01'],
     ['ET2', '0x04'], ['ES2', '0x01'], ['T2IF', '0x01'],
-    ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04']
+    ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
+    ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
   ];
 
   function stc8C51Header() {
@@ -549,9 +558,16 @@
         ['P6M0', 0xCC], ['P6M1', 0xCB], ['P7M0', 0xE2], ['P7M1', 0xE1],
         ['IE2', 0xAF], ['IP2', 0xB5], ['IP2H', 0xB6], ['IPH', 0xB7], ['AUXINTIF', 0xEF],
         ['P_SW1', 0xA2], ['P_SW2', 0xBA], ['T2H', 0xD6], ['T2L', 0xD7],
-        ['SADDR', 0xA9], ['SADEN', 0xB9], ['WDT_CONTR', 0xC1]
+        ['SADDR', 0xA9], ['SADEN', 0xB9], ['WDT_CONTR', 0xC1],
+        ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE], ['ADCCFG', 0xDE],
+        ['CCON', 0xD8], ['CMOD', 0xD9], ['CCAPM0', 0xDA], ['CCAPM1', 0xDB],
+        ['CCAPM2', 0xDC], ['CCAPM3', 0xDD], ['CL', 0xE9], ['CH', 0xF9],
+        ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
+        ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
+        ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
+      macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
       bits: [
         ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],
         ['P04', 0x84], ['P05', 0x85], ['P06', 0x86], ['P07', 0x87],
@@ -570,7 +586,9 @@
         ['P70', 0xF8], ['P71', 0xF9], ['P72', 0xFA], ['P73', 0xFB],
         ['P74', 0xFC], ['P75', 0xFD], ['P76', 0xFE], ['P77', 0xFF],
         ['ELVD', 0xAE], ['EADC', 0xAD],
-        ['PPCA', 0xBF], ['PLVD', 0xBE], ['PADC', 0xBD]
+        ['PPCA', 0xBF], ['PLVD', 0xBE], ['PADC', 0xBD],
+        ['CF', 0xDF], ['CR', 0xDE], ['CCF3', 0xDB], ['CCF2', 0xDA],
+        ['CCF1', 0xD9], ['CCF0', 0xD8]
       ]
     }
   };
@@ -591,6 +609,12 @@
     spec.aliases.forEach(function (item) {
       out += '#define ' + item[0] + ' ' + item[1] + '\n';
     });
+    if (spec.macros && spec.macros.length) {
+      if (spec.aliases.length) out += '\n';
+      spec.macros.forEach(function (item) {
+        out += '#define ' + item[0] + ' ' + item[1] + '\n';
+      });
+    }
     if (spec.bits.length) out += '\n';
     spec.bits.forEach(function (item) {
       out += '__sbit __at (' + hexValue(item[1]) + ') ' + item[0] + ';\n';
@@ -844,7 +868,7 @@
       + '可按上面的 `__sfr` 写法补声明。\n\n'
       + '## 验证范围\n\n'
       + '在 SDCC 4.4.0 上，带芯片头的 STC12 / STC15 / STC8 三套实际导出包已经跑通 `sdcc -c`、`sdcc` 链接和 `packihx`，'
-      + '分别生成 440 B / 448 B / 494 B 的 `firmware.hex`。这验证的是导出器改写后的关键字、芯片头地址和 Makefile 链路；'
+      + '分别生成 440 B / 448 B / 414 B 的 `firmware.hex`。这验证的是导出器改写后的关键字、芯片头地址和 Makefile 链路；'
       + '芯片头覆盖芯片资料里的 SFR 地址，但不代表仿真器已建模所有对应外设。\n\n'
       + '## 目标芯片说明\n\n' + chip.sdccHint + '\n\n'
       + '## 烧录\n\n'

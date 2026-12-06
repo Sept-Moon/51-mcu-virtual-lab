@@ -1359,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-05 23:11</span>
+    <span class="build-tag" id="build-tag">构建 12-06 11:14</span>
   </div>
 </header>
 
@@ -3058,9 +3058,9 @@ window.addEventListener('message', function (e) {
     note: 'T0/T1 复位 12T，AUXR.7/6 可切 1T；PCA 2 路 9 位 PWM；UART2 用 BRT'
   };
 
-  /* 第四颗芯片：STC8A8K64S4A12。2.3.9 先交付可切换预览，范围限定在
-     GPIO、T0/T1/T2 和 UART1；P0~P7 都能在 SFR 层读写，40 脚预览板
-     只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
+  /* 第四颗芯片：STC8A8K64S4A12。2.3.11 接入 GPIO、T0/T1/T2、UART1、
+     16 路 12 位 ADC 与 4 路 PCA/CCP/PWM；P0~P7 都能在 SFR 层读写，
+     40 脚预览板只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
   var STC8A8K64S4A12_CORE = {
     id: 'stc8a8k64s4a12',
     name: 'STC8A8K64S4A12',
@@ -3071,19 +3071,27 @@ window.addEventListener('message', function (e) {
     auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
     package: 'LQFP64',
     preview: true,
-    exportable: true,              /* 2.3.10：可导出 C51 / SDCC 工程，外设仍是预览范围 */
+    exportable: true,              /* 可导出 C51 / SDCC 工程；未接入外设仍留后续版本 */
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
-               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO',
+               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO', 'P_SW1',
                'P4', 'P5', 'P6', 'P7', 'T2H', 'T2L',
                'P0M0', 'P0M1', 'P1M0', 'P1M1', 'P2M0', 'P2M1', 'P3M0', 'P3M1',
-               'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1'],
+               'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1',
+               'ADC_CONTR', 'ADC_RES', 'ADC_RESL', 'ADCCFG',
+               'CCON', 'CMOD', 'CCAPM0', 'CCAPM1', 'CCAPM2', 'CCAPM3',
+               'CL', 'CH', 'CCAP0L', 'CCAP0H', 'CCAP1L', 'CCAP1H',
+               'CCAP2L', 'CCAP2H', 'CCAP3L', 'CCAP3H',
+               'PCA_PWM0', 'PCA_PWM1', 'PCA_PWM2', 'PCA_PWM3'],
     bitAlias: {
       IT0: ['TCON', 0], IE0: ['TCON', 1], IT1: ['TCON', 2], IE1: ['TCON', 3],
       TR0: ['TCON', 4], TF0: ['TCON', 5], TR1: ['TCON', 6], TF1: ['TCON', 7],
       EX0: ['IE', 0], ET0: ['IE', 1], EX1: ['IE', 2], ET1: ['IE', 3],
-      ES: ['IE', 4], EA: ['IE', 7],
+      ES: ['IE', 4], EADC: ['IE', 5], EA: ['IE', 7],
+      ADC_POWER: ['ADC_CONTR', 7], ADC_START: ['ADC_CONTR', 6], ADC_FLAG: ['ADC_CONTR', 5],
+      CR: ['CCON', 6], CF: ['CCON', 7],
+      CCF0: ['CCON', 0], CCF1: ['CCON', 1], CCF2: ['CCON', 2], CCF3: ['CCON', 3],
       PX0: ['IP', 0], PT0: ['IP', 1], PX1: ['IP', 2], PT1: ['IP', 3], PS: ['IP', 4],
       RI: ['SCON', 0], TI: ['SCON', 1], RB8: ['SCON', 2], TB8: ['SCON', 3],
       REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
@@ -3113,6 +3121,46 @@ window.addEventListener('message', function (e) {
     uart1Clock: 't2',             /* AUXR.S1ST2=1 时 UART1 用 T2 做波特率 */
     uart1M0x6Div: 2,              /* STC8：UART_M0x6=1 时方式 0 为 SYSclk/2 */
     vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12],
+    /* 16 路 12 位 ADC：0~7 为 P1.0~P1.7，8~14 为 P0.0~P0.6；
+       通道 15 是内部 1.344V 参考电压测试通道。ADC_CONTR：B7 POWER、B6 START、B5 FLAG、低 4 位通道。 */
+    adc: {
+      channels: 16,
+      vec: 5,
+      bits: 12,
+      pins: ['P1.0', 'P1.1', 'P1.2', 'P1.3', 'P1.4', 'P1.5', 'P1.6', 'P1.7',
+             'P0.0', 'P0.1', 'P0.2', 'P0.3', 'P0.4', 'P0.5', 'P0.6', 'REF'],
+      powerBit: 0x80,
+      startBit: 0x40,
+      flagBit: 0x20,
+      chMask: 0x0F,
+      alignReg: 'ADCCFG',
+      alignBit: 0x20
+    },
+    /* 4 个 PCA/CCP 模块；P_SW1.B5:B4 选四组复用引脚，默认 00：
+       ECI=P1.2，CCP0=P1.7，CCP1=P1.6，CCP2=P1.5，CCP3=P1.4。 */
+    pca: {
+      vec: 7,
+      switchReg: 'P_SW1',
+      switchMask: 0x30,
+      switchShift: 4,
+      clockDivs: [12, 2, 12, 12, 1, 4, 6, 8],
+      t0Clock: true,
+      eciClock: true,
+      pwm10Bit: true,
+      fallback: { 2: 'T0 溢出', 3: 'ECI 外部时钟' },
+      groups: [
+        { eci: 'P1.2', pins: ['P1.7', 'P1.6', 'P1.5', 'P1.4'] },
+        { eci: 'P2.2', pins: ['P2.3', 'P2.4', 'P2.5', 'P2.6'] },
+        { eci: 'P7.4', pins: ['P7.0', 'P7.1', 'P7.2', 'P7.3'] },
+        { eci: 'P3.5', pins: ['P3.3', 'P3.2', 'P3.1', 'P3.0'] }
+      ],
+      modules: [
+        { name: 'CCP0', pin: 'P1.7', mode: 'CCAPM0', l: 'CCAP0L', h: 'CCAP0H', aux: 'PCA_PWM0' },
+        { name: 'CCP1', pin: 'P1.6', mode: 'CCAPM1', l: 'CCAP1L', h: 'CCAP1H', aux: 'PCA_PWM1' },
+        { name: 'CCP2', pin: 'P1.5', mode: 'CCAPM2', l: 'CCAP2L', h: 'CCAP2H', aux: 'PCA_PWM2' },
+        { name: 'CCP3', pin: 'P1.4', mode: 'CCAPM3', l: 'CCAP3L', h: 'CCAP3H', aux: 'PCA_PWM3' }
+      ]
+    },
     clockOut: {
       T0: { bit: 0x01, pin: 'P3.5' },
       T1: { bit: 0x02, pin: 'P3.4' },
@@ -4202,33 +4250,49 @@ window.addEventListener('message', function (e) {
      转换时间没有按 SPEED 精确建模——教学代码都是轮询 FLAG 或等中断。
   ------------------------------------------------------------------ */
   VM.prototype.serviceAdc = function* () {
-    var s = this.sfr;
-    if (!(s.ADC_CONTR & 0x80)) { this.adc.pending = false; return; }
-    if (!(s.ADC_CONTR & 0x08)) { this.adc.pending = false; return; }
+    var s = this.sfr, cfg = this.core.adc || {};
+    var powerBit = cfg.powerBit || 0x80;
+    var startBit = cfg.startBit || 0x08;
+    var flagBit = cfg.flagBit || 0x10;
+    var chMask = cfg.chMask || 0x07;
+    var bits = cfg.bits || 10;
+    var maxRaw = (1 << bits) - 1;
+    if (!(s.ADC_CONTR & powerBit)) { this.adc.pending = false; return; }
+    if (!(s.ADC_CONTR & startBit)) { this.adc.pending = false; return; }
     if (!this.adc.pending) { this.adc.pending = true; return; }
-    var ch = s.ADC_CONTR & 0x07;
-    if (!(s.P1ASF & (1 << ch)) && !this.adc.hinted[ch]) {
+    var ch = s.ADC_CONTR & chMask;
+    if (cfg.asfReg && !(s[cfg.asfReg] & (1 << ch)) && !this.adc.hinted[ch]) {
       this.adc.hinted[ch] = true;
-      this.log('ADC 通道 ' + ch + ' 没在 P1ASF 里打开模拟功能（P1ASF=0x'
-        + (s.P1ASF & 0xFF).toString(16).toUpperCase() + '），仍按该引脚电压转换');
+      this.log('ADC 通道 ' + ch + ' 没在 ' + cfg.asfReg + ' 里打开模拟功能（' + cfg.asfReg + '=0x'
+        + (s[cfg.asfReg] & 0xFF).toString(16).toUpperCase() + '），仍按该引脚电压转换');
     }
     var raw = 0;
     if (this.hw && this.hw.adcRead) raw = this.hw.adcRead(ch) | 0;
     if (raw < 0) raw = 0;
-    if (raw > 1023) raw = 1023;
-    var adrj = this.core.adc.adrjReg
-      ? !!(s[this.core.adc.adrjReg] & this.core.adc.adrjBit)
-      : !!(s.CLK_DIV & 0x20);
-    if (adrj) {                          /* ADRJ=1：RES 存高 2 位，RESL 存低 8 位 */
+    if (raw > maxRaw) raw = maxRaw;
+    var rightAlign = cfg.alignReg
+      ? !!(s[cfg.alignReg] & cfg.alignBit)
+      : (cfg.adrjReg
+        ? !!(s[cfg.adrjReg] & cfg.adrjBit)
+        : !!(s.CLK_DIV & 0x20));
+    if (bits === 12) {
+      if (rightAlign) {                  /* RESFMT=1：RES 存高 4 位，RESL 存低 8 位 */
+        s.ADC_RES = (raw >> 8) & 0x0F;
+        s.ADC_RESL = raw & 0xFF;
+      } else {                           /* RESFMT=0：RES 存高 8 位，RESL 高 4 位存低 4 位 */
+        s.ADC_RES = (raw >> 4) & 0xFF;
+        s.ADC_RESL = ((raw & 0x0F) << 4);
+      }
+    } else if (rightAlign) {             /* 10 位：RES 存高 2 位，RESL 存低 8 位 */
       s.ADC_RES = (raw >> 8) & 0x03;
       s.ADC_RESL = raw & 0xFF;
-    } else {                             /* ADRJ=0：RES 存高 8 位，RESL 存低 2 位 */
+    } else {                             /* 10 位：RES 存高 8 位，RESL 存低 2 位 */
       s.ADC_RES = (raw >> 2) & 0xFF;
       s.ADC_RESL = raw & 0x03;
     }
-    s.ADC_CONTR = (s.ADC_CONTR & ~0x08) | 0x10;
+    s.ADC_CONTR = (s.ADC_CONTR & ~startBit) | flagBit;
     this.adc.pending = false;
-    var f = this.isr[5], ie = s.IE;
+    var f = this.isr[cfg.vec || 5], ie = s.IE;
     if ((ie & 0x80) && (ie & 0x20) && f && !this.inIsr) {
       this.inIsr = true;
       try { yield* this.callFunction(f.name, [], this.line); }
@@ -4483,9 +4547,16 @@ window.addEventListener('message', function (e) {
     }
     var sel = (aux >> 6) & 0x03;
     var bits = sel === 1 ? 7 : (sel === 2 ? 6 : 8);
+    if (sel === 3 && this.core.pca.pwm10Bit) bits = 10;
     var period = 1 << bits;
     var mask = period - 1;
-    var cmp = ((aux & 0x01) << bits) | (s[m.l] & mask);
+    var cmp;
+    if (bits === 10) {
+      /* 10 位比较值 = {EPCnL, XCCAPnL[1:0], CCAPnL[7:0]}。 */
+      cmp = ((aux & 0x01) << 10) | (((aux >> 2) & 0x03) << 8) | (s[m.l] & 0xFF);
+    } else {
+      cmp = ((aux & 0x01) << bits) | (s[m.l] & mask);
+    }
     var duty = (period - Math.min(cmp, period)) / period;
     if (duty < 0) duty = 0;
     if (duty > 1) duty = 1;
@@ -4501,8 +4572,14 @@ window.addEventListener('message', function (e) {
   VM.prototype.pcaPwmReload = function (i) {
     var s = this.sfr, m = this.core.pca.modules[i], aux = s[m.aux] || 0;
     var info = this.pcaPwmInfo(i);
-    s[m.l] = s[m.h] & info.mask;
-    s[m.aux] = (aux & ~0x01) | ((aux & 0x02) >> 1);
+    if (info.bits === 10) {
+      /* 10 位重装把 XCCAPnH 与 EPCnH 一并复制到比较侧。 */
+      s[m.l] = s[m.h] & 0xFF;
+      s[m.aux] = (aux & ~0x0D) | ((aux & 0x02) >> 1) | ((aux & 0x30) >> 2);
+    } else {
+      s[m.l] = s[m.h] & info.mask;
+      s[m.aux] = (aux & ~0x01) | ((aux & 0x02) >> 1);
+    }
   };
   VM.prototype.servicePca = function* () {
     var s = this.sfr, core = this.core, p = this.pca;

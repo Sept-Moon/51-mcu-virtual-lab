@@ -831,8 +831,8 @@
 
   /* ---------------- 板载器件：DS1302 时钟 / XPT2046 模数 ---------------- */
   var devState = { pot: 50, ntc: 25, ldr: 500, ext: 2.5, temp: 25, batt: true,
-    adc: [0, 0, 0, 0, 0, 0, 0, 0], spiMode: 'flash',
-    pcaSignal: { channel: 0, hz: 100, on: false } };   /* STC15 片内 ADC 8 路，0~1023；SPI 从机默认 Flash */
+    adc: new Array(16).fill(0), spiMode: 'flash',
+    pcaSignal: { channel: 0, hz: 100, on: false } };   /* 片内 ADC 最多 16 路；SPI 从机默认 Flash */
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -918,7 +918,7 @@
     hw.setTemp(devState.temp);
     hw.setRtcBattery(devState.batt, vm);
     hw.setSpiMode(devState.spiMode);
-    for (var i = 0; i < 8; i++) hw.setAdc(i, devState.adc[i] || 0);
+    for (var i = 0; i < 16; i++) hw.setAdc(i, devState.adc[i] || 0);
     applyPcaSignal();
   }
   /* 波形源属于虚拟板，不属于某次编译；新建 VM 后按面板设置重新接上 */
@@ -975,9 +975,15 @@
         var pcaCount = chipExt.pca ? chipExt.pca.modules.length : 0;
         var anyPwm = false;
         var ccpPins = vm && vm.pcaPins ? vm.pcaPins() : ['P1.1', 'P1.0', 'P3.7'];
-        for (var pi = 0; pi < 3; pi++) {
+        for (var ri = 0; ri < 4; ri++) {
+          var hiddenRow = ri >= pcaCount;
+          var rowP = $('pwm-p' + ri);
+          if (rowP && rowP.parentNode) rowP.parentNode.hidden = hiddenRow;
+          var rowC = $('ccp-p' + ri);
+          if (rowC && rowC.parentNode) rowC.parentNode.hidden = hiddenRow;
+        }
+        for (var pi = 0; pi < pcaCount; pi++) {
           var pp = $('pwm-p' + pi);
-          if (pp && pp.parentNode) pp.parentNode.hidden = pi >= pcaCount;
           if (pi >= pcaCount) continue;
           var pw = hw && hw.pwm ? hw.pwm[pi] : null;
           var pv = $('pwm-v' + pi), pm = $('pwm-m' + pi);
@@ -997,9 +1003,7 @@
         /* CCP 捕获/软件定时器：模式、16 位读数与 CCF 标志 */
         var snap = vm && vm.pcaSnapshot ? vm.pcaSnapshot() : [];
         var anyCcp = false, anyCcf = false;
-        for (var ci = 0; ci < 3; ci++) {
-          var cpPinEl = $('ccp-p' + ci);
-          if (cpPinEl && cpPinEl.parentNode) cpPinEl.parentNode.hidden = ci >= pcaCount;
+        for (var ci = 0; ci < pcaCount; ci++) {
           if (ci >= pcaCount) continue;
           var cp = snap[ci] || { pin: ccpPins ? ccpPins[ci] : null, value: 0, ccf: false };
           var cpPin = $('ccp-p' + ci), cpMode = $('ccp-m' + ci), cpVal = $('ccp-v' + ci);
@@ -1035,8 +1039,34 @@
           co.textContent = anyCcf ? 'CCF' : (anyCcp ? '运行' : '停');
           if (co.classList) co.classList.toggle('is-idle', !anyCcf && !anyCcp);
         }
+        var adcChannels = chipExt.adc ? (chipExt.adc.channels || 8) : 0;
+        var adcPins = chipExt.adc && Array.isArray(chipExt.adc.pins) ? chipExt.adc.pins : [];
+        var adcPinLabel = function (i) { return adcPins[i] || 'P1.' + i; };
+        var adcBits = chipExt.adc ? (chipExt.adc.bits || 10) : 10;
+        var adcMax = (1 << adcBits) - 1;
+        for (var ai = 0; ai < 16; ai++) {
+          var adcEl = $('adc-' + ai);
+          if (!adcEl) continue;
+          var adcRow = adcEl.closest('.dev-range');
+          var adcVisible = ai < adcChannels;
+          if (adcRow) adcRow.hidden = !adcVisible;
+          if (!adcVisible) continue;
+          var adcSpan = adcRow ? adcRow.querySelector('span') : null;
+          var adcOut = $('adc-' + ai + '-v');
+          if (adcSpan) adcSpan.textContent = adcPinLabel(ai);
+          adcEl.max = adcMax;
+          if (+devState.adc[ai] > adcMax) devState.adc[ai] = adcMax;
+          adcEl.value = devState.adc[ai] || 0;
+          if (adcOut) adcOut.textContent = devState.adc[ai] || 0;
+        }
+        var adcNote = $('adc-note');
+        if (adcNote) {
+          adcNote.textContent = adcBits === 12
+            ? '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 1.344V'
+            : '10 位 · 与矩阵键盘共用 P1';
+        }
         var ao = $('adc-out');
-        if (ao) ao.textContent = 'P1.0 · ' + devState.adc[0];
+        if (ao) ao.textContent = adcPinLabel(0) + ' · ' + (devState.adc[0] || 0);
 
         /* LVD：只有 STC12 有；按钮注入事件，状态直接读 PCON.LVDF / IE.ELVD */
         var lvdCard = $('dev-lvd-card');
@@ -1136,10 +1166,12 @@
         var spTiming = $('spi-timing');
         if (spTiming && vm && vm.spiTiming) {
           var timing = vm.spiTiming();
-          spTiming.textContent = (timing.master ? '主机' : '从机')
-            + ' · CPOL=' + timing.cpol + ' CPHA=' + timing.cpha
-            + ' · ' + (timing.sampleEdge === 'leading' ? '首边沿' : '次边沿') + '采样'
-            + (timing.byteUs ? ' · 8 位 ' + timing.byteUs.toFixed(1) + ' µs' : '');
+          if (timing) {
+            spTiming.textContent = (timing.master ? '主机' : '从机')
+              + ' · CPOL=' + timing.cpol + ' CPHA=' + timing.cpha
+              + ' · ' + (timing.sampleEdge === 'leading' ? '首边沿' : '次边沿') + '采样'
+              + (timing.byteUs ? ' · 8 位 ' + timing.byteUs.toFixed(1) + ' µs' : '');
+          }
         }
         var spWcol = $('spi-wcol');
         if (spWcol) {
@@ -1227,8 +1259,8 @@
     bindRange('xpt-pot', 'pot', function (v) { return v + '%'; });
     bindRange('xpt-ntc', 'ntc', function (v) { return v + '℃'; });
     bindRange('xpt-ldr', 'ldr', function (v) { return v + ' lx'; });
-    /* STC15 片内 ADC：8 路滑杆，直接写进硬件模型的 P1.0~P1.7 */
-    for (var ai = 0; ai < 8; ai++) (function (ch) {
+    /* 片内 ADC：按核表通道数显示滑杆，值直接写进硬件模型 */
+    for (var ai = 0; ai < 16; ai++) (function (ch) {
       var el = $('adc-' + ch), out = $('adc-' + ch + '-v');
       if (!el || !el.addEventListener) return;
       var syncAdc = function () {
@@ -7526,6 +7558,7 @@
     hw.syncAll(vm);
     applyDevices();
     applyExtras();
+    renderDevices();
     resetRenderCache();
     reapplyMatrix();
     lastGutterLine = -1;
@@ -9475,6 +9508,7 @@
       hw.syncAll(vm);
       applyDevices();
       applyExtras();
+      renderDevices();
       resetRenderCache();
       reapplyMatrix();
       lastGutterLine = -1;

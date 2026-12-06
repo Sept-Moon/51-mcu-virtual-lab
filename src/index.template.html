@@ -474,16 +474,24 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <div class="dev-card">
               <div class="dev-head"><b>片内 ADC</b><span id="adc-out" class="dev-pill is-idle">P1.0 · 0</span></div>
               <div class="dev-adc-grid">
-                <label class="dev-range"><span>P1.0</span><input id="adc-0" type="range" min="0" max="1023" value="0"><b id="adc-0-v">0</b></label>
-                <label class="dev-range"><span>P1.1</span><input id="adc-1" type="range" min="0" max="1023" value="0"><b id="adc-1-v">0</b></label>
-                <label class="dev-range"><span>P1.2</span><input id="adc-2" type="range" min="0" max="1023" value="0"><b id="adc-2-v">0</b></label>
-                <label class="dev-range"><span>P1.3</span><input id="adc-3" type="range" min="0" max="1023" value="0"><b id="adc-3-v">0</b></label>
-                <label class="dev-range"><span>P1.4</span><input id="adc-4" type="range" min="0" max="1023" value="0"><b id="adc-4-v">0</b></label>
-                <label class="dev-range"><span>P1.5</span><input id="adc-5" type="range" min="0" max="1023" value="0"><b id="adc-5-v">0</b></label>
-                <label class="dev-range"><span>P1.6</span><input id="adc-6" type="range" min="0" max="1023" value="0"><b id="adc-6-v">0</b></label>
-                <label class="dev-range"><span>P1.7</span><input id="adc-7" type="range" min="0" max="1023" value="0"><b id="adc-7-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-0" type="range" min="0" max="1023" value="0"><b id="adc-0-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-1" type="range" min="0" max="1023" value="0"><b id="adc-1-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-2" type="range" min="0" max="1023" value="0"><b id="adc-2-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-3" type="range" min="0" max="1023" value="0"><b id="adc-3-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-4" type="range" min="0" max="1023" value="0"><b id="adc-4-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-5" type="range" min="0" max="1023" value="0"><b id="adc-5-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-6" type="range" min="0" max="1023" value="0"><b id="adc-6-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-7" type="range" min="0" max="1023" value="0"><b id="adc-7-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-8" type="range" min="0" max="4095" value="0"><b id="adc-8-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-9" type="range" min="0" max="4095" value="0"><b id="adc-9-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-10" type="range" min="0" max="4095" value="0"><b id="adc-10-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-11" type="range" min="0" max="4095" value="0"><b id="adc-11-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-12" type="range" min="0" max="4095" value="0"><b id="adc-12-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-13" type="range" min="0" max="4095" value="0"><b id="adc-13-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-14" type="range" min="0" max="4095" value="0"><b id="adc-14-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-15" type="range" min="0" max="4095" value="0"><b id="adc-15-v">0</b></label>
               </div>
-              <div class="dev-note">10 位 · 与矩阵键盘共用 P1</div>
+              <div class="dev-note" id="adc-note">10 位 · 与矩阵键盘共用 P1</div>
             </div>
             <div class="dev-card" id="dev-lvd-card" hidden>
               <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
@@ -499,6 +507,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-pwm-row"><span>CCP0</span><b id="pwm-p0">P1.1</b><i aria-hidden="true"><em id="pwm-m0"></em></i><b id="pwm-v0">—</b></div>
               <div class="dev-pwm-row"><span>CCP1</span><b id="pwm-p1">P1.0</b><i aria-hidden="true"><em id="pwm-m1"></em></i><b id="pwm-v1">—</b></div>
               <div class="dev-pwm-row"><span>CCP2</span><b id="pwm-p2">P3.7</b><i aria-hidden="true"><em id="pwm-m2"></em></i><b id="pwm-v2">—</b></div>
+              <div class="dev-pwm-row"><span>CCP3</span><b id="pwm-p3">P1.4</b><i aria-hidden="true"><em id="pwm-m3"></em></i><b id="pwm-v3">—</b></div>
             </div>
             <div class="dev-card" id="dev-ccp-card">
               <div class="dev-head"><b>CCP 捕获 / 定时器</b><span id="ccp-out" class="dev-pill is-idle">停</span></div>
@@ -508,6 +517,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <option value="0">CCP0</option>
                   <option value="1">CCP1</option>
                   <option value="2">CCP2</option>
+                  <option value="3">CCP3</option>
                 </select>
                 <select id="pca-sig-hz" aria-label="波形源频率">
                   <option value="100">100 Hz</option>
@@ -523,6 +533,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-ccp-row"><span>CCP0</span><b id="ccp-p0">P1.1</b><em id="ccp-m0">—</em><b id="ccp-v0">—</b></div>
               <div class="dev-ccp-row"><span>CCP1</span><b id="ccp-p1">P1.0</b><em id="ccp-m1">—</em><b id="ccp-v1">—</b></div>
               <div class="dev-ccp-row"><span>CCP2</span><b id="ccp-p2">P3.7</b><em id="ccp-m2">—</em><b id="ccp-v2">—</b></div>
+              <div class="dev-ccp-row"><span>CCP3</span><b id="ccp-p3">P1.4</b><em id="ccp-m3">—</em><b id="ccp-v3">—</b></div>
             </div>
             <div class="dev-card" id="dev-softpwm-card">
               <div class="dev-head"><b>16 位软件 PWM</b><span id="softpwm-out" class="dev-pill is-idle">停</span></div>

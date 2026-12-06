@@ -1,5 +1,5 @@
-/* 2.3.10 STC8 切芯与导出验收：
-   第四颗芯片能新建、能跑 P4/UART1、引脚板标 LQFP64 预览，C51 / SDCC 都能导出。 */
+/* 2.3.11 STC8 切芯、ADC/PCA 与导出验收：
+   第四颗芯片能新建、能跑 P4/UART1、板级 ADC/PCA、引脚板标 LQFP64 预览，C51 / SDCC 都能导出。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -84,6 +84,34 @@ async function chooseChip(page, chipId) {
     ok(!created.dialogOpen, '新建后切芯弹窗已收起');
     ok(!created.statusError, '新建 STC8 空白工程不是编译失败：' + created.status);
     ok(/空白工程/.test(created.build), '空白工程构建日志给出下一步提示，不冒充编译结果');
+
+    const board = await page.evaluate(() => {
+      const group = document.getElementById('dev-group-stc15');
+      const visible = rows => Array.from(rows).filter(r => !r.hidden);
+      const pwmRows = visible(group.querySelectorAll('.dev-pwm-row'));
+      const ccpRows = visible(Array.from(group.querySelectorAll('[id^="ccp-p"]')).map(el => el.parentNode));
+      const adcRows = visible(group.querySelectorAll('.dev-adc-grid .dev-range'));
+      return {
+        hidden: group.hidden,
+        sliders: adcRows.length,
+        labels: adcRows.map(r => r.querySelector('span').textContent),
+        pwmRows: pwmRows.length,
+        ccpRows: ccpRows.length,
+        pwmPins: pwmRows.map(r => r.querySelector('b').textContent),
+        ccpPins: ccpRows.map(r => r.querySelector('b').textContent),
+        adcMax: document.getElementById('adc-0').max,
+        sigOptions: document.getElementById('pca-sig-ch').options.length
+      };
+    });
+    ok(board.hidden === false, 'STC8 板级 ADC/PCA 分组展开');
+    ok(board.sliders === 16, 'STC8 板级显示 16 路可见 ADC 滑杆，实际 ' + board.sliders);
+    ok(board.labels.join(',') === 'P1.0,P1.1,P1.2,P1.3,P1.4,P1.5,P1.6,P1.7,P0.0,P0.1,P0.2,P0.3,P0.4,P0.5,P0.6,REF',
+      'ADC 标签按通道映射排列：' + board.labels.join(','));
+    ok(board.pwmRows === 4 && board.ccpRows === 4, 'STC8 PCA 卡片显示 4 路 CCP，实际 ' + board.pwmRows + '/' + board.ccpRows);
+    ok(board.pwmPins.join(',') === 'P1.7,P1.6,P1.5,P1.4', 'PWM 默认引脚为 CCP0~3：' + board.pwmPins.join(','));
+    ok(board.ccpPins.join(',') === 'P1.7,P1.6,P1.5,P1.4', 'CCP 默认引脚为 CCP0~3：' + board.ccpPins.join(','));
+    ok(board.adcMax === '4095', '12 位 ADC 滑杆量程到 4095，实际 ' + board.adcMax);
+    ok(board.sigOptions === 4, '波形源可选 4 路 CCP，实际 ' + board.sigOptions);
 
     // 引脚板：40 脚预览板仍只画 P0~P3，但丝印和副标题要标 LQFP64 预览
     await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
@@ -196,6 +224,30 @@ async function chooseChip(page, chipId) {
     ok(/Build target 'STC8A8K64S4A12'/.test(run.build),
       '编译日志的 Build target 是 STC8A8K64S4A12');
     await page.screenshot({ path: path.join(OUT, 'chip8-run-serial.png') });
+
+    await setCode(page, [
+      'void main(){',
+      '  CMOD=0x00; CCAPM0=0x42;',
+      '  CCAP0H=0x80; CCAP0L=0x80;',
+      '  CCON=0x40;',
+      '  while(1){ Delay(1); }',
+      '}'
+    ].join('\n'));
+    await page.click('#btn-run');
+    await sleep(1200);
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(300);
+    const pwmLive = await page.evaluate(() => ({
+      status: document.getElementById('status').textContent,
+      pin: document.getElementById('pwm-p0').textContent,
+      value: document.getElementById('pwm-v0').textContent,
+      out: document.getElementById('pwm-out').textContent,
+      problems: !document.getElementById('build-problems').hidden
+    }));
+    ok(/运行中/.test(pwmLive.status), 'STC8 PCA PWM 程序进入运行中：' + pwmLive.status);
+    ok(!pwmLive.problems, 'STC8 PCA PWM 程序没有编译问题');
+    ok(pwmLive.pin === 'P1.7' && pwmLive.value === '50.0%' && pwmLive.out === '输出中',
+      'CCP0 在 P1.7 输出 50.0% 占空比：' + pwmLive.pin + ' / ' + pwmLive.value + ' / ' + pwmLive.out);
 
     ok(errors.length === 0, '全程无页面错误' + (errors.length ? '：' + errors.join(' | ') : ''));
     console.log('\nSTC8 切芯与导出验收：' + pass + ' 项全过');

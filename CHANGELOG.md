@@ -1,5 +1,46 @@
 # 更新记录
 
+## 2.3.11 — 2026-12-06（STC8A8K64S4A12 第一批 L4：16 路 12 位 ADC + 4 路 PCA/CCP/PWM）
+
+这一版在 2.3.10 的 STC8 导出闭环上补第一批外设：ADC 按 16 路 12 位建模，PCA 扩到 4 个模块并接入板级 PWM/CCP 卡片。SPI、UART2、比较器、EEPROM、看门狗仍留到后续版本；本版不新增讲义。
+
+### ADC 内核
+
+- `src/vm.js` 的 STC8 核表补 ADC 描述：通道 0～7 为 P1.0～P1.7，通道 8～14 为 P0.0～P0.6，通道 15 对应内部 1.344 V 测试电压；位宽 12 位，中断向量 5。
+- `ADC_CONTR=0xBC`：`ADC_POWER=0x80`、`ADC_START=0x40`、`ADC_FLAG=0x20`，低 4 位为通道号；`ADC_RES=0xBD`、`ADC_RESL=0xBE`、`ADCCFG=0xDE`，`RESFMT=0x20`。
+- `serviceAdc` 改为按核表的位掩码、通道宽度、位宽和对齐寄存器配置；左对齐时 `RES=(raw>>4)&0xFF`、`RESL=(raw&0x0F)<<4`，右对齐时 `RES=(raw>>8)&0x0F`、`RESL=raw&0xFF`。旧 STC15 / STC12 的 10 位 ADC 打包路径保持不变。
+
+### PCA / CCP / PWM
+
+- STC8 PCA 建模为 4 个模块 CCP0～CCP3，中断向量 7；复用现有捕获、比较、软件翻转和 PWM 框架。
+- 寄存器覆盖 `CCON=0xD8`、`CMOD=0xD9`、`CCAPM0~3=0xDA~0xDD`、`CL=0xE9`、`CH=0xF9`、`CCAP0L/H~CCAP3L/H`、`PCA_PWM0~3=0xF2~0xF5`。
+- 默认引脚组：ECI=P1.2，CCP0=P1.7，CCP1=P1.6，CCP2=P1.5，CCP3=P1.4；`P_SW1.B5:B4` 在 P1 / P2 / P7 / P3 四组复用引脚间切换。
+- CPS[2:0] 分频表按手册映射：`/12`、`/2`、T0 溢出、ECI 外部时钟、`/1`、`/4`、`/6`、`/8`。
+- EBS=11 的 10 位 PWM 按 1024 计数回绕；比较值打包 `{EPCnL, XCCAPnL[1:0], CCAPnL[7:0]}`，重装时同步复制 `EPCnH`、`XCCAPnH[1:0]` 与 `CCAPnH[7:0]`。
+
+### 板级界面
+
+- `src/hw.js` 的 ADC 通道状态数组扩到 16 路，PWM 状态数组扩到 4 路；ADC 结果不再旧地夹紧到 1023，量程由 VM 按核表位宽夹紧。
+- `src/app.js` 按 `chipExt.pca.modules.length` 动态显隐 PWM/CCP 行；STC8 显示 4 路 PWM 与 4 路 CCP，ADC 滑杆按核表通道数显示到 16 路、量程 4095，ADC 输出引脚名从核表读取。
+- `src/index.template.html` 补 CCP3 的 PWM 行、CCP3 捕获行和波形源 CCP3 选项。
+- 切芯新建工程后立即刷新板级卡片；非 SPI 芯片上不再读取空 SPI 时序对象，避免板级渲染空指针。
+
+### 导出头
+
+- `src/toolchain-export.js` 的 STC8 C51 / SDCC 头补 ADC 与 4 路 PCA SFR；`CCON` 是位寻址 SFR，`CF/CR/CCF0~3` 保留为位别名。
+- `ADC_CONTR` 不可位寻址，因此 `ADC_POWER/ADC_START/ADC_FLAG` 在 C51 / SDCC 头中作为掩码宏导出，没有误写成 `sbit`。
+- SDCC 头支持普通 macros 数组；STC12 / STC15 既有导出断言不受影响。
+
+### 回归与边界
+
+- `test-chip8.js` 从 50 项增到 72 项：覆盖 16 路 12 位 ADC、左/右对齐打包、通道 5、8 位 PWM 50% 占空比与约 3906 Hz、10 位 PWM 50% 占空比/约 976.6 Hz/重装高位复制、4 模块快照、`P_SW1` 经编译器写入 SFR 并切换第二/第三组引脚，以及 C51 / SDCC 头中的 ADC/PCA SFR、PCA 位名和 ADC 控制宏。
+- `test-export.js` 仍为 15 组；`npm run lint`、`npm test`、`npm run verify`、`npm run test:wording`、全量 `npm run test:ui` 与 `npm run test:desktop` 通过；桌面壳回归 22 项。
+- `python build.py` 重建 `index.html` 999.2 KB、`hardware.html` 707.6 KB，构建戳 `12-06 11:14`；`sw.js` 缓存升到 `c51lab-v55`，版本号 2.3.11。
+- 本地生成 Windows 双包：免安装版 `51Lab-2.3.11-win-x64.exe` 105.77 MB，安装版 `51Lab-Setup-2.3.11-x64.exe` 116.23 MB；SHA-256 写入本地 `dist/SHA256SUMS.txt`，`dist/` 仍不提交。
+- 板级面板按核表显示 ADC 滑杆：STC15/12 仍为前 8 路，STC8 显示 16 路；通道 15 为内部 1.344 V 测试通道，当前沿用滑杆值做简化模型。
+- 10 位 PWM 已建模周期、比较值、占空比、频率和重装快照；尚未按 PCA 计数器逐拍翻转引脚电平，板级读数沿用现有 PWM 状态同步框架。
+- 新增 ADC/PCA 导出头已用 SDCC 4.4.0 复验：导出样例 `sdcc -c`、链接和 `packihx` 通过，生成 414 B 的 `firmware.hex`；本机没有 C51 编译器，C51 包仍只做结构和内容回归。
+
 ## 2.3.10 — 2026-12-05（STC8A8K64S4A12 工程导出闭环：C51 / SDCC）
 
 这一版把 2.3.9 的 STC8 导出拦截打开：C51 与 SDCC 工程都能正常确认、下载。C51 包自带 `STC8A8K64S4A12.H` 和 `REGX52.H` 垫片，不再依赖目标 IDE 的器件包头；SDCC 包按地址表生成 P4～P7、端口模式、`AUXR`/`AUXR2`/`IE2`/`AUXINTIF` 等扩展 SFR。讲义不新增，L4 外设留到后续版本。

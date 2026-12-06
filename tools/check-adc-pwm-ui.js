@@ -54,13 +54,14 @@ function ok(cond, msg) {
 
     const after = await page.evaluate(() => {
       const g = document.getElementById('dev-group-stc15');
-      const sliders = Array.from(document.querySelectorAll('#dev-group-stc15 input[type="range"]'));
+      const rows = Array.from(document.querySelectorAll('#dev-group-stc15 .dev-adc-grid .dev-range')).filter(r => !r.hidden);
       return {
         hidden: g.hidden,
         chips: document.querySelectorAll('#chip-menu .chip-opt').length,
-        sliders: sliders.length,
-        pwmRows: document.querySelectorAll('#dev-group-stc15 .dev-pwm-row').length,
-        labels: Array.from(document.querySelectorAll('#dev-group-stc15 .dev-adc-grid .dev-range > span')).map(e => e.textContent),
+        sliders: rows.length,
+        pwmRows: Array.from(document.querySelectorAll('#dev-group-stc15 .dev-pwm-row'))
+          .filter(r => !r.hidden).length,
+        labels: rows.map(e => e.querySelector('span').textContent),
         pwmOut: document.getElementById('pwm-out').textContent
       };
     });

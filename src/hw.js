@@ -32,9 +32,9 @@
     writes: 0
   };
 
-  /* 片内 ADC 的 8 路输入也放在外面：滑杆位置相当于板上的电位器，
-     重新编译/复位不该把它拧回 0。每路 0~1023，对应 P1.0~P1.7。 */
-  var ADC = { ch: [0, 0, 0, 0, 0, 0, 0, 0] };
+  /* 片内 ADC 输入也放在外面：滑杆位置相当于板上的电位器，
+     重新编译/复位不该把它拧回 0。STC15/12 用前 8 路 0~1023；STC8 为 16 路 0~4095。 */
+  var ADC = { ch: new Array(16).fill(0) };
 
   /* 虚拟 SPI Flash 的内容放在外面：复位/重编译不清，像真的掉电保存。
      64KB 够跑 25 系列的命令演示；默认全 0xFF，和擦除后的 Flash 一样。 */
@@ -66,12 +66,13 @@
       buzzer: { level: 1, flips: 0, lastFlip: -1e9, prevFlip: -1e9 },
       keys: { K1: 1, K2: 1, K3: 1, K4: 1 },     // 1 = 松开
       matrix: new Array(16).fill(0),             // 4×4 矩阵键盘，1 = 按下
-      adc: ADC,                                  // STC15 片内 ADC：8 路 0~1023
-      /* STC15 片内 PCA/PWM：3 路。VM 按寄存器算出状态后写这里，界面只读。 */
+      adc: ADC,                                  // 片内 ADC：最多 16 路，量程由核表位宽决定
+      /* 片内 PCA/PWM：最多 4 路。VM 按寄存器算出状态后写这里，界面只读。 */
       pwm: [
         { on: false, duty: 0, hz: 0, pin: 'P1.1' },
         { on: false, duty: 0, hz: 0, pin: 'P1.0' },
-        { on: false, duty: 0, hz: 0, pin: 'P3.7' }
+        { on: false, duty: 0, hz: 0, pin: 'P3.7' },
+        { on: false, duty: 0, hz: 0, pin: 'P1.4' }
       ],
       /* STC15 硬件 SPI 的虚拟从机：默认 GD25Q80 Flash，也可以切成逐字节回环。
          cmd/phase 由 VM 每次写 SPDAT 推进，SS 上升沿由 spiCsHigh 收尾。 */
@@ -848,13 +849,13 @@
       for (var i = 0; i < 8; i++) hw.leds[i] = ((p2 >> i) & 1) === 0 ? 1 : 0;
     };
 
-    /* 片内 ADC：第 ch 路对应 P1.ch，返回 0~1023 */
+    /* 片内 ADC：通道号由芯片描述表决定；这里只保存滑杆值，量程由 VM 按位数夹紧 */
     hw.adcRead = function (ch) {
-      var v = hw.adc.ch[ch & 7] | 0;
-      return v < 0 ? 0 : (v > 1023 ? 1023 : v);
+      var v = hw.adc.ch[ch & 15] | 0;
+      return v < 0 ? 0 : v;
     };
     hw.setAdc = function (ch, v) {
-      hw.adc.ch[ch & 7] = Math.max(0, Math.min(1023, v | 0));
+      hw.adc.ch[ch & 15] = Math.max(0, Math.min(4095, v | 0));
     };
     /* 片内 PCA/PWM：VM 按 CCAPnH 算出占空比后同步过来，界面只读 */
     hw.setPwm = function (i, on, duty, hz, pin, bits) {

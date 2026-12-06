@@ -59,7 +59,8 @@ async function loadCode(page, src) {
 
     const card = await page.evaluate(() => {
       const host = document.getElementById('dev-ccp-card');
-      const rows = host ? Array.from(host.querySelectorAll('.dev-ccp-row')) : [];
+      const allRows = host ? Array.from(host.querySelectorAll('.dev-ccp-row')) : [];
+      const rows = allRows.filter(r => !r.hidden);
       return {
         exists: !!host,
         rows: rows.length,

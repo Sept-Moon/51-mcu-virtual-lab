@@ -5172,16 +5172,24 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <div class="dev-card">
               <div class="dev-head"><b>片内 ADC</b><span id="adc-out" class="dev-pill is-idle">P1.0 · 0</span></div>
               <div class="dev-adc-grid">
-                <label class="dev-range"><span>P1.0</span><input id="adc-0" type="range" min="0" max="1023" value="0"><b id="adc-0-v">0</b></label>
-                <label class="dev-range"><span>P1.1</span><input id="adc-1" type="range" min="0" max="1023" value="0"><b id="adc-1-v">0</b></label>
-                <label class="dev-range"><span>P1.2</span><input id="adc-2" type="range" min="0" max="1023" value="0"><b id="adc-2-v">0</b></label>
-                <label class="dev-range"><span>P1.3</span><input id="adc-3" type="range" min="0" max="1023" value="0"><b id="adc-3-v">0</b></label>
-                <label class="dev-range"><span>P1.4</span><input id="adc-4" type="range" min="0" max="1023" value="0"><b id="adc-4-v">0</b></label>
-                <label class="dev-range"><span>P1.5</span><input id="adc-5" type="range" min="0" max="1023" value="0"><b id="adc-5-v">0</b></label>
-                <label class="dev-range"><span>P1.6</span><input id="adc-6" type="range" min="0" max="1023" value="0"><b id="adc-6-v">0</b></label>
-                <label class="dev-range"><span>P1.7</span><input id="adc-7" type="range" min="0" max="1023" value="0"><b id="adc-7-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-0" type="range" min="0" max="1023" value="0"><b id="adc-0-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-1" type="range" min="0" max="1023" value="0"><b id="adc-1-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-2" type="range" min="0" max="1023" value="0"><b id="adc-2-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-3" type="range" min="0" max="1023" value="0"><b id="adc-3-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-4" type="range" min="0" max="1023" value="0"><b id="adc-4-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-5" type="range" min="0" max="1023" value="0"><b id="adc-5-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-6" type="range" min="0" max="1023" value="0"><b id="adc-6-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-7" type="range" min="0" max="1023" value="0"><b id="adc-7-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-8" type="range" min="0" max="4095" value="0"><b id="adc-8-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-9" type="range" min="0" max="4095" value="0"><b id="adc-9-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-10" type="range" min="0" max="4095" value="0"><b id="adc-10-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-11" type="range" min="0" max="4095" value="0"><b id="adc-11-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-12" type="range" min="0" max="4095" value="0"><b id="adc-12-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-13" type="range" min="0" max="4095" value="0"><b id="adc-13-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-14" type="range" min="0" max="4095" value="0"><b id="adc-14-v">0</b></label>
+                <label class="dev-range"><span></span><input id="adc-15" type="range" min="0" max="4095" value="0"><b id="adc-15-v">0</b></label>
               </div>
-              <div class="dev-note">10 位 · 与矩阵键盘共用 P1</div>
+              <div class="dev-note" id="adc-note">10 位 · 与矩阵键盘共用 P1</div>
             </div>
             <div class="dev-card" id="dev-lvd-card" hidden>
               <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
@@ -5197,6 +5205,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-pwm-row"><span>CCP0</span><b id="pwm-p0">P1.1</b><i aria-hidden="true"><em id="pwm-m0"></em></i><b id="pwm-v0">—</b></div>
               <div class="dev-pwm-row"><span>CCP1</span><b id="pwm-p1">P1.0</b><i aria-hidden="true"><em id="pwm-m1"></em></i><b id="pwm-v1">—</b></div>
               <div class="dev-pwm-row"><span>CCP2</span><b id="pwm-p2">P3.7</b><i aria-hidden="true"><em id="pwm-m2"></em></i><b id="pwm-v2">—</b></div>
+              <div class="dev-pwm-row"><span>CCP3</span><b id="pwm-p3">P1.4</b><i aria-hidden="true"><em id="pwm-m3"></em></i><b id="pwm-v3">—</b></div>
             </div>
             <div class="dev-card" id="dev-ccp-card">
               <div class="dev-head"><b>CCP 捕获 / 定时器</b><span id="ccp-out" class="dev-pill is-idle">停</span></div>
@@ -5206,6 +5215,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <option value="0">CCP0</option>
                   <option value="1">CCP1</option>
                   <option value="2">CCP2</option>
+                  <option value="3">CCP3</option>
                 </select>
                 <select id="pca-sig-hz" aria-label="波形源频率">
                   <option value="100">100 Hz</option>
@@ -5221,6 +5231,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-ccp-row"><span>CCP0</span><b id="ccp-p0">P1.1</b><em id="ccp-m0">—</em><b id="ccp-v0">—</b></div>
               <div class="dev-ccp-row"><span>CCP1</span><b id="ccp-p1">P1.0</b><em id="ccp-m1">—</em><b id="ccp-v1">—</b></div>
               <div class="dev-ccp-row"><span>CCP2</span><b id="ccp-p2">P3.7</b><em id="ccp-m2">—</em><b id="ccp-v2">—</b></div>
+              <div class="dev-ccp-row"><span>CCP3</span><b id="ccp-p3">P1.4</b><em id="ccp-m3">—</em><b id="ccp-v3">—</b></div>
             </div>
             <div class="dev-card" id="dev-softpwm-card">
               <div class="dev-head"><b>16 位软件 PWM</b><span id="softpwm-out" class="dev-pill is-idle">停</span></div>
@@ -6867,9 +6878,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     note: 'T0/T1 复位 12T，AUXR.7/6 可切 1T；PCA 2 路 9 位 PWM；UART2 用 BRT'
   };
 
-  /* 第四颗芯片：STC8A8K64S4A12。2.3.9 先交付可切换预览，范围限定在
-     GPIO、T0/T1/T2 和 UART1；P0~P7 都能在 SFR 层读写，40 脚预览板
-     只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
+  /* 第四颗芯片：STC8A8K64S4A12。2.3.11 接入 GPIO、T0/T1/T2、UART1、
+     16 路 12 位 ADC 与 4 路 PCA/CCP/PWM；P0~P7 都能在 SFR 层读写，
+     40 脚预览板只画 P0~P3，P4~P7 按芯片手册保留为 SFR。 */
   var STC8A8K64S4A12_CORE = {
     id: 'stc8a8k64s4a12',
     name: 'STC8A8K64S4A12',
@@ -6880,19 +6891,27 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
     package: 'LQFP64',
     preview: true,
-    exportable: true,              /* 2.3.10：可导出 C51 / SDCC 工程，外设仍是预览范围 */
+    exportable: true,              /* 可导出 C51 / SDCC 工程；未接入外设仍留后续版本 */
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
-               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO',
+               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO', 'P_SW1',
                'P4', 'P5', 'P6', 'P7', 'T2H', 'T2L',
                'P0M0', 'P0M1', 'P1M0', 'P1M1', 'P2M0', 'P2M1', 'P3M0', 'P3M1',
-               'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1'],
+               'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1',
+               'ADC_CONTR', 'ADC_RES', 'ADC_RESL', 'ADCCFG',
+               'CCON', 'CMOD', 'CCAPM0', 'CCAPM1', 'CCAPM2', 'CCAPM3',
+               'CL', 'CH', 'CCAP0L', 'CCAP0H', 'CCAP1L', 'CCAP1H',
+               'CCAP2L', 'CCAP2H', 'CCAP3L', 'CCAP3H',
+               'PCA_PWM0', 'PCA_PWM1', 'PCA_PWM2', 'PCA_PWM3'],
     bitAlias: {
       IT0: ['TCON', 0], IE0: ['TCON', 1], IT1: ['TCON', 2], IE1: ['TCON', 3],
       TR0: ['TCON', 4], TF0: ['TCON', 5], TR1: ['TCON', 6], TF1: ['TCON', 7],
       EX0: ['IE', 0], ET0: ['IE', 1], EX1: ['IE', 2], ET1: ['IE', 3],
-      ES: ['IE', 4], EA: ['IE', 7],
+      ES: ['IE', 4], EADC: ['IE', 5], EA: ['IE', 7],
+      ADC_POWER: ['ADC_CONTR', 7], ADC_START: ['ADC_CONTR', 6], ADC_FLAG: ['ADC_CONTR', 5],
+      CR: ['CCON', 6], CF: ['CCON', 7],
+      CCF0: ['CCON', 0], CCF1: ['CCON', 1], CCF2: ['CCON', 2], CCF3: ['CCON', 3],
       PX0: ['IP', 0], PT0: ['IP', 1], PX1: ['IP', 2], PT1: ['IP', 3], PS: ['IP', 4],
       RI: ['SCON', 0], TI: ['SCON', 1], RB8: ['SCON', 2], TB8: ['SCON', 3],
       REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
@@ -6922,6 +6941,46 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     uart1Clock: 't2',             /* AUXR.S1ST2=1 时 UART1 用 T2 做波特率 */
     uart1M0x6Div: 2,              /* STC8：UART_M0x6=1 时方式 0 为 SYSclk/2 */
     vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12],
+    /* 16 路 12 位 ADC：0~7 为 P1.0~P1.7，8~14 为 P0.0~P0.6；
+       通道 15 是内部 1.344V 参考电压测试通道。ADC_CONTR：B7 POWER、B6 START、B5 FLAG、低 4 位通道。 */
+    adc: {
+      channels: 16,
+      vec: 5,
+      bits: 12,
+      pins: ['P1.0', 'P1.1', 'P1.2', 'P1.3', 'P1.4', 'P1.5', 'P1.6', 'P1.7',
+             'P0.0', 'P0.1', 'P0.2', 'P0.3', 'P0.4', 'P0.5', 'P0.6', 'REF'],
+      powerBit: 0x80,
+      startBit: 0x40,
+      flagBit: 0x20,
+      chMask: 0x0F,
+      alignReg: 'ADCCFG',
+      alignBit: 0x20
+    },
+    /* 4 个 PCA/CCP 模块；P_SW1.B5:B4 选四组复用引脚，默认 00：
+       ECI=P1.2，CCP0=P1.7，CCP1=P1.6，CCP2=P1.5，CCP3=P1.4。 */
+    pca: {
+      vec: 7,
+      switchReg: 'P_SW1',
+      switchMask: 0x30,
+      switchShift: 4,
+      clockDivs: [12, 2, 12, 12, 1, 4, 6, 8],
+      t0Clock: true,
+      eciClock: true,
+      pwm10Bit: true,
+      fallback: { 2: 'T0 溢出', 3: 'ECI 外部时钟' },
+      groups: [
+        { eci: 'P1.2', pins: ['P1.7', 'P1.6', 'P1.5', 'P1.4'] },
+        { eci: 'P2.2', pins: ['P2.3', 'P2.4', 'P2.5', 'P2.6'] },
+        { eci: 'P7.4', pins: ['P7.0', 'P7.1', 'P7.2', 'P7.3'] },
+        { eci: 'P3.5', pins: ['P3.3', 'P3.2', 'P3.1', 'P3.0'] }
+      ],
+      modules: [
+        { name: 'CCP0', pin: 'P1.7', mode: 'CCAPM0', l: 'CCAP0L', h: 'CCAP0H', aux: 'PCA_PWM0' },
+        { name: 'CCP1', pin: 'P1.6', mode: 'CCAPM1', l: 'CCAP1L', h: 'CCAP1H', aux: 'PCA_PWM1' },
+        { name: 'CCP2', pin: 'P1.5', mode: 'CCAPM2', l: 'CCAP2L', h: 'CCAP2H', aux: 'PCA_PWM2' },
+        { name: 'CCP3', pin: 'P1.4', mode: 'CCAPM3', l: 'CCAP3L', h: 'CCAP3H', aux: 'PCA_PWM3' }
+      ]
+    },
     clockOut: {
       T0: { bit: 0x01, pin: 'P3.5' },
       T1: { bit: 0x02, pin: 'P3.4' },
@@ -8011,33 +8070,49 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
      转换时间没有按 SPEED 精确建模——教学代码都是轮询 FLAG 或等中断。
   ------------------------------------------------------------------ */
   VM.prototype.serviceAdc = function* () {
-    var s = this.sfr;
-    if (!(s.ADC_CONTR & 0x80)) { this.adc.pending = false; return; }
-    if (!(s.ADC_CONTR & 0x08)) { this.adc.pending = false; return; }
+    var s = this.sfr, cfg = this.core.adc || {};
+    var powerBit = cfg.powerBit || 0x80;
+    var startBit = cfg.startBit || 0x08;
+    var flagBit = cfg.flagBit || 0x10;
+    var chMask = cfg.chMask || 0x07;
+    var bits = cfg.bits || 10;
+    var maxRaw = (1 << bits) - 1;
+    if (!(s.ADC_CONTR & powerBit)) { this.adc.pending = false; return; }
+    if (!(s.ADC_CONTR & startBit)) { this.adc.pending = false; return; }
     if (!this.adc.pending) { this.adc.pending = true; return; }
-    var ch = s.ADC_CONTR & 0x07;
-    if (!(s.P1ASF & (1 << ch)) && !this.adc.hinted[ch]) {
+    var ch = s.ADC_CONTR & chMask;
+    if (cfg.asfReg && !(s[cfg.asfReg] & (1 << ch)) && !this.adc.hinted[ch]) {
       this.adc.hinted[ch] = true;
-      this.log('ADC 通道 ' + ch + ' 没在 P1ASF 里打开模拟功能（P1ASF=0x'
-        + (s.P1ASF & 0xFF).toString(16).toUpperCase() + '），仍按该引脚电压转换');
+      this.log('ADC 通道 ' + ch + ' 没在 ' + cfg.asfReg + ' 里打开模拟功能（' + cfg.asfReg + '=0x'
+        + (s[cfg.asfReg] & 0xFF).toString(16).toUpperCase() + '），仍按该引脚电压转换');
     }
     var raw = 0;
     if (this.hw && this.hw.adcRead) raw = this.hw.adcRead(ch) | 0;
     if (raw < 0) raw = 0;
-    if (raw > 1023) raw = 1023;
-    var adrj = this.core.adc.adrjReg
-      ? !!(s[this.core.adc.adrjReg] & this.core.adc.adrjBit)
-      : !!(s.CLK_DIV & 0x20);
-    if (adrj) {                          /* ADRJ=1：RES 存高 2 位，RESL 存低 8 位 */
+    if (raw > maxRaw) raw = maxRaw;
+    var rightAlign = cfg.alignReg
+      ? !!(s[cfg.alignReg] & cfg.alignBit)
+      : (cfg.adrjReg
+        ? !!(s[cfg.adrjReg] & cfg.adrjBit)
+        : !!(s.CLK_DIV & 0x20));
+    if (bits === 12) {
+      if (rightAlign) {                  /* RESFMT=1：RES 存高 4 位，RESL 存低 8 位 */
+        s.ADC_RES = (raw >> 8) & 0x0F;
+        s.ADC_RESL = raw & 0xFF;
+      } else {                           /* RESFMT=0：RES 存高 8 位，RESL 高 4 位存低 4 位 */
+        s.ADC_RES = (raw >> 4) & 0xFF;
+        s.ADC_RESL = ((raw & 0x0F) << 4);
+      }
+    } else if (rightAlign) {             /* 10 位：RES 存高 2 位，RESL 存低 8 位 */
       s.ADC_RES = (raw >> 8) & 0x03;
       s.ADC_RESL = raw & 0xFF;
-    } else {                             /* ADRJ=0：RES 存高 8 位，RESL 存低 2 位 */
+    } else {                             /* 10 位：RES 存高 8 位，RESL 存低 2 位 */
       s.ADC_RES = (raw >> 2) & 0xFF;
       s.ADC_RESL = raw & 0x03;
     }
-    s.ADC_CONTR = (s.ADC_CONTR & ~0x08) | 0x10;
+    s.ADC_CONTR = (s.ADC_CONTR & ~startBit) | flagBit;
     this.adc.pending = false;
-    var f = this.isr[5], ie = s.IE;
+    var f = this.isr[cfg.vec || 5], ie = s.IE;
     if ((ie & 0x80) && (ie & 0x20) && f && !this.inIsr) {
       this.inIsr = true;
       try { yield* this.callFunction(f.name, [], this.line); }
@@ -8292,9 +8367,16 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     }
     var sel = (aux >> 6) & 0x03;
     var bits = sel === 1 ? 7 : (sel === 2 ? 6 : 8);
+    if (sel === 3 && this.core.pca.pwm10Bit) bits = 10;
     var period = 1 << bits;
     var mask = period - 1;
-    var cmp = ((aux & 0x01) << bits) | (s[m.l] & mask);
+    var cmp;
+    if (bits === 10) {
+      /* 10 位比较值 = {EPCnL, XCCAPnL[1:0], CCAPnL[7:0]}。 */
+      cmp = ((aux & 0x01) << 10) | (((aux >> 2) & 0x03) << 8) | (s[m.l] & 0xFF);
+    } else {
+      cmp = ((aux & 0x01) << bits) | (s[m.l] & mask);
+    }
     var duty = (period - Math.min(cmp, period)) / period;
     if (duty < 0) duty = 0;
     if (duty > 1) duty = 1;
@@ -8310,8 +8392,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   VM.prototype.pcaPwmReload = function (i) {
     var s = this.sfr, m = this.core.pca.modules[i], aux = s[m.aux] || 0;
     var info = this.pcaPwmInfo(i);
-    s[m.l] = s[m.h] & info.mask;
-    s[m.aux] = (aux & ~0x01) | ((aux & 0x02) >> 1);
+    if (info.bits === 10) {
+      /* 10 位重装把 XCCAPnH 与 EPCnH 一并复制到比较侧。 */
+      s[m.l] = s[m.h] & 0xFF;
+      s[m.aux] = (aux & ~0x0D) | ((aux & 0x02) >> 1) | ((aux & 0x30) >> 2);
+    } else {
+      s[m.l] = s[m.h] & info.mask;
+      s[m.aux] = (aux & ~0x01) | ((aux & 0x02) >> 1);
+    }
   };
   VM.prototype.servicePca = function* () {
     var s = this.sfr, core = this.core, p = this.pca;
@@ -9514,9 +9602,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     writes: 0
   };
 
-  /* 片内 ADC 的 8 路输入也放在外面：滑杆位置相当于板上的电位器，
-     重新编译/复位不该把它拧回 0。每路 0~1023，对应 P1.0~P1.7。 */
-  var ADC = { ch: [0, 0, 0, 0, 0, 0, 0, 0] };
+  /* 片内 ADC 输入也放在外面：滑杆位置相当于板上的电位器，
+     重新编译/复位不该把它拧回 0。STC15/12 用前 8 路 0~1023；STC8 为 16 路 0~4095。 */
+  var ADC = { ch: new Array(16).fill(0) };
 
   /* 虚拟 SPI Flash 的内容放在外面：复位/重编译不清，像真的掉电保存。
      64KB 够跑 25 系列的命令演示；默认全 0xFF，和擦除后的 Flash 一样。 */
@@ -9548,12 +9636,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       buzzer: { level: 1, flips: 0, lastFlip: -1e9, prevFlip: -1e9 },
       keys: { K1: 1, K2: 1, K3: 1, K4: 1 },     // 1 = 松开
       matrix: new Array(16).fill(0),             // 4×4 矩阵键盘，1 = 按下
-      adc: ADC,                                  // STC15 片内 ADC：8 路 0~1023
-      /* STC15 片内 PCA/PWM：3 路。VM 按寄存器算出状态后写这里，界面只读。 */
+      adc: ADC,                                  // 片内 ADC：最多 16 路，量程由核表位宽决定
+      /* 片内 PCA/PWM：最多 4 路。VM 按寄存器算出状态后写这里，界面只读。 */
       pwm: [
         { on: false, duty: 0, hz: 0, pin: 'P1.1' },
         { on: false, duty: 0, hz: 0, pin: 'P1.0' },
-        { on: false, duty: 0, hz: 0, pin: 'P3.7' }
+        { on: false, duty: 0, hz: 0, pin: 'P3.7' },
+        { on: false, duty: 0, hz: 0, pin: 'P1.4' }
       ],
       /* STC15 硬件 SPI 的虚拟从机：默认 GD25Q80 Flash，也可以切成逐字节回环。
          cmd/phase 由 VM 每次写 SPDAT 推进，SS 上升沿由 spiCsHigh 收尾。 */
@@ -10330,13 +10419,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       for (var i = 0; i < 8; i++) hw.leds[i] = ((p2 >> i) & 1) === 0 ? 1 : 0;
     };
 
-    /* 片内 ADC：第 ch 路对应 P1.ch，返回 0~1023 */
+    /* 片内 ADC：通道号由芯片描述表决定；这里只保存滑杆值，量程由 VM 按位数夹紧 */
     hw.adcRead = function (ch) {
-      var v = hw.adc.ch[ch & 7] | 0;
-      return v < 0 ? 0 : (v > 1023 ? 1023 : v);
+      var v = hw.adc.ch[ch & 15] | 0;
+      return v < 0 ? 0 : v;
     };
     hw.setAdc = function (ch, v) {
-      hw.adc.ch[ch & 7] = Math.max(0, Math.min(1023, v | 0));
+      hw.adc.ch[ch & 15] = Math.max(0, Math.min(4095, v | 0));
     };
     /* 片内 PCA/PWM：VM 按 CCAPnH 算出占空比后同步过来，界面只读 */
     hw.setPwm = function (i, on, duty, hz, pin, bits) {
@@ -13639,12 +13728,12 @@ void main(void)
       compatInclude: 'STC8A8K64S4A12.H',
       c51Header: true,
       keilHint: '工程器件已设为 `STC8A8K64S4A12`（64 KB Flash、8 KB XRAM、256 B IRAM、12 MHz）。'
-        + '包内 `include/STC8A8K64S4A12.H` 提供 P0～P7、端口模式、T0/T1/T2、UART1、'
+        + '包内 `include/STC8A8K64S4A12.H` 提供 P0～P7、端口模式、T0/T1/T2、UART1、ADC、PCA/CCP/PWM、'
         + '`AUXR`/`IE2`/`AUXINTIF` 等常用 SFR 与位名；`include/REGX52.H` 只是转到这个头的垫片。'
         + '如果目标 IDE 仍提示找不到器件，先安装对应器件支持包，或在 Device 里选同系列型号；'
         + '若编译报 `C318`，把包内 `include` 目录加入 `Include Paths`。',
       sdccHint: 'SDCC 包附带 `include/STC8A8K64S4A12.H`，按芯片资料中的寄存器地址表提供 STC8 扩展 SFR'
-        + '（`P4`～`P7`、`P0M0/P0M1`～`P7M0/P7M1`、`AUXR`、`AUXR2`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L` 等）'
+        + '（`P4`～`P7`、`P0M0/P0M1`～`P7M0/P7M1`、`AUXR`、`AUXR2`、`IE2`、`IP2`、`AUXINTIF`、`INTCLKO`、`T2H/T2L`、ADC 与 PCA 等）'
         + '和 `P00`～`P77` 位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC8A8K64S4A12.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
     }
@@ -13680,6 +13769,12 @@ void main(void)
     ['P4', 0xC0], ['WDT_CONTR', 0xC1], ['P5', 0xC8], ['T2H', 0xD6], ['T2L', 0xD7],
     ['PSW', 0xD0], ['ACC', 0xE0], ['P6', 0xE8], ['AUXINTIF', 0xEF], ['B', 0xF0],
     ['P7', 0xF8],
+    ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE], ['ADCCFG', 0xDE],
+    ['CCON', 0xD8], ['CMOD', 0xD9], ['CCAPM0', 0xDA], ['CCAPM1', 0xDB],
+    ['CCAPM2', 0xDC], ['CCAPM3', 0xDD], ['CL', 0xE9], ['CH', 0xF9],
+    ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
+    ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
+    ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5],
     ['P0M1', 0x93], ['P0M0', 0x94], ['P1M1', 0x91], ['P1M0', 0x92],
     ['P2M1', 0x95], ['P2M0', 0x96], ['P3M1', 0xB1], ['P3M0', 0xB2],
     ['P4M1', 0xB3], ['P4M0', 0xB4], ['P5M1', 0xC9], ['P5M0', 0xCA],
@@ -13692,6 +13787,8 @@ void main(void)
     ['SM0', 'SCON', 7], ['SM1', 'SCON', 6], ['SM2', 'SCON', 5], ['REN', 'SCON', 4],
     ['TB8', 'SCON', 3], ['RB8', 'SCON', 2], ['TI', 'SCON', 1], ['RI', 'SCON', 0],
     ['EA', 'IE', 7], ['ELVD', 'IE', 6], ['EADC', 'IE', 5], ['ES', 'IE', 4],
+    ['CF', 'CCON', 7], ['CR', 'CCON', 6], ['CCF3', 'CCON', 3], ['CCF2', 'CCON', 2],
+    ['CCF1', 'CCON', 1], ['CCF0', 'CCON', 0],
     ['ET1', 'IE', 3], ['EX1', 'IE', 2], ['ET0', 'IE', 1], ['EX0', 'IE', 0],
     ['PPCA', 'IP', 7], ['PLVD', 'IP', 6], ['PADC', 'IP', 5], ['PS', 'IP', 4],
     ['PT1', 'IP', 3], ['PX1', 'IP', 2], ['PT0', 'IP', 1], ['PX0', 'IP', 0],
@@ -13704,7 +13801,8 @@ void main(void)
     ['T0x12', '0x80'], ['T1x12', '0x40'], ['UART_M0x6', '0x20'],
     ['T2R', '0x10'], ['T2_CT', '0x08'], ['T2x12', '0x04'], ['EXTRAM', '0x02'], ['S1ST2', '0x01'],
     ['ET2', '0x04'], ['ES2', '0x01'], ['T2IF', '0x01'],
-    ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04']
+    ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
+    ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
   ];
 
   function stc8C51Header() {
@@ -14088,9 +14186,16 @@ void main(void)
         ['P6M0', 0xCC], ['P6M1', 0xCB], ['P7M0', 0xE2], ['P7M1', 0xE1],
         ['IE2', 0xAF], ['IP2', 0xB5], ['IP2H', 0xB6], ['IPH', 0xB7], ['AUXINTIF', 0xEF],
         ['P_SW1', 0xA2], ['P_SW2', 0xBA], ['T2H', 0xD6], ['T2L', 0xD7],
-        ['SADDR', 0xA9], ['SADEN', 0xB9], ['WDT_CONTR', 0xC1]
+        ['SADDR', 0xA9], ['SADEN', 0xB9], ['WDT_CONTR', 0xC1],
+        ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE], ['ADCCFG', 0xDE],
+        ['CCON', 0xD8], ['CMOD', 0xD9], ['CCAPM0', 0xDA], ['CCAPM1', 0xDB],
+        ['CCAPM2', 0xDC], ['CCAPM3', 0xDD], ['CL', 0xE9], ['CH', 0xF9],
+        ['CCAP0L', 0xEA], ['CCAP0H', 0xFA], ['CCAP1L', 0xEB], ['CCAP1H', 0xFB],
+        ['CCAP2L', 0xEC], ['CCAP2H', 0xFC], ['CCAP3L', 0xED], ['CCAP3H', 0xFD],
+        ['PCA_PWM0', 0xF2], ['PCA_PWM1', 0xF3], ['PCA_PWM2', 0xF4], ['PCA_PWM3', 0xF5]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
+      macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
       bits: [
         ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],
         ['P04', 0x84], ['P05', 0x85], ['P06', 0x86], ['P07', 0x87],
@@ -14109,7 +14214,9 @@ void main(void)
         ['P70', 0xF8], ['P71', 0xF9], ['P72', 0xFA], ['P73', 0xFB],
         ['P74', 0xFC], ['P75', 0xFD], ['P76', 0xFE], ['P77', 0xFF],
         ['ELVD', 0xAE], ['EADC', 0xAD],
-        ['PPCA', 0xBF], ['PLVD', 0xBE], ['PADC', 0xBD]
+        ['PPCA', 0xBF], ['PLVD', 0xBE], ['PADC', 0xBD],
+        ['CF', 0xDF], ['CR', 0xDE], ['CCF3', 0xDB], ['CCF2', 0xDA],
+        ['CCF1', 0xD9], ['CCF0', 0xD8]
       ]
     }
   };
@@ -14130,6 +14237,12 @@ void main(void)
     spec.aliases.forEach(function (item) {
       out += '#define ' + item[0] + ' ' + item[1] + '\n';
     });
+    if (spec.macros && spec.macros.length) {
+      if (spec.aliases.length) out += '\n';
+      spec.macros.forEach(function (item) {
+        out += '#define ' + item[0] + ' ' + item[1] + '\n';
+      });
+    }
     if (spec.bits.length) out += '\n';
     spec.bits.forEach(function (item) {
       out += '__sbit __at (' + hexValue(item[1]) + ') ' + item[0] + ';\n';
@@ -14383,7 +14496,7 @@ void main(void)
       + '可按上面的 `__sfr` 写法补声明。\n\n'
       + '## 验证范围\n\n'
       + '在 SDCC 4.4.0 上，带芯片头的 STC12 / STC15 / STC8 三套实际导出包已经跑通 `sdcc -c`、`sdcc` 链接和 `packihx`，'
-      + '分别生成 440 B / 448 B / 494 B 的 `firmware.hex`。这验证的是导出器改写后的关键字、芯片头地址和 Makefile 链路；'
+      + '分别生成 440 B / 448 B / 414 B 的 `firmware.hex`。这验证的是导出器改写后的关键字、芯片头地址和 Makefile 链路；'
       + '芯片头覆盖芯片资料里的 SFR 地址，但不代表仿真器已建模所有对应外设。\n\n'
       + '## 目标芯片说明\n\n' + chip.sdccHint + '\n\n'
       + '## 烧录\n\n'
@@ -15303,8 +15416,8 @@ void main(void)
 
   /* ---------------- 板载器件：DS1302 时钟 / XPT2046 模数 ---------------- */
   var devState = { pot: 50, ntc: 25, ldr: 500, ext: 2.5, temp: 25, batt: true,
-    adc: [0, 0, 0, 0, 0, 0, 0, 0], spiMode: 'flash',
-    pcaSignal: { channel: 0, hz: 100, on: false } };   /* STC15 片内 ADC 8 路，0~1023；SPI 从机默认 Flash */
+    adc: new Array(16).fill(0), spiMode: 'flash',
+    pcaSignal: { channel: 0, hz: 100, on: false } };   /* 片内 ADC 最多 16 路；SPI 从机默认 Flash */
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -15390,7 +15503,7 @@ void main(void)
     hw.setTemp(devState.temp);
     hw.setRtcBattery(devState.batt, vm);
     hw.setSpiMode(devState.spiMode);
-    for (var i = 0; i < 8; i++) hw.setAdc(i, devState.adc[i] || 0);
+    for (var i = 0; i < 16; i++) hw.setAdc(i, devState.adc[i] || 0);
     applyPcaSignal();
   }
   /* 波形源属于虚拟板，不属于某次编译；新建 VM 后按面板设置重新接上 */
@@ -15447,9 +15560,15 @@ void main(void)
         var pcaCount = chipExt.pca ? chipExt.pca.modules.length : 0;
         var anyPwm = false;
         var ccpPins = vm && vm.pcaPins ? vm.pcaPins() : ['P1.1', 'P1.0', 'P3.7'];
-        for (var pi = 0; pi < 3; pi++) {
+        for (var ri = 0; ri < 4; ri++) {
+          var hiddenRow = ri >= pcaCount;
+          var rowP = $('pwm-p' + ri);
+          if (rowP && rowP.parentNode) rowP.parentNode.hidden = hiddenRow;
+          var rowC = $('ccp-p' + ri);
+          if (rowC && rowC.parentNode) rowC.parentNode.hidden = hiddenRow;
+        }
+        for (var pi = 0; pi < pcaCount; pi++) {
           var pp = $('pwm-p' + pi);
-          if (pp && pp.parentNode) pp.parentNode.hidden = pi >= pcaCount;
           if (pi >= pcaCount) continue;
           var pw = hw && hw.pwm ? hw.pwm[pi] : null;
           var pv = $('pwm-v' + pi), pm = $('pwm-m' + pi);
@@ -15469,9 +15588,7 @@ void main(void)
         /* CCP 捕获/软件定时器：模式、16 位读数与 CCF 标志 */
         var snap = vm && vm.pcaSnapshot ? vm.pcaSnapshot() : [];
         var anyCcp = false, anyCcf = false;
-        for (var ci = 0; ci < 3; ci++) {
-          var cpPinEl = $('ccp-p' + ci);
-          if (cpPinEl && cpPinEl.parentNode) cpPinEl.parentNode.hidden = ci >= pcaCount;
+        for (var ci = 0; ci < pcaCount; ci++) {
           if (ci >= pcaCount) continue;
           var cp = snap[ci] || { pin: ccpPins ? ccpPins[ci] : null, value: 0, ccf: false };
           var cpPin = $('ccp-p' + ci), cpMode = $('ccp-m' + ci), cpVal = $('ccp-v' + ci);
@@ -15507,8 +15624,34 @@ void main(void)
           co.textContent = anyCcf ? 'CCF' : (anyCcp ? '运行' : '停');
           if (co.classList) co.classList.toggle('is-idle', !anyCcf && !anyCcp);
         }
+        var adcChannels = chipExt.adc ? (chipExt.adc.channels || 8) : 0;
+        var adcPins = chipExt.adc && Array.isArray(chipExt.adc.pins) ? chipExt.adc.pins : [];
+        var adcPinLabel = function (i) { return adcPins[i] || 'P1.' + i; };
+        var adcBits = chipExt.adc ? (chipExt.adc.bits || 10) : 10;
+        var adcMax = (1 << adcBits) - 1;
+        for (var ai = 0; ai < 16; ai++) {
+          var adcEl = $('adc-' + ai);
+          if (!adcEl) continue;
+          var adcRow = adcEl.closest('.dev-range');
+          var adcVisible = ai < adcChannels;
+          if (adcRow) adcRow.hidden = !adcVisible;
+          if (!adcVisible) continue;
+          var adcSpan = adcRow ? adcRow.querySelector('span') : null;
+          var adcOut = $('adc-' + ai + '-v');
+          if (adcSpan) adcSpan.textContent = adcPinLabel(ai);
+          adcEl.max = adcMax;
+          if (+devState.adc[ai] > adcMax) devState.adc[ai] = adcMax;
+          adcEl.value = devState.adc[ai] || 0;
+          if (adcOut) adcOut.textContent = devState.adc[ai] || 0;
+        }
+        var adcNote = $('adc-note');
+        if (adcNote) {
+          adcNote.textContent = adcBits === 12
+            ? '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 1.344V'
+            : '10 位 · 与矩阵键盘共用 P1';
+        }
         var ao = $('adc-out');
-        if (ao) ao.textContent = 'P1.0 · ' + devState.adc[0];
+        if (ao) ao.textContent = adcPinLabel(0) + ' · ' + (devState.adc[0] || 0);
 
         /* LVD：只有 STC12 有；按钮注入事件，状态直接读 PCON.LVDF / IE.ELVD */
         var lvdCard = $('dev-lvd-card');
@@ -15608,10 +15751,12 @@ void main(void)
         var spTiming = $('spi-timing');
         if (spTiming && vm && vm.spiTiming) {
           var timing = vm.spiTiming();
-          spTiming.textContent = (timing.master ? '主机' : '从机')
-            + ' · CPOL=' + timing.cpol + ' CPHA=' + timing.cpha
-            + ' · ' + (timing.sampleEdge === 'leading' ? '首边沿' : '次边沿') + '采样'
-            + (timing.byteUs ? ' · 8 位 ' + timing.byteUs.toFixed(1) + ' µs' : '');
+          if (timing) {
+            spTiming.textContent = (timing.master ? '主机' : '从机')
+              + ' · CPOL=' + timing.cpol + ' CPHA=' + timing.cpha
+              + ' · ' + (timing.sampleEdge === 'leading' ? '首边沿' : '次边沿') + '采样'
+              + (timing.byteUs ? ' · 8 位 ' + timing.byteUs.toFixed(1) + ' µs' : '');
+          }
         }
         var spWcol = $('spi-wcol');
         if (spWcol) {
@@ -15699,8 +15844,8 @@ void main(void)
     bindRange('xpt-pot', 'pot', function (v) { return v + '%'; });
     bindRange('xpt-ntc', 'ntc', function (v) { return v + '℃'; });
     bindRange('xpt-ldr', 'ldr', function (v) { return v + ' lx'; });
-    /* STC15 片内 ADC：8 路滑杆，直接写进硬件模型的 P1.0~P1.7 */
-    for (var ai = 0; ai < 8; ai++) (function (ch) {
+    /* 片内 ADC：按核表通道数显示滑杆，值直接写进硬件模型 */
+    for (var ai = 0; ai < 16; ai++) (function (ch) {
       var el = $('adc-' + ch), out = $('adc-' + ch + '-v');
       if (!el || !el.addEventListener) return;
       var syncAdc = function () {
@@ -21998,6 +22143,7 @@ void main(void)
     hw.syncAll(vm);
     applyDevices();
     applyExtras();
+    renderDevices();
     resetRenderCache();
     reapplyMatrix();
     lastGutterLine = -1;
@@ -23947,6 +24093,7 @@ void main(void)
       hw.syncAll(vm);
       applyDevices();
       applyExtras();
+      renderDevices();
       resetRenderCache();
       reapplyMatrix();
       lastGutterLine = -1;
