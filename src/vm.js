@@ -1382,7 +1382,8 @@
                'PCA_PWM0', 'PCA_PWM1', 'PCA_PWM2', 'PCA_PWM3',
                'WDT_CONTR', 'IAP_DATA', 'IAP_ADDRH', 'IAP_ADDRL', 'IAP_CMD', 'IAP_TRIG',
                'IAP_CONTR', 'CMPCR1', 'CMPCR2',
-               'I2CCFG', 'I2CMSCR', 'I2CMSST', 'I2CTXD', 'I2CRXD'],
+               'I2CCFG', 'I2CMSCR', 'I2CMSST', 'I2CTXD', 'I2CRXD',
+               'PWMCFG', 'PWMIF', 'PWMFDCR', 'PWMCR'],
     bitAlias: {
       IT0: ['TCON', 0], IE0: ['TCON', 1], IT1: ['TCON', 2], IE1: ['TCON', 3],
       TR0: ['TCON', 4], TF0: ['TCON', 5], TR1: ['TCON', 6], TF1: ['TCON', 7],
@@ -1414,7 +1415,15 @@
       CMD_FAIL: ['IAP_CONTR', 4],
       CMPEN: ['CMPCR1', 7], CMPIF: ['CMPCR1', 6], PIE: ['CMPCR1', 5], NIE: ['CMPCR1', 4],
       PIS: ['CMPCR1', 3], NIS: ['CMPCR1', 2], CMPOE: ['CMPCR1', 1], CMPRES: ['CMPCR1', 0],
-      INVCMPO: ['CMPCR2', 7], DISFLT: ['CMPCR2', 6]
+      INVCMPO: ['CMPCR2', 7], DISFLT: ['CMPCR2', 6],
+      /* 增强型 PWM：PWMCFG/PWMIF/PWMFDCR/PWMCR 在普通 SFR 区 */
+      CBIF: ['PWMCFG', 7], ETADC: ['PWMCFG', 6],
+      C0IF: ['PWMIF', 0], C1IF: ['PWMIF', 1], C2IF: ['PWMIF', 2], C3IF: ['PWMIF', 3],
+      C4IF: ['PWMIF', 4], C5IF: ['PWMIF', 5], C6IF: ['PWMIF', 6], C7IF: ['PWMIF', 7],
+      INVCMP: ['PWMFDCR', 7], INVIO: ['PWMFDCR', 6], ENFD: ['PWMFDCR', 5],
+      FLTFLIO: ['PWMFDCR', 4], EFDI: ['PWMFDCR', 3], FDCMP: ['PWMFDCR', 2],
+      FDIO: ['PWMFDCR', 1], FDIF: ['PWMFDCR', 0],
+      ENPWM: ['PWMCR', 7], ECBI: ['PWMCR', 6]
     },
     timers: {
       T0: { idx: 0, th: 'TH0', tl: 'TL0', tfBit: 0x20, etReg: 'IE', etBit: 0x02, vec: 1,
@@ -1490,6 +1499,17 @@
        虚拟板上挂一颗 AT24C02（地址 0xA0），数据复用片内 EEPROM 的前 256 字节。 */
     i2c: { cfg: 'I2CCFG', mscr: 'I2CMSCR', msst: 'I2CMSST', txd: 'I2CTXD', rxd: 'I2CRXD',
            slaveAddr: 0xA0, memSize: 256 },
+    /* 增强型 PWM（手册第 19 章）：15 位计数器 + 8 个通道，每通道两个翻转点。
+       周期/翻转点/控制寄存器都在 0xFF00 起的扩展区，只有 PWMCFG/PWMIF/PWMFDCR/PWMCR
+       是普通 SFR。Cn_S[1:0]：00→P2.n、01→P1.n、10→P6.n。中断向量 22（00B3H），
+       故障检测向量 23（00BBH）。 */
+    pwm: {
+      vec: 22,
+      vecFD: 23,
+      channels: 8,
+      groups: ['P2', 'P1', 'P6'],
+      reg: { cfg: 'PWMCFG', iflag: 'PWMIF', fd: 'PWMFDCR', cr: 'PWMCR' }
+    },
     /* 扩展 SFR 在 0xFE80 起的 XSFR 区：C51 的 sfr 只认 80H~FFH，代码得用
        (unsigned char xdata *)0xFE80 这类绝对地址指针访问。这张表让绝对地址
        读写直接落到寄存器语义上，而不是当成普通 XRAM。 */
@@ -1497,7 +1517,7 @@
       0xFE80: 'I2CCFG', 0xFE81: 'I2CMSCR', 0xFE82: 'I2CMSST',
       0xFE86: 'I2CTXD', 0xFE87: 'I2CRXD'
     },
-    vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 21],
+    vecList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 21, 22, 23],
     /* 16 路 12 位 ADC：0~7 为 P1.0~P1.7，8~14 为 P0.0~P0.6；
        通道 15 是内部 1.344V 参考电压测试通道。ADC_CONTR：B7 POWER、B6 START、B5 FLAG、低 4 位通道。 */
     adc: {
@@ -1733,6 +1753,28 @@
     this.i2c = this.core.i2c
       ? { busy: false, addrGot: false, write: false, wordGot: false, wordAddr: 0, ack: 1, lastCmd: 0 }
       : null;
+    /* 增强型 PWM 运行时状态：15 位计数器、预分频小数零头、8 个通道。
+       每个通道存 T1/T2 翻转点、CR/HLD 影子值和当前输出电平。 */
+    this.pwm = this.core.pwm ? {
+      enabled: false,
+      counter: 0,
+      acc: 0,
+      period: 0,
+      cks: 0,
+      tadc: 0,
+      t2Pending: 0,
+      wraps: 0,
+      irq: 0,
+      irqFD: 0,
+      fault: false,
+      ch: (function () {
+        var a = [], i;
+        for (i = 0; i < 8; i++) {
+          a.push({ t1: 0, t2: 0, cr: 0, hld: 0, level: 0, pin: null });
+        }
+        return a;
+      })()
+    } : null;
     this.resetBy = null;               /* 'watchdog' / 'software'：本次运行为何被复位 */
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
     if (!this.ast.body.some(function (d) { return d.t === 'func' && d.name === 'main'; })) {
@@ -2081,6 +2123,9 @@
       var cnt = this.timerCount(nm);
       if (cnt < span) break;
       if (tfBit) this.sfr[tfReg] = (this.sfr[tfReg] || 0) | tfBit;
+      if (nm === 'T2' && this.pwm && this.pwm.enabled && (this.pwm.cks & 0x10)) {
+        this.pwm.t2Pending++;            /* PWMCKS.SELT2=1：T2 溢出就是 PWM 的一个计数 */
+      }
       /* 一次只消化“一个周期”：起点往前挪 一个周期 的微秒数。
          不能直接贴到当前时刻——Delay 一次跨 1ms 时欠了十次中断，
          贴过去就把其中九次吞掉了（100µs 定时器会退化成 1kHz）。 */
@@ -3334,6 +3379,44 @@
     }
   };
   VM.prototype.writeSfr = function (name, val) {
+    /* 增强型 PWM 的四个普通 SFR：PWMCFG/PWMIF/PWMFDCR 的标志位写 1 清零，
+       PWMCR.ENPWM 同时是“启动计数”开关，关掉再从 0 开始。 */
+    if (this.pwm && this.core.pwm) {
+      if (name === 'PWMIF') {
+        this.sfr.PWMIF = (this.sfr.PWMIF || 0) & ~val;
+        return;
+      }
+      if (name === 'PWMCFG') {
+        var cfg = this.sfr.PWMCFG || 0;
+        cfg = (cfg & ~(val & 0x80)) | (val & 0x40);
+        this.sfr.PWMCFG = cfg & 0xC0;
+        return;
+      }
+      if (name === 'PWMFDCR') {
+        var fd = this.sfr.PWMFDCR || 0;
+        this.sfr.PWMFDCR = ((fd & ~(val & 0x01)) | (val & 0xFE)) & 0xFF;
+        return;
+      }
+      if (name === 'PWMCR') {
+        this.sfr.PWMCR = val & 0xC0;
+        if ((val & 0x80) && !this.pwm.enabled) {
+          this.pwm.enabled = true;
+          this.pwm.counter = 0;
+          this.pwm.acc = 0;
+          this.pwm.last = this.vtime;
+          for (var i = 0; i < 8; i++) {
+            var ch = this.pwm.ch[i];
+            if (!(ch.cr & 0x80)) continue;
+            ch.level = (ch.cr & 0x40) ? 1 : 0;
+            this.pwmDrive(i);
+          }
+        } else if (!(val & 0x80)) {
+          this.pwm.enabled = false;
+          this.pwm.acc = 0;
+        }
+        return;
+      }
+    }
     /* 硬件 I2C 主机：写 I2CMSCR 低 3 位就是发一条命令，硬件执行完置 MSIF */
     if (this.i2c && this.core.i2c && name === this.core.i2c.mscr) { this.i2cCommand(val); return; }
     /* 喂狗：写 CLR_WDT=1 清计数，硬件随后自动清这一位 */
@@ -3417,12 +3500,15 @@
     return tbl && Object.prototype.hasOwnProperty.call(tbl, addr) ? tbl[addr] : null;
   };
   VM.prototype.xdataRead = function (addr, line) {
+    var pw = this.pwmReadAddr(addr);
+    if (pw !== null && pw !== undefined) return pw;
     var nm = this.xsfrName(addr);
     if (nm) return this.getVar(nm, line);   /* 走寄存器语义，读 I2CRXD 才对 */
     var v = this.xdata.get(addr);
     return v === undefined ? 0 : v;
   };
   VM.prototype.xdataWrite = function (addr, val, line) {
+    if (this.pwmWriteAddr(addr, val)) return;
     var nm = this.xsfrName(addr);
     /* 走 setVar 才会命中 writeSfr 里的命令触发、写 1 清零等特殊行为 */
     if (nm) { this.setVar(nm, val, line); return; }
@@ -3835,6 +3921,274 @@
     };
   };
 
+  /* ---------------- 增强型 PWM（8 通道，两个翻转点） ---------------- */
+  VM.prototype.pwmPeriod = function () {
+    return this.pwm.period & 0x7FFF;
+  };
+  VM.prototype.pwmPinOf = function (n) {
+    var cr = this.pwm.ch[n].cr;
+    var sel = (cr >> 3) & 0x03;
+    if (sel > 2) return null;
+    return this.core.pwm.groups[sel] + '.' + n;
+  };
+  VM.prototype.pwmOutputLevel = function (ch) {
+    if (ch.hld & 0x02) return 1;          /* HCnH：强制高 */
+    if (ch.hld & 0x01) return 0;          /* HCnL：强制低 */
+    return ch.level;
+  };
+  VM.prototype.pwmDrive = function (n) {
+    var p = this.pwm, ch = p.ch[n];
+    if (!(ch.cr & 0x80) || p.fault) return;   /* 没开输出 / 故障高阻时不动引脚 */
+    var pin = this.pwmPinOf(n);
+    var m = /^P([0-7])\.([0-7])$/.exec(String(pin || ''));
+    if (!m) return;
+    var port = 'P' + m[1], bit = +m[2];
+    var level = this.pwmOutputLevel(ch);
+    var old = this.portValue(port);
+    if (((old >> bit) & 1) === level) { ch.pin = pin; return; }
+    var nv = level ? (old | (1 << bit)) : (old & ~(1 << bit));
+    this.setPortValue(port, nv);
+    if (this.hw) {
+      if (this.hw.onBitWrite) this.hw.onBitWrite(port, bit, level, this);
+      if (this.hw.onPortWrite) this.hw.onPortWrite(port, old, nv, this);
+    }
+    ch.pin = pin;
+  };
+  /* 翻转点：T1 永远翻低；T2 翻高，但 T1==T2 时第二个点被硬件忽略 */
+  VM.prototype.pwmFlip = function (n, which) {
+    var p = this.pwm, ch = p.ch[n];
+    if (which === 1 || ch.t1 === ch.t2) ch.level = 0;
+    else ch.level = 1;
+    this.sfr.PWMIF = (this.sfr.PWMIF || 0) | (1 << n);
+    var ecn = ch.cr & 0x04;                      /* ECnI */
+    if (ecn) {
+      if (which === 1 && (ch.cr & 0x01)) p.irq |= (1 << n);    /* ECnT1SI */
+      if (which === 2 && (ch.cr & 0x02) && ch.t1 !== ch.t2) p.irq |= (1 << n);
+    }
+    this.pwmDrive(n);
+  };
+  VM.prototype.pwmWrap = function () {
+    var p = this.pwm, i;
+    p.wraps++;
+    p.counter = 0;
+    this.sfr.PWMCFG = (this.sfr.PWMCFG || 0) | 0x80;    /* CBIF */
+    if (this.sfr.PWMCR & 0x40) p.irq |= 0x100;          /* ECBI 走同一向量 */
+    for (i = 0; i < 8; i++) {
+      var ch = p.ch[i];
+      if (!(ch.cr & 0x80)) continue;
+      ch.level = (ch.cr & 0x40) ? 1 : 0;                /* 每周期回到 CnINI */
+      this.pwmDrive(i);
+    }
+  };
+  VM.prototype.pwmAdvance = function (ticks) {
+    var p = this.pwm, i, guard = 0;
+    if (!(ticks > 0) || !p.enabled) return;
+    var period = this.pwmPeriod();
+    if (period < 1) period = 1;
+    if (ticks > 200000) ticks = 200000;      /* 长时间空转后不追天文数字的账 */
+    while (ticks > 0 && guard++ < 200000) {
+      var limit = Math.min(p.counter + ticks, period + 1);
+      var best = Infinity, bestCh = -1, bestWhich = 0;
+      for (i = 0; i < 8; i++) {
+        var ch = p.ch[i];
+        if (!(ch.cr & 0x80)) continue;
+        var t1 = ch.t1 & 0x7FFF, t2 = ch.t2 & 0x7FFF;
+        if (t1 > p.counter && t1 <= limit && t1 <= period && t1 < best) {
+          best = t1; bestCh = i; bestWhich = 1;
+        }
+        if (t2 !== t1 && t2 > p.counter && t2 <= limit && t2 <= period && t2 < best) {
+          best = t2; bestCh = i; bestWhich = 2;
+        }
+      }
+      var target = best < Infinity ? best : limit;
+      ticks -= (target - p.counter);
+      p.counter = target;
+      if (best < Infinity) this.pwmFlip(bestCh, bestWhich);
+      if (p.counter >= period + 1) this.pwmWrap();
+    }
+  };
+  VM.prototype.pwmClockHz = function () {
+    var ps = (this.pwm.cks & 0x0F);
+    if (this.pwm.cks & 0x10) return 0;                 /* 选 T2 溢出时由定时器喂 */
+    return this.core.clockHz / (ps + 1);
+  };
+  VM.prototype.pwmFaultActive = function () {
+    var v = this.sfr.PWMFDCR || 0;
+    if (!(v & 0x20)) return false;
+    if ((v & 0x04) && this.core.cmp) {                 /* 比较器作故障源 */
+      var r = this.cmpResult() ? 1 : 0;
+      if (v & 0x80) r = r ? 0 : 1;                     /* INVCMP */
+      if (r) return true;
+    }
+    if (v & 0x02) {                                    /* P3.5 电平作故障源 */
+      var lv = this.rawPin('P3.5') ? 1 : 0;
+      if (v & 0x40) lv = lv ? 0 : 1;                   /* INVIO */
+      if (lv) return true;
+    }
+    return false;
+  };
+  VM.prototype.servicePwmFault = function () {
+    var p = this.pwm, v = this.sfr.PWMFDCR || 0;
+    var on = this.pwmFaultActive();
+    if (on && !p.fault) {
+      this.sfr.PWMFDCR = v | 0x01;                     /* FDIF */
+      if (v & 0x08) p.irqFD = 1;                       /* EFDI */
+      if (v & 0x10) {                                  /* FLTFLIO：输出转高阻 */
+        p.fault = true;
+        this.log('PWM 故障检测命中：8 路输出按 FLTFLIO=1 转高阻，停止驱动。');
+      }
+    }
+    if (!on && p.fault) {
+      p.fault = false;
+      for (var i = 0; i < 8; i++) this.pwmDrive(i);
+    }
+  };
+  VM.prototype.servicePwmInterrupt = function* (vec) {
+    var f = this.isr[vec];
+    if (!f || this.inIsr || !(this.sfr.IE & 0x80)) return;
+    this.inIsr = true;
+    try { yield* this.callFunction(f.name, [], this.line); }
+    finally { this.inIsr = false; }
+  };
+  VM.prototype.servicePwm = function* () {
+    var p = this.pwm, core = this.core.pwm;
+    if (!p) return;
+    if (!p.enabled) { p.acc = 0; }
+    else {
+      if (p.cks & 0x10) {
+        if (p.t2Pending > 0) {
+          var n2 = p.t2Pending;
+          p.t2Pending = 0;
+          this.pwmAdvance(n2);
+        }
+      } else {
+        var hz = this.pwmClockHz();
+        p.acc += (this.vtime - (p.last || this.vtime)) * hz / 1e6;
+        if (p.acc < 0) p.acc = 0;
+        var ticks = Math.floor(p.acc);
+        if (ticks > 0) { p.acc -= ticks; this.pwmAdvance(ticks); }
+      }
+    }
+    p.last = this.vtime;
+    this.servicePwmFault();
+    if (p.irq) { p.irq = 0; yield* this.servicePwmInterrupt(core.vec); }
+    if (p.irqFD) { p.irqFD = 0; yield* this.servicePwmInterrupt(core.vecFD); }
+  };
+  /* 扩展区寄存器读写：0xFF00~0xFF75 是 8 个通道，0xFFF0~0xFFF4 是周期/时钟/TADC */
+  VM.prototype.pwmReadAddr = function (addr) {
+    var p = this.pwm, i, off;
+    if (!p) return null;
+    if (addr === 0xFFF0) return (p.period >> 8) & 0x7F;
+    if (addr === 0xFFF1) return p.period & 0xFF;
+    if (addr === 0xFFF2) return p.cks & 0xFF;
+    if (addr === 0xFFF3) return (p.tadc >> 8) & 0x7F;
+    if (addr === 0xFFF4) return p.tadc & 0xFF;
+    if (addr >= 0xFF00 && addr <= 0xFF75) {
+      i = (addr >> 4) & 0x0F;
+      off = addr & 0x0F;
+      if (i > 7) return null;
+      var ch = p.ch[i];
+      if (off === 0) return (ch.t1 >> 8) & 0x7F;
+      if (off === 1) return ch.t1 & 0xFF;
+      if (off === 2) return (ch.t2 >> 8) & 0x7F;
+      if (off === 3) return ch.t2 & 0xFF;
+      if (off === 4) return ch.cr & 0xFF;
+      if (off === 5) return ch.hld & 0x03;
+      return null;
+    }
+    return null;
+  };
+  VM.prototype.pwmWriteAddr = function (addr, val) {
+    var p = this.pwm, i, off, ch;
+    if (!p) return false;
+    val = val & 0xFF;
+    if (addr === 0xFFF0) { p.period = ((val & 0x7F) << 8) | (p.period & 0xFF); return true; }
+    if (addr === 0xFFF1) { p.period = (p.period & 0x7F00) | val; return true; }
+    if (addr === 0xFFF2) { p.cks = val; p.acc = 0; return true; }
+    if (addr === 0xFFF3) { p.tadc = ((val & 0x7F) << 8) | (p.tadc & 0xFF); return true; }
+    if (addr === 0xFFF4) { p.tadc = (p.tadc & 0x7F00) | val; return true; }
+    if (addr >= 0xFF00 && addr <= 0xFF75) {
+      i = (addr >> 4) & 0x0F;
+      off = addr & 0x0F;
+      if (i > 7) return false;
+      ch = p.ch[i];
+      if (off === 0) { ch.t1 = ((val & 0x7F) << 8) | (ch.t1 & 0xFF); return true; }
+      if (off === 1) { ch.t1 = (ch.t1 & 0x7F00) | val; return true; }
+      if (off === 2) { ch.t2 = ((val & 0x7F) << 8) | (ch.t2 & 0xFF); return true; }
+      if (off === 3) { ch.t2 = (ch.t2 & 0x7F00) | val; return true; }
+      if (off === 4) {
+        var wasOn = !!(ch.cr & 0x80);
+        ch.cr = val;
+        if (!wasOn && (val & 0x80)) { ch.level = (val & 0x40) ? 1 : 0; this.pwmDrive(i); }
+        else if (val & 0x80) this.pwmDrive(i);
+        return true;
+      }
+      if (off === 5) { ch.hld = val & 0x03; this.pwmDrive(i); return true; }
+      return false;
+    }
+    return false;
+  };
+  VM.prototype.pwmHighCount = function (ch, period) {
+    var init = (ch.cr & 0x40) ? 1 : 0;
+    var t1 = ch.t1 & 0x7FFF, t2 = ch.t2 & 0x7FFF;
+    var ev = [];
+    if (t1 <= period) ev.push({ k: t1, lv: 0 });
+    if (t2 !== t1 && t2 <= period) ev.push({ k: t2, lv: 1 });
+    ev.sort(function (a, b) { return a.k - b.k; });
+    var high = 0, cur = init, pos = 0, i;
+    for (i = 0; i < ev.length; i++) {
+      if (ev[i].k > pos && cur) high += ev[i].k - pos;
+      pos = ev[i].k;
+      cur = ev[i].lv;
+    }
+    if (cur) high += (period + 1) - pos;
+    return high;
+  };
+  VM.prototype.pwmInfo = function () {
+    var p = this.pwm, i, list = [];
+    if (!p) return null;
+    var period = this.pwmPeriod();
+    var hz = 0;
+    if (p.cks & 0x10) {
+      var t2 = this.timers && this.timers.T2;
+      if (t2 && t2.on) {
+        var span = this.timerSpan('T2');
+        var cpu = this.timerCountsPerUs('T2');
+        hz = span > 0 ? 1e6 * cpu / span : 0;
+      }
+    } else {
+      hz = this.core.clockHz / ((p.cks & 0x0F) + 1);
+    }
+    var freq = period > 0 && hz > 0 ? hz / (period + 1) : 0;
+    for (i = 0; i < 8; i++) {
+      var ch = p.ch[i];
+      var duty = period > 0 ? this.pwmHighCount(ch, period) / (period + 1) : 0;
+      if (p.fault) duty = 0;
+      list.push({
+        n: i,
+        pin: this.pwmPinOf(i),
+        on: !!(ch.cr & 0x80) && !p.fault,
+        level: this.pwmOutputLevel(ch),
+        duty: duty,
+        t1: ch.t1 & 0x7FFF,
+        t2: ch.t2 & 0x7FFF,
+        cr: ch.cr,
+        hld: ch.hld
+      });
+    }
+    return {
+      enabled: !!p.enabled,
+      period: period,
+      hz: hz,
+      freq: freq,
+      counter: p.counter,
+      wraps: p.wraps,
+      cks: p.cks,
+      fault: p.fault,
+      ch: list
+    };
+  };
+
   /* 同一根引脚被两个外设同时使能：真芯片上后使能的会吃掉引脚，
      仿真里两边各写各的、看起来“都对”，所以单独查一遍。 */
   VM.prototype.pinConflicts = function () {
@@ -3863,6 +4217,11 @@
       for (var i = 0; i < c.pca.modules.length; i++) {
         var m = c.pca.modules[i];
         if ((this.sfr[m.mode] & 0x42) === 0x42) add(this.pcaPin(i), 'PCA ' + m.name + ' PWM');
+      }
+    }
+    if (c.pwm) {
+      for (var pi = 0; pi < 8; pi++) {
+        if (this.pwm.ch[pi].cr & 0x80) add(this.pwmPinOf(pi), 'PWM' + pi + ' 输出');
       }
     }
     if (c.clockOut) {
@@ -3963,6 +4322,7 @@
       if (this.core.lvd) yield* this.serviceLvd();
       if (this.core.adc) yield* this.serviceAdc();
       if (this.core.pca) yield* this.servicePca();
+      if (this.core.pwm) yield* this.servicePwm();
       if (this.core.cmp) yield* this.serviceCmp();
       if (this.rxQueue.length) yield* this.serviceSerial();
       if (this.core.uart2) yield* this.serviceSerial2();

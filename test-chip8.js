@@ -813,5 +813,195 @@ void main(){
   ok(/0x0000~0xFFFF/.test(vm.error || ''), '绝对地址指针越过 0xFFFF 报错');
 }
 
+/* ---------- 增强型 PWM（手册第 19 章） ---------- */
+{
+  ok(core.pwm && core.pwm.channels === 8 && core.pwm.vec === 22 && core.pwm.groups.join(',') === 'P2,P1,P6',
+    '核表有 8 通道增强型 PWM，向量 22，引脚组 P2/P1/P6');
+  ok(['PWMCFG', 'PWMIF', 'PWMFDCR', 'PWMCR'].every(n => core.sfrNames.indexOf(n) >= 0),
+    'PWMCFG/PWMIF/PWMFDCR/PWMCR 在普通 SFR 表里');
+}
+{
+  /* 手册 19.2.1 的例程：周期 0x1000、T1=0x0100、T2=0x0500、PWM0CR=0x80 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+#define PWMCKS (*(unsigned char volatile xdata *)0xFFF2)
+#define PWMCH  (*(unsigned char volatile xdata *)0xFFF0)
+#define PWMCL  (*(unsigned char volatile xdata *)0xFFF1)
+#define PWM0T1H (*(unsigned char volatile xdata *)0xFF00)
+#define PWM0T1L (*(unsigned char volatile xdata *)0xFF01)
+#define PWM0T2H (*(unsigned char volatile xdata *)0xFF02)
+#define PWM0T2L (*(unsigned char volatile xdata *)0xFF03)
+#define PWM0CR  (*(unsigned char volatile xdata *)0xFF04)
+void main(void) {
+  P_SW2 = 0x80;
+  PWMCKS = 0x00;
+  PWMCH = 0x10;
+  PWMCL = 0x00;
+  PWM0T1H = 0x01; PWM0T1L = 0x00;
+  PWM0T2H = 0x05; PWM0T2L = 0x00;
+  PWM0CR = 0x80;
+  P_SW2 = 0x00;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 400);
+  const info = vm.pwmInfo();
+  ok(!vm.error && info.period === 0x1000, 'PWMCH/PWMCL 组成 15 位周期（0x' + info.period.toString(16) + '）');
+  ok(info.ch[0].t1 === 0x0100 && info.ch[0].t2 === 0x0500, 'PWM0T1/T2 两个翻转点按高低字节拼回');
+  ok(near(info.freq, 12000000 / 0x1001, 1), '频率 = SYSclk/(周期+1)（实际 ' + info.freq.toFixed(1) + ' Hz）');
+  ok(near(info.ch[0].duty, (0x1001 - 0x500) / 0x1001, 0.001),
+    'PWM0 占空比按 T2 翻高算（实际 ' + (info.ch[0].duty * 100).toFixed(1) + '%）');
+  ok(info.ch[0].pin === 'P2.0' && info.ch[0].on, 'PWM0CR.ENC0O=1 后 P2.0 由 PWM0 驱动');
+  ok(vm.pwm.wraps > 0 && (vm.sfr.PWMCFG & 0x80), '计数器归零会置 CBIF，并累计周期数');
+}
+{
+  /* T1 == T2：第二个翻转点被忽略，只翻低；CnINI=1 时占空比只剩开头一段 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFF10 = 0x00;
+  *(unsigned char volatile xdata *)0xFF11 = 0x40;
+  *(unsigned char volatile xdata *)0xFF12 = 0x00;
+  *(unsigned char volatile xdata *)0xFF13 = 0x40;
+  *(unsigned char volatile xdata *)0xFF14 = 0xC0;
+  P_SW2 = 0x00;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 60);
+  const c = vm.pwmInfo().ch[1];
+  ok(c.t1 === 0x40 && c.t2 === 0x40, 'T1==T2 的通道两个翻转点都读得回来');
+  ok(near(c.duty, 0x40 / 0x100, 0.002), 'T1==T2 时只翻低，占空比只算初始高电平段（实际 ' + (c.duty * 100).toFixed(1) + '%）');
+}
+{
+  /* Cn_S 引脚切换 + HLD 强制电平 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;
+  *(unsigned char volatile xdata *)0xFFF1 = 0x7F;
+  *(unsigned char volatile xdata *)0xFF04 = 0x88;   /* PWM0 → P1.0 */
+  *(unsigned char volatile xdata *)0xFF14 = 0x90;   /* PWM1 → P6.1 */
+  *(unsigned char volatile xdata *)0xFF24 = 0x80;   /* PWM2 留在 P2.2 */
+  *(unsigned char volatile xdata *)0xFF25 = 0x02;   /* HC2H：强制高 */
+  *(unsigned char volatile xdata *)0xFF35 = 0x01;   /* PWM3 强制低 */
+  *(unsigned char volatile xdata *)0xFF34 = 0x80;
+  P_SW2 = 0x00;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 20);
+  const inf = vm.pwmInfo();
+  ok(inf.ch[0].pin === 'P1.0' && inf.ch[1].pin === 'P6.1' && inf.ch[2].pin === 'P2.2',
+    'Cn_S=01/10/00 分别切到 P1.n / P6.n / P2.n');
+  ok(inf.ch[2].level === 1 && inf.ch[3].level === 0, 'PWMnHLD 的 HCnH/HCnL 强制输出高/低');
+  ok((vm.ports.P6 & 0x02) === 0x00, '切到 P6.1 的通道真的写到了 P6 端口（初始低）');
+}
+{
+  /* 归零中断：向量 22，ECBI=1 时每个周期进一次 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+volatile unsigned int g_n = 0;
+void pwm_isr(void) interrupt 22 { g_n++; PWMCFG = 0x80; }
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFF04 = 0x80;
+  P_SW2 = 0x00;
+  EA = 1;
+  PWMCR = 0xC0;
+  while (1) { }
+}
+`, 300);
+  ok(!vm.error && vm.globals.g_n > 0, 'PWMCR.ECBI=1 时归零进 interrupt 22（' + vm.globals.g_n + ' 次）');
+  ok(vm.globals.g_n <= vm.pwm.wraps, '中断次数不超过实际归零次数（' + vm.pwm.wraps + '）');
+}
+{
+  /* T2 溢出作 PWM 时钟：PWMCKS.SELT2=1 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF2 = 0x10;   /* SELT2=1 */
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;
+  *(unsigned char volatile xdata *)0xFFF1 = 0x1F;
+  *(unsigned char volatile xdata *)0xFF04 = 0x80;
+  P_SW2 = 0x00;
+  T2H = 0xFF; T2L = 0xE0; T2R = 1;
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 500);
+  ok(!vm.error && vm.pwm.wraps > 0, 'PWMCKS.SELT2=1 时 PWM 计数由 T2 溢出推进（' + vm.pwm.wraps + ' 个周期）');
+}
+{
+  /* 故障检测：FDIO 选 P3.5，默认高电平，FLTFLIO=1 时输出转高阻 */
+  const vm = runVm(`
+sfr P_SW2 = 0xBA;
+sfr PWMCR = 0xFE;
+void main(void) {
+  P_SW2 = 0x80;
+  *(unsigned char volatile xdata *)0xFFF0 = 0x00;
+  *(unsigned char volatile xdata *)0xFFF1 = 0xFF;
+  *(unsigned char volatile xdata *)0xFF04 = 0x80;
+  P_SW2 = 0x00;
+  PWMFDCR = 0x32;          /* ENFD=1、FLTFLIO=1、FDIO=1 */
+  PWMCR = 0x80;
+  while (1) { }
+}
+`, 30);
+  const fd = vm.sfr.PWMFDCR;
+  ok(!!(fd & 0x01), 'P3.5 高电平触发 FDIF');
+  ok(vm.pwmInfo().fault && !vm.pwmInfo().ch[0].on, 'FLTFLIO=1 时通道输出转高阻、卡片显示故障');
+}
+{
+  /* 导出头：C51 用 XBYTE + unsigned int 指针，SDCC 只给字节宏（int 小端） */
+  const hdrSnap = { name: 'stc8-pwm', chipId: CHIP, files: [{ path: 'main.c', content: 'void main(){}' }] };
+  const c51 = EXPORT.build(hdrSnap, 'keil').generated.find(x => x.name === 'include/STC8A8K64S4A12.H').content;
+  ok(/sfr PWMCR = 0xFE;/.test(c51) && /#define PWM0CR XBYTE\[0xFF04\]/.test(c51),
+    'C51 头有 PWMCR 与 PWM0CR 的 XBYTE 宏');
+  ok(/#define PWM0T1 \(\*\(unsigned int volatile xdata \*\)0xFF00\)/.test(c51),
+    'C51 头把 PWM0T1 导出成 16 位 xdata 指针宏');
+  const sdcc = EXPORT.build(hdrSnap, 'sdcc').generated.find(x => x.name === 'include/STC8A8K64S4A12.H').content;
+  ok(/__sfr __at \(0xFE\) PWMCR;/.test(sdcc) && /PWM0T1H/.test(sdcc) && /PWM7HLD/.test(sdcc),
+    'SDCC 头有 PWM SFR 与 8 通道 H/L 字节宏');
+  ok(!/#define PWM0T1 /.test(sdcc), 'SDCC 不导出 16 位 PWM0T1（int 小端会与 {H,L} 相反）');
+}
+{
+  /* 示例工程：从 app.js 里抽出 EPWM_DEMO_CODE 真跑一遍 */
+  const appSrc = fs.readFileSync(path.join(__dirname, 'src', 'app.js'), 'utf8');
+  const m = /var EPWM_DEMO_CODE = \[([\s\S]*?)\]\.join\('\\n'\);/.exec(appSrc);
+  ok(!!m, 'app.js 里有 EPWM_DEMO_CODE');
+  if (m) {
+    const code = m[1].split('\n').map(s => {
+      const t = /^\s*'(.*)',?\s*$/.exec(s);
+      return t ? t[1].replace(/\\'/g, "'") : null;
+    }).filter(s => s !== null).join('\n');
+    const vm = runVm(code, 300);
+    const inf = vm.pwmInfo();
+    ok(!vm.error && inf.enabled && inf.period === 0x0FFF, 'PWM 示例跑起来，周期 0x0FFF');
+    ok(near(inf.ch[0].duty, 0.625, 0.002) && near(inf.ch[1].duty, 0.75, 0.002),
+      'PWM 示例的 PWM0=62.5%、PWM1=75%');
+    ok(inf.ch[4].pin === 'P1.4' && inf.ch[5].pin === 'P6.5', 'PWM 示例把 PWM4/PWM5 切到 P1.4 / P6.5');
+    ok(appSrc.indexOf("id: 'proj-epwm-demo'") >= 0, '工程菜单有「打开增强型 PWM 示例工程」');
+  }
+}
+{
+  const vm = new C51.VM('void main(){ while(1){} }', {
+    onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}
+  }, null, 'stc15f2k60s2');
+  ok(vm.pwm === null && vm.pwmInfo() === null, '非 STC8 芯片没有增强型 PWM 状态');
+}
+
 console.log('\n' + (fail ? '失败 ' + fail + ' 项' : '全部通过（' + pass + ' 项）'));
 process.exit(fail ? 1 : 0);

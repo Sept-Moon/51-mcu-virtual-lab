@@ -1206,6 +1206,39 @@
           }
         }
 
+        /* 增强型 PWM：8 通道，显示引脚、占空比与当前周期/频率 */
+        var epwmCard = $('dev-epwm-card');
+        if (epwmCard) {
+          var epwmOn = !!(chipExt && chipExt.pwm);
+          if (epwmCard.hidden !== !epwmOn) epwmCard.hidden = !epwmOn;
+          if (epwmOn) {
+            var ew = vm && vm.pwmInfo ? vm.pwmInfo() : null;
+            var eo = $('epwm-out'), ep = $('epwm-period'), ef = $('epwm-freq'),
+              ec = $('epwm-count'), en = $('epwm-note');
+            var ei;
+            for (ei = 0; ei < 8; ei++) {
+              var row = ew ? ew.ch[ei] : null;
+              var pinEl = $('epwm-pin' + ei), valEl = $('epwm-v' + ei), barEl = $('epwm-m' + ei);
+              var lit = !!(row && row.on);
+              if (pinEl) pinEl.textContent = row && row.pin ? row.pin : '无效';
+              if (valEl) valEl.textContent = lit ? (row.duty * 100).toFixed(1) + '%' : '—';
+              if (barEl) barEl.style.width = lit ? (row.duty * 100).toFixed(1) + '%' : '0%';
+            }
+            if (eo) {
+              eo.textContent = !ew ? '停' : (ew.fault ? '故障高阻' : (ew.enabled ? '运行' : '停'));
+              if (eo.classList) eo.classList.toggle('is-idle', !(ew && ew.enabled && !ew.fault));
+            }
+            if (ep) ep.textContent = ew ? String(ew.period) : '0';
+            if (ef) ef.textContent = ew && ew.freq > 0 ? ew.freq.toFixed(1) + ' Hz' : '— Hz';
+            if (ec) ec.textContent = ew ? String(ew.counter) : '0';
+            if (en) {
+              en.textContent = !ew ? 'PWMCKS=0 · SYSclk/1'
+                : ((ew.cks & 0x10) ? 'PWMCKS.SELT2=1 · T2 溢出'
+                  : 'PWMCKS=0 · SYSclk/' + (((ew.cks & 0x0F) + 1)));
+            }
+          }
+        }
+
         /* LVD：只有 STC12 有；按钮注入事件，状态直接读 PCON.LVDF / IE.ELVD */
         var lvdCard = $('dev-lvd-card');
         if (lvdCard) {
@@ -4319,6 +4352,7 @@
       { sep: true },
       { id: 'proj-verify', label: '用本机编译器校验（C51）' },
       { id: 'proj-i2c-demo', label: '打开 I2C 示例工程（STC8）' },
+    { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -4376,6 +4410,7 @@
     if (id === 'proj-sdcc') { confirmExportToolchain('sdcc'); return; }
     if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
+    if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
       if ($('btn-save')) $('btn-save').click();
@@ -8091,6 +8126,113 @@
     renderDebug();
     setPage('board');
     log('I2C 示例已载入并开始运行：看右侧「硬件 I2C · AT24C02」卡片和下方串口（应打印 I2C:5A）。', 'dim');
+  }
+
+  var EPWM_DEMO_CODE = [
+    '/* 增强型 PWM 示例：8 路通道各自一组翻转点，PWM0~3 用默认 P2 口，',
+    '   PWM4 切到 P1.4、PWM5 切到 P6.5，演示 Cn_S 引脚切换。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2  = 0xBA;',
+    'sfr PWMCR  = 0xFE;',
+    '',
+    '/* 扩展区寄存器只能用绝对地址访问 */',
+    '#define PWMCH  (*(unsigned char volatile xdata *)0xFFF0)',
+    '#define PWMCL  (*(unsigned char volatile xdata *)0xFFF1)',
+    '#define PWMCKS (*(unsigned char volatile xdata *)0xFFF2)',
+    '#define PWM0T1H (*(unsigned char volatile xdata *)0xFF00)',
+    '#define PWM0T1L (*(unsigned char volatile xdata *)0xFF01)',
+    '#define PWM0T2H (*(unsigned char volatile xdata *)0xFF02)',
+    '#define PWM0T2L (*(unsigned char volatile xdata *)0xFF03)',
+    '#define PWM0CR  (*(unsigned char volatile xdata *)0xFF04)',
+    '#define PWM1T1H (*(unsigned char volatile xdata *)0xFF10)',
+    '#define PWM1T1L (*(unsigned char volatile xdata *)0xFF11)',
+    '#define PWM1T2H (*(unsigned char volatile xdata *)0xFF12)',
+    '#define PWM1T2L (*(unsigned char volatile xdata *)0xFF13)',
+    '#define PWM1CR  (*(unsigned char volatile xdata *)0xFF14)',
+    '#define PWM2T1H (*(unsigned char volatile xdata *)0xFF20)',
+    '#define PWM2T1L (*(unsigned char volatile xdata *)0xFF21)',
+    '#define PWM2T2H (*(unsigned char volatile xdata *)0xFF22)',
+    '#define PWM2T2L (*(unsigned char volatile xdata *)0xFF23)',
+    '#define PWM2CR  (*(unsigned char volatile xdata *)0xFF24)',
+    '#define PWM3T1H (*(unsigned char volatile xdata *)0xFF30)',
+    '#define PWM3T1L (*(unsigned char volatile xdata *)0xFF31)',
+    '#define PWM3T2H (*(unsigned char volatile xdata *)0xFF32)',
+    '#define PWM3T2L (*(unsigned char volatile xdata *)0xFF33)',
+    '#define PWM3CR  (*(unsigned char volatile xdata *)0xFF34)',
+    '#define PWM4T1H (*(unsigned char volatile xdata *)0xFF40)',
+    '#define PWM4T1L (*(unsigned char volatile xdata *)0xFF41)',
+    '#define PWM4T2H (*(unsigned char volatile xdata *)0xFF42)',
+    '#define PWM4T2L (*(unsigned char volatile xdata *)0xFF43)',
+    '#define PWM4CR  (*(unsigned char volatile xdata *)0xFF44)',
+    '#define PWM5T1H (*(unsigned char volatile xdata *)0xFF50)',
+    '#define PWM5T1L (*(unsigned char volatile xdata *)0xFF51)',
+    '#define PWM5T2H (*(unsigned char volatile xdata *)0xFF52)',
+    '#define PWM5T2L (*(unsigned char volatile xdata *)0xFF53)',
+    '#define PWM5CR  (*(unsigned char volatile xdata *)0xFF54)',
+    '',
+    'void main(void)',
+    '{',
+    '    P_SW2 = 0x80;             /* 打开扩展 SFR 区 */',
+    '    PWMCKS = 0x00;            /* PWM 时钟 = SYSclk/1 */',
+    '    PWMCH = 0x0F;             /* 周期 0x0FFF，12 MHz 下约 2930 Hz */',
+    '    PWMCL = 0xFF;',
+    '',
+    '    PWM0T1H = 0x02; PWM0T1L = 0x00;   /* 12.5% 处翻低 */',
+    '    PWM0T2H = 0x06; PWM0T2L = 0x00;   /* 37.5% 处翻高 */',
+    '    PWM0CR  = 0x80;',
+    '',
+    '    PWM1T1H = 0x04; PWM1T1L = 0x00;',
+    '    PWM1T2H = 0x08; PWM1T2L = 0x00;',
+    '    PWM1CR  = 0xC0;           /* CnINI=1：从高电平开始 */',
+    '',
+    '    PWM2T1H = 0x01; PWM2T1L = 0x00;',
+    '    PWM2T2H = 0x07; PWM2T2L = 0x00;',
+    '    PWM2CR  = 0x80;',
+    '',
+    '    PWM3T1H = 0x07; PWM3T1L = 0x40;   /* 和 PWM2 错开 0x40 个计数 */',
+    '    PWM3T2H = 0x00; PWM3T2L = 0xF0;',
+    '    PWM3CR  = 0xC0;',
+    '',
+    '    PWM4T1H = 0x03; PWM4T1L = 0x00;',
+    '    PWM4T2H = 0x0C; PWM4T2L = 0x00;',
+    '    PWM4CR  = 0x88;           /* Cn_S=01：切到 P1.4 */',
+    '',
+    '    PWM5T1H = 0x05; PWM5T1L = 0x00;',
+    '    PWM5T2H = 0x0A; PWM5T2L = 0x00;',
+    '    PWM5CR  = 0x90;           /* Cn_S=10：切到 P6.5 */',
+    '',
+    '    P_SW2 = 0x00;',
+    '    PWMCR = 0x80;             /* ENPWM=1：计数器从 0 开始跑 */',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openEpwmDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8a8k64s4a12');
+    project.name = 'PWM 示例：8 通道增强型 PWM';
+    var f = fileOf('main.c');
+    if (f) { f.content = EPWM_DEMO_CODE; f.dirty = false; }
+    codeEl.value = EPWM_DEMO_CODE;
+    histReset('main.c', EPWM_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('PWM 示例：周期 0x0FFF，6 路不同占空比，PWM4/PWM5 分别切到 P1.4 与 P6.5。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('增强型 PWM 示例已载入并开始运行：看右侧「增强型 PWM · 8 通道」卡片的占空比与引脚。', 'dim');
   }
 
   /* 打字时不必每个字都序列化整个工程，攒 300ms 再写一次 */

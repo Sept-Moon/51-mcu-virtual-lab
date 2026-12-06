@@ -382,6 +382,45 @@ async function chooseChip(page, chipId) {
     const ser = await page.evaluate(() => document.getElementById('serial-out').textContent);
     ok(/I2C:5A/.test(ser), 'I2C 示例串口打印 I2C:5A');
 
+    // 增强型 PWM 示例：工程菜单进入，看 8 通道卡片的引脚与占空比
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasEpwmItem = await page.evaluate(() => {
+      const menu = document.getElementById('src-menu');
+      return Array.from(menu.querySelectorAll('button')).some(b => b.textContent.indexOf('打开增强型 PWM 示例工程') >= 0);
+    });
+    ok(hasEpwmItem, '工程菜单里有「打开增强型 PWM 示例工程（STC8）」');
+    await page.evaluate(() => {
+      const menu = document.getElementById('src-menu');
+      const btn = Array.from(menu.querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开增强型 PWM 示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(1200);
+    const epwm = await page.evaluate(() => ({
+      hidden: document.getElementById('dev-epwm-card').hidden,
+      out: document.getElementById('epwm-out').textContent,
+      period: document.getElementById('epwm-period').textContent,
+      freq: document.getElementById('epwm-freq').textContent,
+      note: document.getElementById('epwm-note').textContent,
+      v0: document.getElementById('epwm-v0').textContent,
+      v1: document.getElementById('epwm-v1').textContent,
+      pin4: document.getElementById('epwm-pin4').textContent,
+      pin5: document.getElementById('epwm-pin5').textContent,
+      chip: document.getElementById('chip-select').value
+    }));
+    ok(!epwm.hidden, 'PWM 示例载入后「增强型 PWM · 8 通道」卡片显示出来');
+    ok(epwm.chip === 'stc8a8k64s4a12', 'PWM 示例自动切到 STC8A8K64S4A12：' + epwm.chip);
+    ok(epwm.out === '运行' && epwm.period === '4095' && /2930|2929/.test(epwm.freq),
+      'PWM 卡片：运行中、周期 4095、约 2930 Hz：' + epwm.out + ' / ' + epwm.period + ' / ' + epwm.freq);
+    ok(/SYSclk\/1/.test(epwm.note), 'PWM 卡片标出时钟源 SYSclk/1：' + epwm.note);
+    ok(epwm.v0 === '62.5%' && epwm.v1 === '75.0%',
+      'PWM 卡片：PWM0=62.5%、PWM1=75.0%：' + epwm.v0 + ' / ' + epwm.v1);
+    ok(epwm.pin4 === 'P1.4' && epwm.pin5 === 'P6.5',
+      'PWM 卡片：PWM4 切到 P1.4、PWM5 切到 P6.5：' + epwm.pin4 + ' / ' + epwm.pin5);
+
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);

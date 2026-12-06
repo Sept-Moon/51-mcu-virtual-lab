@@ -1,5 +1,35 @@
 # 更新记录
 
+## 2.3.15 — 2026-12-06（STC8 增强型 PWM：8 通道、双翻转点、引脚切换与故障检测）
+
+手册第 19 章的 Enhanced PWM 从「只有位寻址地基」补成可运行的外设：8 个通道各自两个翻转点，周期、预分频、T2 时钟源、中断 22/23 与故障检测都按芯片资料建模，并进了 C51 / SDCC 导出头。
+
+### 内核
+
+- 顶层四个普通 SFR：`PWMCFG=0xF1`（CBIF/ETADC）、`PWMIF=0xF6`（C0IF～C7IF）、`PWMFDCR=0xF7`（故障检测）、`PWMCR=0xFE`（ENPWM/ECBI）。标志位写 1 清零。
+- 扩展区 `0xFF00～0xFF75` 为 8 个通道（`PWMnT1H/L`、`PWMnT2H/L`、`PWMnCR`、`PWMnHLD`），`0xFFF0～0xFFF4` 为 `PWMCH/PWMCL`、`PWMCKS`、`TADCPH/L`；绝对 xdata 指针直接落到寄存器语义。
+- 波形：15 位计数器从 0 计到 `{PWMCH,PWMCL}` 归零；等于 T1 翻低、等于 T2 翻高；`T1==T2` 时第二个点被忽略，只翻低；每周期归零回到 `CnINI`。`PWMnHLD` 的 HCnH/HCnL 可强制高/低。
+- `Cn_S[1:0]` 引脚切换：00→`P2.n`、01→`P1.n`、10→`P6.n`；切换后板级卡片同步改引脚名。
+- 时钟：`PWMCKS.SELT2=0` 走 SYSclk/(PS+1)，按虚拟微秒累计小数；`=1` 时每个 T2 溢出算一个 PWM 计数。
+- 中断：归零与通道翻转共用向量 22（`00B3H`），条件分别是 `ECBI` 和 `ECnI + ECnT1SI/ECnT2SI`；故障检测向量 23（`00BBH`），`EFDI=1` 才进。
+- 故障检测：`ENFD` 打开后比较器（`FDCMP`/`INVCMP`）或 P3.5（`FDIO`/`INVIO`）命中置 `FDIF`；`FLTFLIO=1` 时 8 路停止驱动，卡片标「故障高阻」。真实高阻输入只做到「停止驱动」这一层。
+- 引脚冲突检测把已使能的 PWM 通道算进去。
+
+### 界面与示例
+
+- 新增「增强型 PWM · 8 通道」卡片：周期、频率、当前计数、时钟源，每路引脚/占空比条/百分比。
+- 工程菜单新增「打开增强型 PWM 示例工程（STC8）」：周期 0x0FFF、SYSclk/1，PWM0=62.5%、PWM1=75%，PWM4/PWM5 分别切到 P1.4/P6.5，点开即运行。
+
+### 导出
+
+- C51 头：`sfr PWMCFG/PWMIF/PWMFDCR/PWMCR`，扩展区用 `XBYTE[0xFF04]` 等字节宏，另给 `PWMnT1/PWMnT2/PWMC/TADCP` 的 16 位 xdata 指针宏（写法同芯片资料例程）。
+- SDCC 头：只导出 H/L 字节宏——SDCC 的 `unsigned int` 是小端，和硬件 `{H,L}` 顺序相反，给 16 位宏会写反。
+- PWM 示例与头宏都用 Keil C51 V9.54 真编译通过（0 错误 0 警告）。
+
+### 回归
+
+- `test-chip8.js` 176 → **204 项**；`tools/check-chip8-ui.js` 67 → **74 项**。
+
 ## 2.3.14 — 2026-12-06（STC8 第三批：看门狗、片内 EEPROM、比较器；板级补 P4～P7 展示）
 
 STC8A8K64S4A12 补齐最后三块常被忽略的片内外设，并把只存在于 SFR 层的 P4～P7 摊到板级面板上。三块外设都按芯片资料的位定义与时间公式建模，能演示「忘了喂狗就复位」「掉电不丢的计数」「模拟量越限」这三类真实故障。

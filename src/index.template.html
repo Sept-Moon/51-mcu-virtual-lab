@@ -515,6 +515,20 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>字地址 <b id="i2c-addr">0x00</b></span><span>该单元 <b id="i2c-cell">0xFF</b></span></div>
               <div class="dev-note">板上固定挂 AT24C02（写 0xA0 / 读 0xA1），前 256 字节与片内 EEPROM 共用</div>
             </div>
+            <div class="dev-card" id="dev-epwm-card" hidden>
+              <div class="dev-head"><b>增强型 PWM · 8 通道</b><span id="epwm-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>周期 <b id="epwm-period">0</b></span><span id="epwm-freq">— Hz</span></div>
+              <div class="dev-meta"><span>计数 <b id="epwm-count">0</b></span><span id="epwm-note">PWMCKS=0 · SYSclk/1</span></div>
+              <div class="dev-epwm-row"><span>PWM0</span><b id="epwm-pin0">P2.0</b><i aria-hidden="true"><em id="epwm-m0"></em></i><b id="epwm-v0">—</b></div>
+              <div class="dev-epwm-row"><span>PWM1</span><b id="epwm-pin1">P2.1</b><i aria-hidden="true"><em id="epwm-m1"></em></i><b id="epwm-v1">—</b></div>
+              <div class="dev-epwm-row"><span>PWM2</span><b id="epwm-pin2">P2.2</b><i aria-hidden="true"><em id="epwm-m2"></em></i><b id="epwm-v2">—</b></div>
+              <div class="dev-epwm-row"><span>PWM3</span><b id="epwm-pin3">P2.3</b><i aria-hidden="true"><em id="epwm-m3"></em></i><b id="epwm-v3">—</b></div>
+              <div class="dev-epwm-row"><span>PWM4</span><b id="epwm-pin4">P2.4</b><i aria-hidden="true"><em id="epwm-m4"></em></i><b id="epwm-v4">—</b></div>
+              <div class="dev-epwm-row"><span>PWM5</span><b id="epwm-pin5">P2.5</b><i aria-hidden="true"><em id="epwm-m5"></em></i><b id="epwm-v5">—</b></div>
+              <div class="dev-epwm-row"><span>PWM6</span><b id="epwm-pin6">P2.6</b><i aria-hidden="true"><em id="epwm-m6"></em></i><b id="epwm-v6">—</b></div>
+              <div class="dev-epwm-row"><span>PWM7</span><b id="epwm-pin7">P2.7</b><i aria-hidden="true"><em id="epwm-m7"></em></i><b id="epwm-v7">—</b></div>
+              <div class="dev-note">每个周期在 T1 翻低、T2 翻高；Cn_S 可把通道切到 P1.n / P6.n</div>
+            </div>
             <div class="dev-card" id="dev-lvd-card" hidden>
               <div class="dev-head"><b>低电压检测 LVD</b><span id="lvd-out" class="dev-pill is-idle">LVDF 0</span></div>
               <div class="dev-row">
@@ -915,3 +929,4 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 </script>
 </body>
 </html>
+

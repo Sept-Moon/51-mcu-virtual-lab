@@ -153,6 +153,7 @@
     ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
     ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7],
     ['CMPCR1', 0xE6], ['CMPCR2', 0xE7],
+    ['PWMCFG', 0xF1], ['PWMIF', 0xF6], ['PWMFDCR', 0xF7], ['PWMCR', 0xFE],
     ['P0M1', 0x93], ['P0M0', 0x94], ['P1M1', 0x91], ['P1M0', 0x92],
     ['P2M1', 0x95], ['P2M0', 0x96], ['P3M1', 0xB1], ['P3M0', 0xB2],
     ['P4M1', 0xB3], ['P4M0', 0xB4], ['P5M1', 0xC9], ['P5M0', 0xCA],
@@ -182,7 +183,14 @@
     ['T2R', '0x10'], ['T2_CT', '0x08'], ['T2x12', '0x04'], ['EXTRAM', '0x02'], ['S1ST2', '0x01'],
     ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'], ['T2IF', '0x01'],
     ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
-    ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
+    ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20'],
+    /* PWMCFG/PWMIF/PWMFDCR/PWMCR 的地址不是 8 的倍数，写不了 sbit，只能按位与 */
+    ['CBIF', '0x80'], ['ETADC', '0x40'],
+    ['C0IF', '0x01'], ['C1IF', '0x02'], ['C2IF', '0x04'], ['C3IF', '0x08'],
+    ['C4IF', '0x10'], ['C5IF', '0x20'], ['C6IF', '0x40'], ['C7IF', '0x80'],
+    ['INVCMP', '0x80'], ['INVIO', '0x40'], ['ENFD', '0x20'], ['FLTFLIO', '0x10'],
+    ['EFDI', '0x08'], ['FDCMP', '0x04'], ['FDIO', '0x02'], ['FDIF', '0x01'],
+    ['ENPWM', '0x80'], ['ECBI', '0x40']
   ];
 
   /* 扩展 SFR（XSFR）在 0xFE00 之后，C51 的 sfr 关键字只认 80H~FFH，
@@ -190,8 +198,31 @@
      *(unsigned char xdata *)addr。 */
   var STC8_C51_XSFRS = [
     ['I2CCFG', 0xFE80], ['I2CMSCR', 0xFE81], ['I2CMSST', 0xFE82],
-    ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87]
+    ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87],
+    ['PWMCH', 0xFFF0], ['PWMCL', 0xFFF1], ['PWMCKS', 0xFFF2],
+    ['TADCPH', 0xFFF3], ['TADCPL', 0xFFF4]
   ];
+  /* 增强型 PWM 的通道寄存器：每通道基址 0xFFn0，n=0~7 */
+  (function () {
+    for (var n = 0; n < 8; n += 1) {
+      var base = 0xFF00 + n * 0x10;
+      STC8_C51_XSFRS.push(['PWM' + n + 'T1H', base]);
+      STC8_C51_XSFRS.push(['PWM' + n + 'T1L', base + 1]);
+      STC8_C51_XSFRS.push(['PWM' + n + 'T2H', base + 2]);
+      STC8_C51_XSFRS.push(['PWM' + n + 'T2L', base + 3]);
+      STC8_C51_XSFRS.push(['PWM' + n + 'CR', base + 4]);
+      STC8_C51_XSFRS.push(['PWM' + n + 'HLD', base + 5]);
+    }
+  })();
+  /* 16 位合并访问：C51 的 sfr 关键字不接受 16 位地址，但绝对地址的
+     unsigned int 指针可以，芯片资料里的例程就是这么写的。 */
+  var STC8_C51_XSFRS16 = [['PWMC', 0xFFF0], ['TADCP', 0xFFF3]];
+  (function () {
+    for (var n = 0; n < 8; n += 1) {
+      STC8_C51_XSFRS16.push(['PWM' + n + 'T1', 0xFF00 + n * 0x10]);
+      STC8_C51_XSFRS16.push(['PWM' + n + 'T2', 0xFF00 + n * 0x10 + 2]);
+    }
+  })();
 
   function stc8C51Header() {
     var out = '/* 51 实验台导出：STC8A8K64S4A12 的 C51 寄存器头。\n'
@@ -222,6 +253,12 @@
       + '   这里用绝对地址宏，读写等价于 (unsigned char xdata *)0xFE80 这类指针。 */\n';
     STC8_C51_XSFRS.forEach(function (item) {
       out += '#define ' + item[0] + ' XBYTE[' + hexValue(item[1]) + ']\n';
+    });
+    out += '\n/* 增强型 PWM 的 16 位寄存器：按芯片资料的 unsigned int 指针写法，\n'
+      + '   读写前先 P_SW2 |= 0x80 打开扩展 SFR 区。 */\n';
+    STC8_C51_XSFRS16.forEach(function (item) {
+      out += '#define ' + item[0] + ' (*(unsigned int volatile xdata *)'
+        + hexValue(item[1]) + ')\n';
     });
     out += '\n#endif\n';
     return out;
@@ -590,18 +627,54 @@
         ['S2CON', 0x9A], ['S2BUF', 0x9B], ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
         ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
         ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7],
-        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7]
+        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7],
+        ['PWMCFG', 0xF1], ['PWMIF', 0xF6], ['PWMFDCR', 0xF7], ['PWMCR', 0xFE]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
       macros: [['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20'],
-        ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01']],
+        ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
+        ['CBIF', '0x80'], ['ETADC', '0x40'],
+        ['C0IF', '0x01'], ['C1IF', '0x02'], ['C2IF', '0x04'], ['C3IF', '0x08'],
+        ['C4IF', '0x10'], ['C5IF', '0x20'], ['C6IF', '0x40'], ['C7IF', '0x80'],
+        ['INVCMP', '0x80'], ['INVIO', '0x40'], ['ENFD', '0x20'], ['FLTFLIO', '0x10'],
+        ['EFDI', '0x08'], ['FDCMP', '0x04'], ['FDIO', '0x02'], ['FDIF', '0x01'],
+        ['ENPWM', '0x80'], ['ECBI', '0x40']],
       /* STC8 的扩展 SFR 在 0xFE00 之后，__sfr __at 同样只支持 80H~FFH */
       xdataComment: '\n/* 扩展 SFR 区（0xFE00 起）：__sfr __at 只支持 80H~FFH，\n'
         + '   这里用绝对地址的 xdata 指针宏代替。 */\n',
       xdataMacros: [
         ['I2CCFG', 'unsigned char', 0xFE80], ['I2CMSCR', 'unsigned char', 0xFE81],
         ['I2CMSST', 'unsigned char', 0xFE82], ['I2CTXD', 'unsigned char', 0xFE86],
-        ['I2CRXD', 'unsigned char', 0xFE87]
+        ['I2CRXD', 'unsigned char', 0xFE87],
+        ['PWMCH', 'unsigned char', 0xFFF0], ['PWMCL', 'unsigned char', 0xFFF1],
+        ['PWMCKS', 'unsigned char', 0xFFF2], ['TADCPH', 'unsigned char', 0xFFF3],
+        ['TADCPL', 'unsigned char', 0xFFF4],
+        /* SDCC 的 unsigned int 是小端，和硬件 {H,L} 顺序相反，
+           这里只给字节宏；要 16 位访问请自己组合 H/L。 */
+        ['PWM0T1H', 'unsigned char', 0xFF00], ['PWM0T1L', 'unsigned char', 0xFF01],
+        ['PWM0T2H', 'unsigned char', 0xFF02], ['PWM0T2L', 'unsigned char', 0xFF03],
+        ['PWM1T1H', 'unsigned char', 0xFF10], ['PWM1T1L', 'unsigned char', 0xFF11],
+        ['PWM1T2H', 'unsigned char', 0xFF12], ['PWM1T2L', 'unsigned char', 0xFF13],
+        ['PWM2T1H', 'unsigned char', 0xFF20], ['PWM2T1L', 'unsigned char', 0xFF21],
+        ['PWM2T2H', 'unsigned char', 0xFF22], ['PWM2T2L', 'unsigned char', 0xFF23],
+        ['PWM3T1H', 'unsigned char', 0xFF30], ['PWM3T1L', 'unsigned char', 0xFF31],
+        ['PWM3T2H', 'unsigned char', 0xFF32], ['PWM3T2L', 'unsigned char', 0xFF33],
+        ['PWM4T1H', 'unsigned char', 0xFF40], ['PWM4T1L', 'unsigned char', 0xFF41],
+        ['PWM4T2H', 'unsigned char', 0xFF42], ['PWM4T2L', 'unsigned char', 0xFF43],
+        ['PWM5T1H', 'unsigned char', 0xFF50], ['PWM5T1L', 'unsigned char', 0xFF51],
+        ['PWM5T2H', 'unsigned char', 0xFF52], ['PWM5T2L', 'unsigned char', 0xFF53],
+        ['PWM6T1H', 'unsigned char', 0xFF60], ['PWM6T1L', 'unsigned char', 0xFF61],
+        ['PWM6T2H', 'unsigned char', 0xFF62], ['PWM6T2L', 'unsigned char', 0xFF63],
+        ['PWM7T1H', 'unsigned char', 0xFF70], ['PWM7T1L', 'unsigned char', 0xFF71],
+        ['PWM7T2H', 'unsigned char', 0xFF72], ['PWM7T2L', 'unsigned char', 0xFF73],
+        ['PWM0CR', 'unsigned char', 0xFF04], ['PWM0HLD', 'unsigned char', 0xFF05],
+        ['PWM1CR', 'unsigned char', 0xFF14], ['PWM1HLD', 'unsigned char', 0xFF15],
+        ['PWM2CR', 'unsigned char', 0xFF24], ['PWM2HLD', 'unsigned char', 0xFF25],
+        ['PWM3CR', 'unsigned char', 0xFF34], ['PWM3HLD', 'unsigned char', 0xFF35],
+        ['PWM4CR', 'unsigned char', 0xFF44], ['PWM4HLD', 'unsigned char', 0xFF45],
+        ['PWM5CR', 'unsigned char', 0xFF54], ['PWM5HLD', 'unsigned char', 0xFF55],
+        ['PWM6CR', 'unsigned char', 0xFF64], ['PWM6HLD', 'unsigned char', 0xFF65],
+        ['PWM7CR', 'unsigned char', 0xFF74], ['PWM7HLD', 'unsigned char', 0xFF75]
       ],
       bits: [
         ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],

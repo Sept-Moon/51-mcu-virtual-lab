@@ -2472,18 +2472,18 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 }
 .dev-adc-grid .dev-range b { font-size: 10.5px; }
 #dev-group-stc15[hidden] { display: none; }
-/* STC15 PCA/PWM：引脚 + 占空比条 + 读数 */
-.dev-pwm-row {
+/* STC15 PCA/PWM 与 STC8 增强型 PWM：引脚 + 占空比条 + 读数 */
+.dev-pwm-row, .dev-epwm-row {
   display: grid; grid-template-columns: 34px 32px minmax(0, 1fr) 48px;
   align-items: center; gap: 8px; margin: 5px 0;
   font: 11px var(--mono); color: rgba(var(--fg-rgb), .76);
 }
-.dev-pwm-row > b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
-.dev-pwm-row > i {
+.dev-pwm-row > b, .dev-epwm-row > b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
+.dev-pwm-row > i, .dev-epwm-row > i {
   display: block; height: 4px; border-radius: 2px; overflow: hidden;
   background: rgba(var(--fg-rgb), .12);
 }
-.dev-pwm-row > i > em {
+.dev-pwm-row > i > em, .dev-epwm-row > i > em {
   display: block; width: 0; height: 100%; border-radius: 2px;
   background: var(--accent-strong, #3f9ad6); transition: width .18s ease;
 }

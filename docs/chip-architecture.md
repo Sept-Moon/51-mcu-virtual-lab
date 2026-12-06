@@ -365,7 +365,7 @@ Board Profile 描述“板子”，不描述“芯片”：
 | STC89C52RC | Keil C51 / SDCC | STC-ISP | 现有路径 |
 | STC15F2K60S2 | Keil C51 / SDCC | STC-ISP | 仍走 C51 语法，但 SFR/头文件不同 |
 | STC12C5A60S2 | Keil C51 / SDCC | STC-ISP | 60 KB Flash / 1280 B SRAM；P4 切脚只在 SFR 层 |
-| STC8A8K64S4A12 | Keil C51 / SDCC | STC-ISP | 2.3.12：内置运行、引脚预览、C51/SDCC 导出闭环；第一批 L4 接入 16 路 12 位 ADC（通道 15 按片内 1.344 V 基准折算）与 4 路 PCA/CCP/PWM（0～10 位 PWM 逐拍驱动引脚），第二批 L4 接入硬件 SPI（四组引脚）与串口2（`S2SM0` 单选 8/9 位，波特率来自 T2），并补 UART1 的 `P_SW1.B7:B6` 四组引脚 |
+| STC8A8K64S4A12 | Keil C51 / SDCC | STC-ISP | 2.3.12：内置运行、引脚预览、C51/SDCC 导出闭环；第一批 L4 接入 16 路 12 位 ADC（通道 15 按片内 1.344 V 基准折算）与 4 路 PCA/CCP/PWM（0～10 位 PWM 逐拍驱动引脚），第二批 L4 接入硬件 SPI（四组引脚）与串口2（`S2SM0` 单选 8/9 位，波特率来自 T2），并补 UART1 的 `P_SW1.B7:B6` 四组引脚；2.3.15 接入第 19 章 Enhanced PWM 8 通道（双翻转点、`Cn_S` 引脚切换、`PWMnHLD`、中断 22/23、故障检测）与导出宏 |
 | STM32F103C8T6 | Keil MDK / CubeIDE | ST-Link | 独立 ISA，独立工程模板 |
 
 导出器按 `toolchain` 生成 README 和工程文件；不要用一份“通用 C51”说明覆盖所有芯片。
@@ -488,6 +488,7 @@ src/
 ## 17. 下一步
 
 1. STC15 L4 剩余：UART2 接收溢出/接收超时/发送移位寄存器；UART1 FE 已建模（`SMOD0=1` 时 `SCON.7`），但仍是整帧投递。程序可见时间自 2.3.8 起按语句耗时表逐条推进（空语句 2 µs、控制语句 5 µs，平均约 5 µs/条），不再按 50 µs 节拍量化；SPI 位级边沿和 UART 逐位帧都进波形时间戳。
-2. STC12C5A60S2 已接入 L4（GPIO/P4 切脚、T0/T1 12T·1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）/2（方式 0/1/2/3）、硬件 SPI、8 路 ADC、2 路 PCA 9 位 PWM/捕获/比较、PCA 的 SYSclk 分频/T0 溢出/ECI 边沿时钟、LVD 中断 6 与板级注入/清标志入口）；P4.0~P4.3 只存在于 SFR 与引脚标签层，40 脚板不引出。STC8A8K64S4A12 已开放 C51/SDCC 导出，并接入核表、P0～P7、T0/T1/T2、UART1（含四组引脚）、16 路 12 位 ADC（通道 15 为片内 1.344 V 基准）、4 路 PCA/CCP/PWM（6/7/8/9/10 位 PWM 均按语句节拍逐拍驱动引脚）、硬件 SPI（四组引脚）与串口2（8/9 位，T2 波特率）；2.3.14 再接入看门狗（PS 分频、溢出复位与 `WDT_FLAG`）、片内 EEPROM 1 KB/512 B 页（IAP 读写擦、`CMD_FAIL`、`SWRST`）与模拟比较器（向量 21、CMPO 可走 P3.4/P4.1），并给 P4～P7 加了板级字节与位图卡片；CAN 留到后续版本。
+2. STC12C5A60S2 已接入 L4（GPIO/P4 切脚、T0/T1 12T·1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）/2（方式 0/1/2/3）、硬件 SPI、8 路 ADC、2 路 PCA 9 位 PWM/捕获/比较、PCA 的 SYSclk 分频/T0 溢出/ECI 边沿时钟、LVD 中断 6 与板级注入/清标志入口）；P4.0~P4.3 只存在于 SFR 与引脚标签层，40 脚板不引出。STC8A8K64S4A12 已开放 C51/SDCC 导出，并接入核表、P0～P7、T0/T1/T2、UART1（含四组引脚）、16 路 12 位 ADC（通道 15 为片内 1.344 V 基准）、4 路 PCA/CCP/PWM（6/7/8/9/10 位 PWM 均按语句节拍逐拍驱动引脚）、硬件 SPI（四组引脚）与串口2（8/9 位，T2 波特率）；2.3.14 再接入看门狗（PS 分频、溢出复位与 `WDT_FLAG`）、片内 EEPROM 1 KB/512 B 页（IAP 读写擦、`CMD_FAIL`、`SWRST`）与模拟比较器（向量 21、CMPO 可走 P3.4/P4.1），并给 P4～P7 加了板级字节与位图卡片；2.3.15 接入 Enhanced PWM 8 通道（15 位周期、双翻转点、`Cn_S` 切 P2/P1/P6、故障检测、中断 22/23）；CAN 留到后续版本。
 3. 运行中切芯的“停止并切换”确认。
 4. 迁移预检后的已知 SFR / 头文件自动替换。
+
