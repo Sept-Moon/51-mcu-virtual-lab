@@ -12649,8 +12649,13 @@
       log('已导出 MDK-ARM 工程：' + built.base + '.zip（' + built.files.length
         + ' 个文件，示例「' + built.demoName + '」）。', 'ok');
       if (btn) {
-        btn.textContent = '已导出 ' + built.files.length + ' 个文件';
-        setTimeout(function () { btn.textContent = '导出工程'; }, 2400);
+        // 只换两个字，避免按钮变宽把底部说明挤成两行（1440 / 900 宽都保持单行）
+        btn.textContent = '已导出';
+        btn.title = '已导出 ' + built.files.length + ' 个文件：' + built.base + '.zip';
+        setTimeout(function () {
+          btn.textContent = '导出工程';
+          btn.title = '把当前示例导出为 MDK-ARM 工程包';
+        }, 2400);
       }
     } catch (e) {
       log('导出 MDK-ARM 工程失败：' + (e && e.message ? e.message : e), 'err');

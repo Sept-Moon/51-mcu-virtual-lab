@@ -410,10 +410,28 @@ async function armState(page) {
     ok(exportBtn.text === '导出工程' && !exportBtn.disabled, '面板底部有可点的「导出工程」按钮');
     ok(exportBtn.aria.indexOf('MDK-ARM') > 0, '按钮 aria 说明写清导出的是 MDK-ARM 工程：' + exportBtn.aria);
 
+    const footBefore = await page.evaluate(() => {
+      const n = document.querySelector('#dlg-arm .arm-note').getBoundingClientRect();
+      const f = document.querySelector('#dlg-arm .arm-foot').getBoundingClientRect();
+      return { noteH: Math.round(n.height), footH: Math.round(f.height), noteW: Math.round(n.width) };
+    });
     await page.evaluate(() => document.getElementById('arm-export').click());
     await sleep(400);
-    const btnAfter = await page.evaluate(() => document.getElementById('arm-export').textContent);
-    ok(btnAfter.indexOf('已导出') === 0, '点完按钮当场给出文件数反馈：' + btnAfter);
+    const btnState = await page.evaluate(() => {
+      const n = document.querySelector('#dlg-arm .arm-note').getBoundingClientRect();
+      const f = document.querySelector('#dlg-arm .arm-foot').getBoundingClientRect();
+      return {
+        text: document.getElementById('arm-export').textContent,
+        title: document.getElementById('arm-export').title || '',
+        noteH: Math.round(n.height), footH: Math.round(f.height), noteW: Math.round(n.width),
+      };
+    });
+    ok(btnState.text.indexOf('已导出') === 0, '点完按钮当场给出反馈：' + btnState.text);
+    ok(btnState.title.indexOf('8 个文件') > 0, '按钮 title 补出文件数：' + btnState.title);
+    ok(btnState.noteH === footBefore.noteH && btnState.noteW === footBefore.noteW,
+      '导出反馈不把底部说明挤到第二行（前 ' + footBefore.noteH + 'px / 后 ' + btnState.noteH + 'px，'
+      + footBefore.noteW + ' → ' + btnState.noteW + 'px）');
+    ok(btnState.footH === footBefore.footH, '底部整行高度不跳：' + btnState.footH + 'px');
 
     let zipName = '';
     for (let i = 0; i < 40; i++) {

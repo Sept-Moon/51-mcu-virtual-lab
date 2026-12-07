@@ -120,7 +120,7 @@
 
 ### 2.5 工程导出（M2 第五步，已完成）
 
-- 面板底部「导出工程」按当前示例打一个 zip：`stm32f103c8-<示例>.uvprojx`、`main.c`、`system_stm32f103.c`、`stm32f103_regs.h`、`startup_stm32f103c8.s`、`readme.md`，外加 `Objects/`、`Listings/` 两个空目录占位
+- 面板底部「导出工程」按当前示例打一个 zip：`stm32f103c8-<示例>.uvprojx`、`main.c`、`system_stm32f103.c`、`stm32f103_regs.h`、`startup_stm32f103c8.s`、`readme.md`，外加 `Objects/`、`Listings/` 两个空目录占位；按钮样式见 [screenshots/stm32-export.png](screenshots/stm32-export.png)
 - 工程文件按 uVision5 工程格式写：器件 STM32F103C8、IRAM 0x20000000/20 KB、IROM 0x08000000/64 KB、Cortex-M3；启动文件按汇编类型（FileType 2）入组，头文件搜索路径指向工程根目录
 - 寄存器头是手写的，只覆盖已建模外设（RCC / FLASH / GPIO / AFIO / EXTI / TIM2 / ADC1 / USART1 / SPI1 / SysTick / SCB），基址与 `src/stm32f103.js` 导出的常量逐项核对；不引厂商库、不含 `HAL_*`
 - 启动文件 59 项向量（16 系统 + 43 外设，含 11~15 号保留位），默认中断是死循环，`main.c` 里同名函数即接管；复位流程是 `SystemInit` → `__main`
