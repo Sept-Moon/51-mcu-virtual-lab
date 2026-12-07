@@ -11966,6 +11966,121 @@
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
+  /* ---------- 开发板引脚图 ---------- */
+  var ARM_PINS = (function () {
+    var list = [];
+    var i;
+    for (i = 0; i < 16; i++) list.push({ port: 'A', pin: i });
+    for (i = 0; i < 16; i++) list.push({ port: 'B', pin: i });
+    for (i = 13; i < 16; i++) list.push({ port: 'C', pin: i });
+    return list;
+  })();
+
+  function armPinName(port, pin) { return 'P' + port + pin; }
+
+  /* 引脚配置 → 中文读数；口径与 CRL/CRH 的 MODEy/CNFy 一致 */
+  function armModeText(vm, port, pin) {
+    if (!vm.gpioClockOn(port)) return '时钟未使能';
+    var m = vm.pinMode(port, pin);
+    if (m.mode === 0) {
+      return m.cnf === 2 ? '上拉输入' : (m.cnf === 1 ? '下拉输入' : '浮空/模拟输入');
+    }
+    var speed = m.mode === 1 ? '10 MHz' : (m.mode === 2 ? '2 MHz' : '50 MHz');
+    var kind = m.cnf === 0 ? '推挽' : (m.cnf === 1 ? '开漏' : (m.cnf === 2 ? '复用推挽' : '复用开漏'));
+    return kind + '输出 · ' + speed;
+  }
+
+  /* TIM2 四通道当前落在哪些引脚：i 是通道索引 0..3，重映射后跟着变 */
+  function armTim2Pins(vm) {
+    var map = {};
+    for (var i = 0; i < 4; i++) {
+      var info = vm.tim2Channel(i);
+      map[info.port + info.pin] = { ch: i, enabled: info.enabled, duty: info.duty };
+    }
+    return map;
+  }
+
+  function armBuildPins() {
+    var host = armEl('arm-pins');
+    if (!host || host.childElementCount) return;
+    for (var i = 0; i < ARM_PINS.length; i++) {
+      var p = ARM_PINS[i];
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'arm-pin-cell';
+      cell.setAttribute('data-pin', p.port + p.pin);
+      cell.title = armPinName(p.port, p.pin);
+      var pad = document.createElement('i');
+      pad.className = 'arm-pin-pad';
+      var name = document.createElement('span');
+      name.textContent = armPinName(p.port, p.pin);
+      var bar = document.createElement('em');
+      bar.className = 'arm-pin-bar';
+      cell.appendChild(pad);
+      cell.appendChild(name);
+      cell.appendChild(bar);
+      cell.addEventListener('click', armPinPick);
+      host.appendChild(cell);
+    }
+  }
+
+  function armPinPick(e) {
+    var st = armPreview;
+    if (!st) return;
+    st.pinSel = this.getAttribute('data-pin');
+    armRenderPins();
+  }
+
+  function armRenderPins() {
+    var st = armPreview;
+    var host = armEl('arm-pins');
+    if (!st || !host) return;
+    var vm = st.vm;
+    var map = armTim2Pins(vm);
+    var idr = { A: vm.readGpio('A', 0x08), B: vm.readGpio('B', 0x08), C: vm.readGpio('C', 0x08) };
+    var cells = host.children;
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var key = cell.getAttribute('data-pin');
+      var port = key.charAt(0);
+      var pin = Number(key.slice(1));
+      var on = (idr[port] >> pin) & 1;
+      var clock = vm.gpioClockOn(port);
+      cell.classList.toggle('hi', !!on && clock);
+      cell.classList.toggle('off', !clock);
+      cell.classList.toggle('sel', st.pinSel === key);
+      var bar = cell.lastChild;
+      var pw = map[key];
+      bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+    }
+    armPinDetail();
+  }
+
+  function armPinDetail() {
+    var st = armPreview;
+    var box = armEl('arm-pin-detail');
+    if (!st || !box) return;
+    if (!st.pinSel) {
+      box.textContent = '点引脚看配置与电平。';
+      return;
+    }
+    var vm = st.vm;
+    var port = st.pinSel.charAt(0);
+    var pin = Number(st.pinSel.slice(1));
+    var text = armPinName(port, pin) + ' · ' + armModeText(vm, port, pin);
+    if (vm.gpioClockOn(port)) {
+      var idr = vm.readGpio(port, 0x08);
+      text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+    }
+    var pw = armTim2Pins(vm)[port + pin];
+    if (pw && pw.enabled) {
+      text += pw.duty >= 0
+        ? ' · TIM2_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
+        : ' · TIM2_CH' + (pw.ch + 1) + ' 非 PWM';
+    }
+    box.textContent = text;
+  }
+
   function armRender() {
     var st = armPreview;
     if (!st) return;
@@ -11992,6 +12107,7 @@
       armEl('arm-led-state').textContent = vm.board.led ? '点亮' : '熄灭';
     }
     armEl('arm-key-state').textContent = vm.board.key ? '按下' : '未按下';
+    armRenderPins();
 
     var baud = vm.usart1Baud();
     armEl('arm-baud').textContent = baud ? Math.round(baud) + ' · 8N1' : '—';
@@ -12208,9 +12324,11 @@
       running: false,
       raf: 0,
       hint: '',
-      sliderTouched: false
+      sliderTouched: false,
+      pinSel: ''
     };
     armPreview = st;
+    armBuildPins();
 
     armEl('arm-run').onclick = function () {
       armSetRunning(!st.running);

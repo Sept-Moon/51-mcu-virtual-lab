@@ -38,6 +38,24 @@ async function armState(page) {
       duty3: el('arm-pwm-duty3').textContent,
       setv: el('arm-pwm-setv').textContent,
       slider: el('arm-pwm-slider').value,
+      badge: (document.querySelector('#dlg-arm .arm-tag') || {}).textContent || '',
+      board: (() => {
+        const cells = Array.from(document.querySelectorAll('#arm-pins .arm-pin-cell'));
+        return {
+          count: cells.length,
+          order: cells.slice(0, 3).map(c => c.getAttribute('data-pin')).join(','),
+          last: (cells[cells.length - 1] || { getAttribute: () => '' }).getAttribute('data-pin'),
+          bars: cells.filter(c => parseFloat(c.lastChild.style.width) > 0).map(c => ({
+            pin: c.getAttribute('data-pin'),
+            w: c.lastChild.style.width
+          })),
+          hi: cells.filter(c => c.classList.contains('hi')).map(c => c.getAttribute('data-pin')),
+          lit: cells.filter(c => !c.classList.contains('off')).length,
+          sel: (document.querySelector('#arm-pins .arm-pin-cell.sel') || { getAttribute: () => '' })
+            .getAttribute('data-pin'),
+          detail: el('arm-pin-detail').textContent
+        };
+      })(),
       wavePixels: (() => {
         const cv = el('arm-pwm-wave');
         const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
@@ -86,6 +104,7 @@ async function armState(page) {
     let st = await armState(page);
     ok(st.open, '预览面板已打开');
     ok(st.state === '运行中', '打开后点灯示例自动运行');
+    ok(st.badge === 'M2 预览', '右上角徽标是 M2 预览，实际 ' + st.badge);
     ok(errors.length === 0, '无脚本错误：' + errors.join(' | '));
 
     /* 等几个虚拟周期，确认周期在走、LED 至少亮过一次 */
@@ -136,6 +155,28 @@ async function armState(page) {
     ok(st.pwmUpd.indexOf('更新') === 0 && Number(st.pwmUpd.replace(/[^\d]/g, '')) > 0,
       '更新事件计数在增长：' + st.pwmUpd);
     const updBefore = Number(st.pwmUpd.replace(/[^\d]/g, ''));
+
+    /* 开发板引脚图：格数、顺序、占空比条、高电平针脚 */
+    ok(st.board.count === 35, '开发板引脚图 35 格（PA0-A15 / PB0-B15 / PC13-C15），实际 ' + st.board.count);
+    ok(st.board.order === 'A0,A1,A2' && st.board.last === 'C15',
+      '引脚顺序按端口排列：' + st.board.order + ' … ' + st.board.last);
+    const barMap = {};
+    st.board.bars.forEach(b => { barMap[b.pin] = b.w; });
+    ok(barMap.A1 === '25%' && barMap.A2 === '50%' && barMap.A3 === '75%',
+      '引脚占空比条对齐三路 PWM：' + JSON.stringify(barMap));
+    ok(Object.keys(barMap).length === 3, '只有三路 PWM 引脚带占空比条，实际 ' + JSON.stringify(barMap));
+    ok(st.board.hi.indexOf('A0') >= 0 && st.board.hi.indexOf('A1') >= 0, 'PA0/PA1 显示高电平：' + st.board.hi);
+    ok(st.board.lit === 16, 'GPIOA 时钟已开、PB/PC 未开时亮显 16 格，实际 ' + st.board.lit);
+
+    /* 点引脚看读数 */
+    await page.evaluate(() => document.querySelector('#arm-pins [data-pin="A1"]').click());
+    await sleep(320);
+    st = await armState(page);
+    ok(st.board.sel === 'A1', '点 PA1 后该格进入选中态，实际 ' + st.board.sel);
+    ok(st.board.detail.indexOf('PA1 · 复用推挽输出 · 50 MHz') === 0,
+      'PA1 详情显示复用推挽输出 50 MHz：' + st.board.detail);
+    ok(st.board.detail.indexOf('TIM2_CH2 占空比 25.0%') > 0,
+      'PA1 详情带 TIM2_CH2 占空比：' + st.board.detail);
 
     /* 拖滑杆改 PA1 占空比 */
     await page.evaluate(() => {

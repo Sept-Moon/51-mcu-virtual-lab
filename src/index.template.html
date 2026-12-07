@@ -823,24 +823,41 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </div>
     <div class="arm-grid">
       <section class="arm-board" aria-label="开发板">
-        <div class="arm-mcu">
+        <i class="arm-hole h1" aria-hidden="true"></i>
+        <i class="arm-hole h2" aria-hidden="true"></i>
+        <i class="arm-hole h3" aria-hidden="true"></i>
+        <i class="arm-hole h4" aria-hidden="true"></i>
+        <div class="arm-board-top">
+          <span class="arm-port">USB</span>
+          <b>最小系统板</b>
+          <span class="arm-port">3V3 / 5V</span>
+        </div>
+        <div class="arm-chip">
+          <i class="arm-chip-dot" aria-hidden="true"></i>
           <b>STM32F103C8T6</b>
-          <span>LQFP48</span>
+          <span>LQFP48 · Cortex-M3</span>
         </div>
-        <div class="arm-pinrow">
-          <span class="arm-pin">PA0</span>
-          <button id="arm-key" class="arm-key" type="button">按键</button>
-          <b id="arm-key-state">未按下</b>
+        <div class="arm-hdr">
+          <i class="arm-hdr-tag">排针 · 按端口列出</i>
+          <div class="arm-pins" id="arm-pins" role="group" aria-label="引脚状态"></div>
         </div>
-        <div class="arm-pinrow">
-          <span class="arm-pin">PC13</span>
-          <i id="arm-led" class="arm-led" aria-hidden="true"></i>
-          <b id="arm-led-state">熄灭</b>
-        </div>
-        <div class="arm-pinrow">
-          <span class="arm-pin">PA9 / PA10</span>
-          <span class="arm-uart">USART1</span>
-          <b id="arm-baud">—</b>
+        <p class="arm-pin-detail" id="arm-pin-detail">点引脚看配置与电平。</p>
+        <div class="arm-parts">
+          <div class="arm-part">
+            <span class="arm-pin">PC13</span>
+            <i id="arm-led" class="arm-led" aria-hidden="true"></i>
+            <b id="arm-led-state">熄灭</b>
+          </div>
+          <div class="arm-part">
+            <span class="arm-pin">PA0</span>
+            <button id="arm-key" class="arm-key" type="button">按键</button>
+            <b id="arm-key-state">未按下</b>
+          </div>
+          <div class="arm-part">
+            <span class="arm-pin">PA9·10</span>
+            <span class="arm-uart">USART1</span>
+            <b id="arm-baud">—</b>
+          </div>
         </div>
         <p class="arm-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
         <div class="arm-tree">

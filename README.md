@@ -347,7 +347,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 | STC15F2K60S2 | 已支持 | ✅ | ✅ T0/T1 12T/1T、T2、INT0/1 | ✅ UART1（含 FE）/2、硬件 SPI 主机/从机 | ✅ 8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、PCA 捕获/比较、时钟输出 | UART2 按 T2 波特率计时；SPI 主机 16 个 SCLK 位级边沿进波形；UART1 FE 已支持，UART2 帧错误/溢出标志未建模 |
 | STC12C5A60S2 | L4 已支持 | ✅ | ✅ T0/T1 12T/1T、INT0/1 | ✅ UART1（含 FE/BRT 源）/2（方式 0/1/2/3）、硬件 SPI 主机/从机 | ✅ 8 路 10 位 ADC（ADRJ=AUXR1.2）、2 路 PCA 9 位 PWM、捕获/比较、软件 PWM、PCA 时钟（SYSclk 分频/T0 溢出/ECI 沿）、P4 切脚、T0/T1 时钟输出、LVD 中断 6 | 40 脚板、60 KB Flash、1280 B SRAM；P4.0~P4.3 只在 SFR/引脚标签层生效；ECI 频率按边沿间隔估算 |
 | STC8A8K64S4A12 | 2.3.17 可切换预览 + 导出 | ✅ | ✅ T0/T1（模式 0 为 16 位自动重装）、T2、INT0/1 | ✅ UART1（T1/T2 两种波特率源、`P_SW1` 四组引脚）、串口2（8/9 位，T2 波特率）、硬件 SPI 主机/从机（四组引脚） | ✅ 16 路 12 位 ADC（通道 15 按片内 1.344 V 基准折算）、4 路 PCA/CCP/PWM（6/7/8/9/10 位 PWM 均逐拍驱动引脚）、看门狗 WDT（PS 分频、溢出复位与 `WDT_FLAG`）、片内 EEPROM 1 KB / 512 B 页（IAP 读写擦、`CMD_FAIL`、`SWRST` 软复位）、模拟比较器（CMP+ 可 P3.7 或 ADC 通道、CMP- 可 1.344 V 或 P3.6、向量 21、CMPO 可走 P3.4/P4.1）、增强型 PWM（8 通道、15 位周期、双翻转点、`Cn_S` 切 P2/P1/P6、`PWMnHLD`、中断 22/23、故障检测） | 64 KB Flash、8 KB XRAM、256 B IRAM；P0～P7 可读写，P4～P7 只在 SFR 层但板级有字节+位图卡片；40 脚预览板、LQFP64 丝印；C51 / SDCC 可导出；讲义第 30~32 讲已接 SPI + 串口2、看门狗 + EEPROM、比较器例程；详见 `docs/chips/stc8a8k64s4a12.md` |
-| STM32F103C8T6 | 研发中（M2 第一步） | 🔧 Thumb 子集 | — | — | 🔧 TIM2 PWM | ARM Thumb 最小核 + RCC / GPIOA·B·C / SysTick / NVIC / USART1 / TIM2（影子寄存器、输出比较 8 种模式、PWM1/PWM2、极性、更新中断 44、引脚复用与重映射）已落地；切芯菜单末尾有独立预览面板，内置点灯、串口 `Hello`、SysTick 1 ms、TIM2 PWM 四个示例，含波形与 PA1 占空比滑杆，不写工程、不参与编译；导出待接，见 [docs/stm32-integration-design.md](docs/stm32-integration-design.md) |
+| STM32F103C8T6 | 研发中（M2 第一步） | 🔧 Thumb 子集 | — | — | 🔧 TIM2 PWM | ARM Thumb 最小核 + RCC / GPIOA·B·C / SysTick / NVIC / USART1 / TIM2（影子寄存器、输出比较 8 种模式、PWM1/PWM2、极性、更新中断 44、引脚复用与重映射）已落地；切芯菜单末尾有独立预览面板，左栏是开发板视图（板卡外框、芯片块、PA0–PA15 / PB0–PB15 / PC13–PC15 共 35 格排针、PC13 LED、PA0 按键、PA9/PA10 串口、时钟树），点引脚可读「模式 · 速度 · 电平」，TIM2 通道引脚额外显示占空比与 2 px 占空比条；内置点灯、串口 `Hello`、SysTick 1 ms、TIM2 PWM 四个示例，含波形与 PA1 占空比滑杆，不写工程、不参与编译；导出待接，见 [docs/stm32-integration-design.md](docs/stm32-integration-design.md) |
 | ESP32 | 不在当前范围 | — | — | — | — | 不同指令集与无线协议栈，不塞进 8051 外壳 |
 
 新增芯片的步骤见 [docs/chip-architecture.md](docs/chip-architecture.md#13-加一颗芯片的步骤)：先写芯片描述表，再跑核心回归、接 UI、补最高 L 级别的验收和 `docs/chips/<id>.md`。
@@ -368,7 +368,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - [x] STC15F2K60S2 第二颗芯片（L4 内核：定时器、ADC、8/7/6 位 PWM、16 位软件 PWM、UART2 8/9 位、SPI 主机/从机、CCP 捕获/比较/中断 7、可编程时钟；IDE 型号切换、切芯/槽位/预检、功能板/引脚板同步已完成）
 - [x] STC12C5A60S2 第三颗芯片（L4 内核：T0/T1 12T·1T、INT0/INT1、UART1/2、硬件 SPI、8 路 10 位 ADC、2 路 PCA、T0/T1 时钟输出、LVD 中断 6；型号切换、切芯弹窗、只读试用、C51 导出、功能板/引脚板同步已完成）
 - [x] STC8A8K64S4A12 第四颗芯片预览 + 导出（核表、P0～P7、T0/T1/T2、UART1 四组引脚、16 路 12 位 ADC（通道 15 内部基准）、4 路 PCA/CCP/PWM（含逐拍引脚驱动）、硬件 SPI 四组引脚、串口2、C51 / SDCC 导出；型号切换、空白工程、LQFP64 预览丝印已完成；2.3.14 补看门狗、片内 EEPROM（IAP）、模拟比较器与 P4～P7 位图卡片；2.3.15 补第 19 章 Enhanced PWM 8 通道；2.3.16 补互补 + 死区预设）
-- [ ] STM32F103C8T6 预览（M0：ARM Thumb 最小核与 26 项指令回归 ✅；M1：RCC / GPIO / USART1 / SysTick + 独立板级 + 切芯入口 ✅；M2：TIM2 PWM ✅（102 项内核回归 + 30 项浏览器验收）、EXTI / ADC1 / SPI1 + MDK 导出待做）
+- [ ] STM32F103C8T6 预览（M0：ARM Thumb 最小核与 26 项指令回归 ✅；M1：RCC / GPIO / USART1 / SysTick + 独立板级 + 切芯入口 ✅；M2：TIM2 PWM ✅（102 项内核回归 + 41 项浏览器验收）、开发板视图 ✅（35 格排针 + 引脚读数 + 占空比条）、EXTI / ADC1 / SPI1 + MDK 导出待做）
 - [x] 讲义例程「载入并运行 → 判定」（第 1~15 讲入门例程 + 第 16~22 讲 STC15 + 第 23~29 讲 STC12 + 第 30~32 讲 STC8，32 讲全覆盖；自动切芯、快照保护，按端口/LED/数码管/LCD/蜂鸣器/矩阵键盘/串口/中断/PCA/ADC/SPI 实测值判定）
 - [x] UART2 + SPI Flash 配套例程（上电读参数 / `?` 查询 / `W` 保存 / 回显）
 - [x] 16 位软件 PWM 配套例程（讲义第 17 讲，PCA 中断 7 改写比较值，板级实测周期/占空比）

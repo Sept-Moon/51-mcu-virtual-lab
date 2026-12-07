@@ -4797,30 +4797,140 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
 }
 .arm-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; margin-top: 16px; }
 .arm-board {
-  padding: 14px;
+  position: relative;
+  align-self: start;
+  padding: 14px 13px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(var(--fg-rgb), .02);
+  background:
+    radial-gradient(circle at 20% 6%, rgba(63, 154, 214, .07), transparent 46%),
+    rgba(var(--fg-rgb), .02);
 }
-.arm-mcu {
-  padding: 12px;
+.arm-hole {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid rgba(var(--fg-rgb), .18);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .28);
+}
+.arm-hole.h1 { left: 5px; top: 5px; }
+.arm-hole.h2 { right: 5px; top: 5px; }
+.arm-hole.h3 { left: 5px; bottom: 5px; }
+.arm-hole.h4 { right: 5px; bottom: 5px; }
+.arm-board-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.arm-board-top b { font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
+.arm-port {
+  padding: 2px 5px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  text-align: center;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: .1em;
+  color: var(--faint);
   background: rgba(var(--fg-rgb), .03);
 }
-.arm-mcu b { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
-.arm-mcu span { display: block; margin-top: 2px; font-size: 9.5px; letter-spacing: .12em; color: var(--faint); }
-.arm-pinrow {
+.arm-chip {
+  position: relative;
+  padding: 13px 8px 11px;
+  border: 1px solid rgba(var(--fg-rgb), .16);
+  border-radius: 4px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(var(--fg-rgb), .07), rgba(var(--fg-rgb), .035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.arm-chip-dot {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), .3);
+}
+.arm-chip b { display: block; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.arm-chip span { display: block; margin-top: 3px; font-family: var(--mono); font-size: 8.5px; letter-spacing: .1em; color: var(--faint); }
+.arm-hdr { margin-top: 12px; }
+.arm-hdr-tag {
+  display: block;
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: .04em;
+  color: var(--faint);
+}
+.arm-pins {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+.arm-pin-cell {
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 3px;
+  height: 20px;
+  padding: 0 0 2px 3px;
+  border: 1px solid rgba(var(--fg-rgb), .1);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .02);
+  color: var(--faint);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+.arm-pin-cell:hover { border-color: rgba(var(--fg-rgb), .22); }
+.arm-pin-cell:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.arm-pin-pad {
+  flex: 0 0 auto;
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+  background: rgba(var(--fg-rgb), .18);
+  transition: background .1s, box-shadow .1s;
+}
+.arm-pin-cell span { font-family: var(--mono); font-size: 8.5px; letter-spacing: .01em; color: var(--faint); }
+.arm-pin-cell.hi .arm-pin-pad { background: var(--accent); box-shadow: 0 0 5px rgba(63, 154, 214, .5); }
+.arm-pin-cell.hi span { color: var(--ink); }
+.arm-pin-cell.off { opacity: .55; }
+.arm-pin-cell.off span { color: rgba(var(--fg-rgb), .28); }
+.arm-pin-cell.sel { border-color: var(--accent); background: rgba(63, 154, 214, .1); }
+.arm-pin-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  background: var(--accent);
+  opacity: .85;
+  transition: width .12s;
+}
+.arm-pin-detail {
+  margin: 8px 0 0;
+  min-height: 28px;
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--faint);
+}
+.arm-parts { margin-top: 10px; }
+.arm-part {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
   font-size: 11px;
 }
-.arm-pin { font-family: var(--mono); font-size: 10px; color: var(--faint); }
-.arm-pinrow b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.arm-part + .arm-part { border-top: 1px solid var(--line-soft); }
 .arm-key {
   height: 26px;
   border: 1px solid var(--line);
@@ -4847,7 +4957,9 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
   box-shadow: 0 0 9px rgba(240, 180, 90, .55);
 }
 .arm-uart { font-family: var(--mono); font-size: 10px; color: var(--muted); }
-.arm-hint { margin: 12px 0 0; font-size: 10px; line-height: 1.65; color: var(--faint); }
+.arm-pin { font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+.arm-part b { font-family: var(--mono); font-size: 10px; font-weight: 500; color: var(--muted); }
+.arm-hint { margin: 10px 0 0; font-size: 9.5px; line-height: 1.6; color: var(--faint); }
 .arm-tree {
   margin-top: 12px;
   padding-top: 10px;
@@ -5791,24 +5903,41 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </div>
     <div class="arm-grid">
       <section class="arm-board" aria-label="开发板">
-        <div class="arm-mcu">
+        <i class="arm-hole h1" aria-hidden="true"></i>
+        <i class="arm-hole h2" aria-hidden="true"></i>
+        <i class="arm-hole h3" aria-hidden="true"></i>
+        <i class="arm-hole h4" aria-hidden="true"></i>
+        <div class="arm-board-top">
+          <span class="arm-port">USB</span>
+          <b>最小系统板</b>
+          <span class="arm-port">3V3 / 5V</span>
+        </div>
+        <div class="arm-chip">
+          <i class="arm-chip-dot" aria-hidden="true"></i>
           <b>STM32F103C8T6</b>
-          <span>LQFP48</span>
+          <span>LQFP48 · Cortex-M3</span>
         </div>
-        <div class="arm-pinrow">
-          <span class="arm-pin">PA0</span>
-          <button id="arm-key" class="arm-key" type="button">按键</button>
-          <b id="arm-key-state">未按下</b>
+        <div class="arm-hdr">
+          <i class="arm-hdr-tag">排针 · 按端口列出</i>
+          <div class="arm-pins" id="arm-pins" role="group" aria-label="引脚状态"></div>
         </div>
-        <div class="arm-pinrow">
-          <span class="arm-pin">PC13</span>
-          <i id="arm-led" class="arm-led" aria-hidden="true"></i>
-          <b id="arm-led-state">熄灭</b>
-        </div>
-        <div class="arm-pinrow">
-          <span class="arm-pin">PA9 / PA10</span>
-          <span class="arm-uart">USART1</span>
-          <b id="arm-baud">—</b>
+        <p class="arm-pin-detail" id="arm-pin-detail">点引脚看配置与电平。</p>
+        <div class="arm-parts">
+          <div class="arm-part">
+            <span class="arm-pin">PC13</span>
+            <i id="arm-led" class="arm-led" aria-hidden="true"></i>
+            <b id="arm-led-state">熄灭</b>
+          </div>
+          <div class="arm-part">
+            <span class="arm-pin">PA0</span>
+            <button id="arm-key" class="arm-key" type="button">按键</button>
+            <b id="arm-key-state">未按下</b>
+          </div>
+          <div class="arm-part">
+            <span class="arm-pin">PA9·10</span>
+            <span class="arm-uart">USART1</span>
+            <b id="arm-baud">—</b>
+          </div>
         </div>
         <p class="arm-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
         <div class="arm-tree">
@@ -30448,6 +30577,121 @@ void main(void)
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
+  /* ---------- 开发板引脚图 ---------- */
+  var ARM_PINS = (function () {
+    var list = [];
+    var i;
+    for (i = 0; i < 16; i++) list.push({ port: 'A', pin: i });
+    for (i = 0; i < 16; i++) list.push({ port: 'B', pin: i });
+    for (i = 13; i < 16; i++) list.push({ port: 'C', pin: i });
+    return list;
+  })();
+
+  function armPinName(port, pin) { return 'P' + port + pin; }
+
+  /* 引脚配置 → 中文读数；口径与 CRL/CRH 的 MODEy/CNFy 一致 */
+  function armModeText(vm, port, pin) {
+    if (!vm.gpioClockOn(port)) return '时钟未使能';
+    var m = vm.pinMode(port, pin);
+    if (m.mode === 0) {
+      return m.cnf === 2 ? '上拉输入' : (m.cnf === 1 ? '下拉输入' : '浮空/模拟输入');
+    }
+    var speed = m.mode === 1 ? '10 MHz' : (m.mode === 2 ? '2 MHz' : '50 MHz');
+    var kind = m.cnf === 0 ? '推挽' : (m.cnf === 1 ? '开漏' : (m.cnf === 2 ? '复用推挽' : '复用开漏'));
+    return kind + '输出 · ' + speed;
+  }
+
+  /* TIM2 四通道当前落在哪些引脚：i 是通道索引 0..3，重映射后跟着变 */
+  function armTim2Pins(vm) {
+    var map = {};
+    for (var i = 0; i < 4; i++) {
+      var info = vm.tim2Channel(i);
+      map[info.port + info.pin] = { ch: i, enabled: info.enabled, duty: info.duty };
+    }
+    return map;
+  }
+
+  function armBuildPins() {
+    var host = armEl('arm-pins');
+    if (!host || host.childElementCount) return;
+    for (var i = 0; i < ARM_PINS.length; i++) {
+      var p = ARM_PINS[i];
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'arm-pin-cell';
+      cell.setAttribute('data-pin', p.port + p.pin);
+      cell.title = armPinName(p.port, p.pin);
+      var pad = document.createElement('i');
+      pad.className = 'arm-pin-pad';
+      var name = document.createElement('span');
+      name.textContent = armPinName(p.port, p.pin);
+      var bar = document.createElement('em');
+      bar.className = 'arm-pin-bar';
+      cell.appendChild(pad);
+      cell.appendChild(name);
+      cell.appendChild(bar);
+      cell.addEventListener('click', armPinPick);
+      host.appendChild(cell);
+    }
+  }
+
+  function armPinPick(e) {
+    var st = armPreview;
+    if (!st) return;
+    st.pinSel = this.getAttribute('data-pin');
+    armRenderPins();
+  }
+
+  function armRenderPins() {
+    var st = armPreview;
+    var host = armEl('arm-pins');
+    if (!st || !host) return;
+    var vm = st.vm;
+    var map = armTim2Pins(vm);
+    var idr = { A: vm.readGpio('A', 0x08), B: vm.readGpio('B', 0x08), C: vm.readGpio('C', 0x08) };
+    var cells = host.children;
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var key = cell.getAttribute('data-pin');
+      var port = key.charAt(0);
+      var pin = Number(key.slice(1));
+      var on = (idr[port] >> pin) & 1;
+      var clock = vm.gpioClockOn(port);
+      cell.classList.toggle('hi', !!on && clock);
+      cell.classList.toggle('off', !clock);
+      cell.classList.toggle('sel', st.pinSel === key);
+      var bar = cell.lastChild;
+      var pw = map[key];
+      bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+    }
+    armPinDetail();
+  }
+
+  function armPinDetail() {
+    var st = armPreview;
+    var box = armEl('arm-pin-detail');
+    if (!st || !box) return;
+    if (!st.pinSel) {
+      box.textContent = '点引脚看配置与电平。';
+      return;
+    }
+    var vm = st.vm;
+    var port = st.pinSel.charAt(0);
+    var pin = Number(st.pinSel.slice(1));
+    var text = armPinName(port, pin) + ' · ' + armModeText(vm, port, pin);
+    if (vm.gpioClockOn(port)) {
+      var idr = vm.readGpio(port, 0x08);
+      text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+    }
+    var pw = armTim2Pins(vm)[port + pin];
+    if (pw && pw.enabled) {
+      text += pw.duty >= 0
+        ? ' · TIM2_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
+        : ' · TIM2_CH' + (pw.ch + 1) + ' 非 PWM';
+    }
+    box.textContent = text;
+  }
+
   function armRender() {
     var st = armPreview;
     if (!st) return;
@@ -30474,6 +30718,7 @@ void main(void)
       armEl('arm-led-state').textContent = vm.board.led ? '点亮' : '熄灭';
     }
     armEl('arm-key-state').textContent = vm.board.key ? '按下' : '未按下';
+    armRenderPins();
 
     var baud = vm.usart1Baud();
     armEl('arm-baud').textContent = baud ? Math.round(baud) + ' · 8N1' : '—';
@@ -30690,9 +30935,11 @@ void main(void)
       running: false,
       raf: 0,
       hint: '',
-      sliderTouched: false
+      sliderTouched: false,
+      pinSel: ''
     };
     armPreview = st;
+    armBuildPins();
 
     armEl('arm-run').onclick = function () {
       armSetRunning(!st.running);
