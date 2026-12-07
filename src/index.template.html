@@ -375,6 +375,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <span class="sp"></span>
       </div>
       <div class="panel-b" id="lesson-scroll">
+        <p id="lesson-arm-note" class="arm-note" hidden>讲义目前只覆盖 8051 系列。STM32 的要点在「开发板」页的板上提示与导出包里的 README 里。</p>
         <div id="lesson-chapter" class="chapter"></div>
         <div id="lesson-goal" class="goal"></div>
         <h3>要点</h3>
@@ -416,6 +417,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button id="dev-toggle" class="ghost" type="button">收起</button>
         </div>
         <div class="panel-b dev-body">
+          <p id="board-arm-note" class="arm-note" hidden>这块 STM32 最小系统板只有芯片、排针、PC13 指示灯、PA0 按键和 USART1。数码管、矩阵键盘、LCD、DS1302 这些是 8051 实验板的板载器件，切回 8051 芯片才会出现。</p>
           <div class="dev-group">
             <div class="dev-group-h">时钟与采集</div>
             <div class="dev-card">
@@ -694,6 +696,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </div>
       <span class="sp"></span>
     </div>
+    <p id="circuit-arm-note" class="arm-note arm-note-bar" hidden>电路实验台、面包板、画板模拟与器件库都是按 8051 的 40 脚引脚图搭的，只支持 8051 系列；STM32 请用「开发板」页的最小系统板。</p>
     <div class="hw-view" id="lab-hw-view">
       <iframe id="lab-frame" title="51 单片机电路实验台" loading="lazy"></iframe>
     </div>
@@ -750,14 +753,94 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <span class="idx">03</span>
     <h2>虚拟开发板</h2>
     <span class="sp"></span>
-    <button id="btn-bounce" class="ghost" title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
-    <button id="btn-sound" class="ghost">声音 关</button>
-    <button id="btn-lcd" class="ghost" title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
-    <button id="btn-nrf" class="ghost" title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
-    <button id="btn-zoom" class="ghost">放大看板</button>
+    <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
+    <button id="btn-sound" class="ghost" data-legacy-chip>声音 关</button>
+    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
+    <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
+    <button id="btn-zoom" class="ghost" data-legacy-chip>放大看板</button>
+    <button id="ba-run" class="ghost" data-arm-chip type="button" hidden>暂停</button>
+    <button id="ba-reset" class="ghost" data-arm-chip type="button" hidden>复位</button>
+    <button id="ba-load" class="ghost" data-arm-chip type="button" hidden aria-label="载入 hex 或 bin 固件到 Flash 并运行">载入固件</button>
+    <input id="ba-fw-file" type="file" accept=".hex,.ihx,.bin" hidden>
+    <button id="ba-export" class="ghost" data-arm-chip type="button" hidden>导出工程</button>
   </div>
   <div class="board-stage" id="board-wrap">
     <div id="board"></div>
+    <div id="board-arm" class="ba" hidden>
+      <div class="ba-main">
+        <section class="ba-card" aria-label="STM32 开发板">
+          <i class="ba-hole h1" aria-hidden="true"></i>
+          <i class="ba-hole h2" aria-hidden="true"></i>
+          <i class="ba-hole h3" aria-hidden="true"></i>
+          <i class="ba-hole h4" aria-hidden="true"></i>
+          <div class="ba-top">
+            <span>USB</span>
+            <b>最小系统板</b>
+            <span>3V3 / 5V</span>
+          </div>
+          <div class="ba-chip">
+            <i class="ba-chip-dot" aria-hidden="true"></i>
+            <b>STM32F103C8T6</b>
+            <span>LQFP48 · Cortex-M3</span>
+          </div>
+          <div class="ba-hdr">
+            <i>排针 · 按端口列出</i>
+            <div class="ba-pins" id="ba-pins" role="group" aria-label="引脚状态"></div>
+          </div>
+          <p class="ba-detail" id="ba-detail">点引脚看配置与电平。</p>
+          <div class="ba-parts">
+            <div class="ba-part">
+              <span class="ba-pin">PC13</span>
+              <i id="ba-led" class="ba-led" aria-hidden="true"></i>
+              <b id="ba-led-state">熄灭</b>
+            </div>
+            <div class="ba-part">
+              <span class="ba-pin">PA0</span>
+              <button id="ba-key" class="ba-key" type="button">按键</button>
+              <b id="ba-key-state">未按下</b>
+            </div>
+            <div class="ba-part">
+              <span class="ba-pin">PA9·10</span>
+              <span class="ba-uart">USART1</span>
+              <b id="ba-baud">—</b>
+            </div>
+          </div>
+          <p class="ba-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
+          <div class="ba-tree">
+            <i>时钟树</i>
+            <b id="ba-tree">HSI 8 MHz（复位默认）</b>
+            <span id="ba-bus">APB1 8 MHz · APB2 8 MHz</span>
+          </div>
+        </section>
+      </div>
+      <div class="ba-col">
+        <div class="ba-stats">
+          <div><i>系统时钟</i><b id="ba-clk">8 MHz</b></div>
+          <div><i>内核周期</i><b id="ba-cycles">0</b></div>
+          <div><i>虚拟时间</i><b id="ba-time">0.00 ms</b></div>
+          <div><i>中断次数</i><b id="ba-irq">0</b></div>
+          <div><i>USART1 发送</i><b id="ba-tx">0 B</b></div>
+          <div><i>运行状态</i><b id="ba-state">已暂停</b></div>
+        </div>
+        <div class="ba-demos" role="group" aria-label="示例固件">
+          <button type="button" data-ba-demo="blink" class="on">点灯</button>
+          <button type="button" data-ba-demo="hello">串口 Hello</button>
+          <button type="button" data-ba-demo="systick">SysTick 计数</button>
+          <button type="button" data-ba-demo="pwm">TIM2 PWM</button>
+          <button type="button" data-ba-demo="exti">EXTI 按键</button>
+          <button type="button" data-ba-demo="adc">ADC 采样</button>
+          <button type="button" data-ba-demo="spi">SPI1 主机</button>
+        </div>
+        <div class="ba-fw" id="ba-fw" hidden>
+          <span class="ba-fw-k">外部固件</span>
+          <b id="ba-fw-name">—</b>
+          <span id="ba-fw-meta"></span>
+          <button id="ba-fw-clear" class="ba-fw-clear" type="button">清除</button>
+        </div>
+        <pre class="ba-log" id="ba-log" aria-label="串口输出">串口输出会显示在这里</pre>
+        <p class="ba-note">这块板只跑虚拟核：示例是手写机器码，也可以载入真实编译产物；不改当前工程，也不参与 c51 编译。</p>
+      </div>
+    </div>
     <div class="reticle" id="reticle" aria-hidden="true">
       <span class="corner tl"></span>
       <span class="corner tr"></span>
@@ -1064,6 +1147,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 /*__STM32DEMO__*/
 /*__STM32EXPORT__*/
 /*__STM32FIRMWARE__*/
+/*__ARMB__*/
 </script>
 <script>
 /*__HW__*/

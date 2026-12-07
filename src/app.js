@@ -1949,6 +1949,7 @@
     var slot = $(name === 'board' ? 'slot-board-main' : 'slot-code-board');
     var card = $('board-card');
     if (slot && card && card.parentNode !== slot) slot.appendChild(card);
+    if (name === 'board') syncBoardChipView();
     if (name !== 'board') {
       pauseHardwareView();
       if (boardView !== 'native') updateButtons();
@@ -2126,6 +2127,11 @@
     if (!page) return;
     /* 链接或旧菜单里还可能传来工具视图，统一转去一级页「电路实验台」 */
     if (TOOL_LABELS[view]) { setCircuitTool(view); return; }
+    if (view === 'pin' && isArmProject()) {
+      log('STM32 工程没有 8051 引脚板：引脚在开发板的 35 格排针上。', 'dim');
+      showToast('STM32 没有 8051 引脚板');
+      return;
+    }
     if (view !== 'pin') view = 'native';
     if (view !== 'pin' && pinState === 'running') postHw({ type: 'hw:pause' });
     boardView = view;
@@ -4056,6 +4062,25 @@
 
   var DEFAULT_CHIP_ID = (typeof C51 !== 'undefined' && C51.defaultChipId) ? C51.defaultChipId : 'stc89c52rc';
   /* 工程只存 chipId；读旧工程或坏数据时回到 89C52，不静默跑到另一颗芯片上。 */
+  /* STM32 是正式芯片，但它没有 8051 那套 hw/vm；
+     凡是「这块板怎么搭」的分支统一先问 isArmChip，别按 8051 假设硬算。 */
+  var ARM_CHIP_ID = 'stm32f103c8';
+  function isArmChip(chip) { return !!(chip && chip.isa === 'thumb'); }
+  function isArmProject() { return !!(project && project.chipId === ARM_CHIP_ID); }
+
+  /* 主界面 STM32 板的会话状态。声明放这里是因为初始化那一段（setPage / 载入存档）
+     就跑在文件中部，早于板级函数定义的位置；函数会提升，变量不会。 */
+  var armBoard = {
+    built: false,
+    vm: null,
+    demo: 'blink',
+    running: false,
+    raf: 0,
+    hint: '',
+    fw: null,
+    chipId: ''
+  };
+
   function normalizeChipId(id) {
     try { return C51.resolveCore(id).id; }
     catch (e) { return DEFAULT_CHIP_ID; }
@@ -4642,8 +4667,14 @@
     if (id === 'proj-slots') { slotsOpen(); return; }
     if (id === 'proj-save') { exportProjectFile(); return; }
     if (id === 'proj-zip') { exportZip(); return; }
-    if (id === 'proj-keil') { confirmExportToolchain('keil'); return; }
-    if (id === 'proj-sdcc') { confirmExportToolchain('sdcc'); return; }
+    if (id === 'proj-keil') {
+      if (isArmProject()) { log('STM32 工程导出 MDK-ARM 包：.uvprojx + 启动文件 + 寄存器头 + main.c。', 'dim'); armBoardExport(); return; }
+      confirmExportToolchain('keil'); return;
+    }
+    if (id === 'proj-sdcc') {
+      if (isArmProject()) { log('STM32 工程导出 MDK-ARM 包：.uvprojx + 启动文件 + 寄存器头 + main.c。', 'dim'); armBoardExport(); return; }
+      confirmExportToolchain('sdcc'); return;
+    }
     if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
@@ -6780,6 +6811,7 @@
     updateFsUi();
     saveProject();
     build();
+    syncBoardChipView();
     log('已打开工程「' + project.name + '」，' + project.files.length
       + ' 个文件，' + project.groups.length + ' 个分组', 'ok');
     return true;
@@ -7054,6 +7086,9 @@
      然后新建空白工程或复制源码到新工程；旧工程留在快照里。 */
   var chipDlgResolve = null;
   function chipSubtitle(core) {
+    if (core.isa === 'thumb') {
+      return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 最小系统板';
+    }
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
     var speed = can1T ? '1T / 12T' : '12T';
     return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family
@@ -7085,7 +7120,8 @@
     list.forEach(function (core) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'chip-opt' + (core.id === current ? ' on' : '');
+      b.className = 'chip-opt' + (core.id === current ? ' on' : '')
+        + (core.isa === 'thumb' ? ' chip-opt-arm' : '');
       b.setAttribute('role', 'option');
       b.setAttribute('data-chip-id', core.id);
       b.setAttribute('aria-selected', core.id === current ? 'true' : 'false');
@@ -7097,17 +7133,17 @@
       b.appendChild(sub);
       menu.appendChild(b);
     });
-    /* ARM 预览入口：不加入 coreList，选中不会新建工程 */
+    /* 「试玩」入口：同一颗芯片不建工程，只在对话框里跑示例 */
     var arm = document.createElement('button');
     arm.type = 'button';
-    arm.className = 'chip-opt chip-opt-arm';
+    arm.className = 'chip-opt chip-opt-play';
     arm.setAttribute('role', 'option');
     arm.setAttribute('aria-selected', 'false');
     arm.setAttribute('data-arm-preview', '1');
     var armName = document.createElement('b');
-    armName.textContent = 'STM32F103C8T6';
+    armName.textContent = '试玩 STM32 板';
     var armSub = document.createElement('span');
-    armSub.textContent = 'Cortex-M3 · 72 MHz · 独立预览';
+    armSub.textContent = '不新建工程 · 载入示例或真实固件';
     arm.appendChild(armName);
     arm.appendChild(armSub);
     menu.appendChild(arm);
@@ -7406,14 +7442,18 @@
       prepareBlankBoard(target);
     }
     renderChipSelect();
-    if (hwReady && boardView === 'pin') {
+    if (!isArmChip(target) && hwReady && boardView === 'pin') {
       /* 空白新工程没有源码时 sendPinCode() 会返回，所以先单独把芯片号推给引脚板。 */
       postHw({ type: 'hw:chip', chipId: target.id });
       sendPinCode();
       postHw({ type: 'hw:reset' });
     }
+    syncBoardChipView();
     log('已切换到 ' + target.name + '：' + (mode === 'copy' ? '源码已复制到新工程' : '已新建空白工程')
       + '；原工程保存在「快照」里。', 'ok');
+    if (isArmChip(target)) {
+      log('STM32 在浏览器里不参与 c51 编译：开发板页换成最小系统板，可跑示例或载入编译好的 hex。', 'dim');
+    }
     showToast('已切换到 ' + target.name);
   }
   if ($('chip-select')) $('chip-select').onchange = function () {
@@ -8186,6 +8226,28 @@
     }
   });
 
+  /* STM32 新建工程的种子源码：一段能看懂的寄存器点灯骨架。
+     浏览器不编译它，用途是「有东西可编辑、可导出」，不是可运行的示例。 */
+  var ARM_BLANK_C = [
+    '/* STM32F103C8T6 · PC13 寄存器点灯骨架',
+    '   浏览器里没有 ARM 编译器：这里只负责编辑与导出。',
+    '   要跑起来就点「导出工程」，用 MDK-ARM 或 GCC 编出 hex，再回来点「载入固件」。 */',
+    '',
+    '#define RCC_APB2ENR (*(volatile unsigned *)0x40021018u)',
+    '#define GPIOC_CRH   (*(volatile unsigned *)0x40011004u)',
+    '#define GPIOC_ODR   (*(volatile unsigned *)0x4001100Cu)',
+    '',
+    'int main(void) {',
+    '  RCC_APB2ENR |= 1u << 4;                                  /* 开 GPIOC 时钟 */',
+    '  GPIOC_CRH = (GPIOC_CRH & ~(0xFu << 20)) | (0x2u << 20);   /* PC13 推挽输出 2 MHz */',
+    '  for (;;) {',
+    '    GPIOC_ODR ^= 1u << 13;',
+    '    for (volatile int i = 0; i < 200000; i++) { }',
+    '  }',
+    '}',
+    ''
+  ].join('\n');
+
   /* 回到只含一个空白 main.c 的浏览器内工程。
      先 flushSave，避免 300ms 的待写定时器把旧工程写进新工程。 */
   function openBlankProject(silent, chipId) {
@@ -8195,18 +8257,20 @@
     vm = null;
     hw = null;
     lastUnit = null;
+    var seedId = normalizeChipId(chipId || (project && project.chipId) || DEFAULT_CHIP_ID);
+    var seed = seedId === ARM_CHIP_ID ? ARM_BLANK_C : '';
     project = {
       name: '未命名工程',
-      chipId: normalizeChipId(chipId || (project && project.chipId) || DEFAULT_CHIP_ID),
+      chipId: seedId,
       boardId: '51lab',
-      files: [makeFileRecord('main.c', '')],
+      files: [makeFileRecord('main.c', seed)],
       folders: [], open: ['main.c'], active: 'main.c', fs: false
     };
     ensureGroups(project);
-    codeEl.value = '';
+    codeEl.value = seed;
     codeEl.scrollTop = 0;
     histMap = {};
-    histReset('main.c', '');
+    histReset('main.c', seed);
     breakpoints = {};
     rebuildBpKeys();
     lastStopKey = '';
@@ -8218,7 +8282,9 @@
     renderTree();
     clearBuild();
     setBuildSum('就绪', '');
-    buildLine('空白工程：写好 main.c 后点「编译」或「运行」。', 'dim');
+    buildLine(seedId === ARM_CHIP_ID
+      ? 'STM32 工程：浏览器里没有 ARM 编译器；写好 main.c 后点「导出工程」拿到 MDK-ARM 包，编译好的 hex 再「载入固件」。'
+      : '空白工程：写好 main.c 后点「编译」或「运行」。', 'dim');
     refreshGutter();
     paintCode();
     setStatus('stopped', '空白工程');
@@ -8231,6 +8297,18 @@
      否则空 main.c 会被编译成“没有 main 函数”，顶栏误标成“编译失败”。 */
   function prepareBlankBoard(chip) {
     updateNativeChipLabel();
+    if (isArmChip(chip)) {
+      /* Cortex-M3 不走 8051 的 hw/vm：板上换成最小系统板，代码等导出/载入固件时才跑 */
+      hw = null;
+      vm = null;
+      armBoardEnter(chip.id);
+      codeStale = true;
+      resetRenderCache();
+      forceRender = true;
+      renderDebug();
+      return;
+    }
+    armBoardLeave();
     hw = C51HW.createHardware();
     hw.bounce.on = bounceOn;
     vm = new C51.VM('void main(void) {}', hw, null, { chipId: chip.id });
@@ -10526,6 +10604,18 @@
       setBuildSum('1 Error(s)', 'err');
       return false;
     }
+    if (isArmChip(chip)) {
+      /* STM32 不能走 8051 解析器：给一句能照做的提示，而不是「编译失败」 */
+      buildLine('STM32 工程不在浏览器里编译。', 'dim');
+      buildLine('写好 main.c 后点「导出工程」拿到 MDK-ARM 包，在 Keil 或 GCC 里编出 .hex；', 'dim');
+      buildLine('回到开发板页点「载入固件」就能在这块虚拟板上跑起来。', 'dim');
+      setBuildSum('未编译（ARM）', '');
+      state = 'stopped';
+      setStatus('stopped', 'STM32 · 待导出');
+      updateButtons();
+      syncBoardChipView();
+      return false;
+    }
     buildLine('Build target \'' + chip.name + '\'  (仿真解释器，不是真正的 C51 编译器)', 'dim');
     var unit;
     try {
@@ -11820,26 +11910,26 @@
         updateButtons();
       }
     }
-    if (state === 'running' || forceRender) {
+    if (!isArmProject() && (state === 'running' || forceRender)) {
       render();
       forceRender = false;
     }
     /* 串口有新增输出就刷新监视器；FE 不产生输出，单独每帧刷一下（只在串口标签打开时碰 DOM） */
-    if (bottomTab === 'serial' && curPage === 'code') {
+    if (!isArmProject() && bottomTab === 'serial' && curPage === 'code') {
       updateSerialFe();
       if (vm && vm.serial.length !== lastSerialLen) renderSerial();
     }
     /* 运行中随虚拟时间重画；状态切换（停止/暂停/断点）也重画一次，
        底部「本次运行已结束」才会跟着更新 */
-    if (curPage === 'scope' && (!vm || vm.vtime !== lastScopeT || state !== lastScopeState)) {
+    if (!isArmProject() && curPage === 'scope' && (!vm || vm.vtime !== lastScopeT || state !== lastScopeState)) {
       lastScopeT = vm ? vm.vtime : -1;
       lastScopeState = state;
       drawScope();
     }
-    /* 板载器件的时间/滑块读数：只在开发板页每 250ms 刷一次 */
+    /* 板载器件的时间/滑块读数：只在开发板页每 250ms 刷一次；STM32 板上没有这些器件 */
     if (curPage === 'board' && ts - lastDevT > 250) {
       lastDevT = ts;
-      renderDevices();
+      if (!isArmProject()) renderDevices();
     }
     requestAnimationFrame(frame);
   }
@@ -11847,6 +11937,7 @@
   buildBoard();
   buildPorts();
   setPage('code');
+  syncBoardChipView();
   syncLineH();
   var hash = (typeof location !== 'undefined' && location.hash) || '';
   var hasSharedProject = /[#&]p=[A-Za-z0-9_-]+/.test(hash);
@@ -12510,6 +12601,310 @@
     var width = n === 16 ? 4 : 2;
     while (s.length < width) s = '0' + s;
     return s;
+  }
+
+  /* ==================== 主界面 STM32 板（正式芯片） ====================
+     和上面的「试玩」面板共用内核与示例包，但 DOM 是页面里这一块 #board-arm。
+     切芯只改显隐与会话，不碰当前工程的源码。 */
+
+  function armBoardEnsure() {
+    if (armBoard.built) return true;
+    if (!window.ArmBoard) return false;
+    var host = $('board-arm');
+    if (!host) return false;
+    window.ArmBoard.build(host, {});
+    armBoard.built = true;
+
+    var run = $('ba-run');
+    if (run) run.onclick = function () { armBoardSetRunning(!armBoard.running); };
+    var reset = $('ba-reset');
+    if (reset) reset.onclick = armBoardReset;
+    var exp = $('ba-export');
+    if (exp) exp.onclick = armBoardExport;
+    var load = $('ba-load');
+    var file = $('ba-fw-file');
+    if (load && file) {
+      load.onclick = function () { try { file.click(); } catch (e) {} };
+      file.onchange = function () {
+        var f = this.files && this.files[0];
+        if (f) armBoardLoadFirmware(f);
+        this.value = '';                 /* 允许连续选同一个文件 */
+      };
+    }
+    var clear = $('ba-fw-clear');
+    if (clear) clear.onclick = function () { armBoardClearFirmware(); };
+
+    var tabs = document.querySelectorAll('[data-ba-demo]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].onclick = function () {
+        armBoardLoadDemo(this.getAttribute('data-ba-demo'), false);
+      };
+    }
+
+    var key = $('ba-key');
+    if (key) {
+      var press = function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (armBoard.vm) armBoard.vm.setKey(true);
+        armBoardRender();
+      };
+      var release = function () {
+        if (armBoard.vm) armBoard.vm.setKey(false);
+        armBoardRender();
+      };
+      key.addEventListener('pointerdown', press);
+      key.addEventListener('pointerup', release);
+      key.addEventListener('pointerleave', release);
+      key.addEventListener('pointercancel', release);
+      key.addEventListener('keydown', function (e) {
+        if (e.key === ' ' || e.key === 'Enter') press(e);
+      });
+      key.addEventListener('keyup', release);
+    }
+    return true;
+  }
+
+  function armBoardShow(on) {
+    var legacy = $('board');
+    var arm = $('board-arm');
+    if (legacy) legacy.hidden = !!on;
+    if (arm) arm.hidden = !on;
+    var tip = $('board-tip');
+    if (tip) tip.hidden = !!on;
+    var reticle = $('reticle');
+    if (reticle) reticle.hidden = !!on;
+    var lbtn = document.querySelectorAll('[data-legacy-chip]');
+    for (var i = 0; i < lbtn.length; i++) lbtn[i].hidden = !!on;
+    var abtn = document.querySelectorAll('[data-arm-chip]');
+    for (var j = 0; j < abtn.length; j++) abtn[j].hidden = !on;
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('arm-chip', !!on);
+    }
+    var h2 = document.querySelector('#board-card .panel-h h2');
+    if (h2) h2.textContent = on ? '虚拟开发板 · STM32' : '虚拟开发板';
+    /* 引脚板是 8051 的 40 脚实验板，STM32 下没有对应页面：按钮置灰，别让人点出破图 */
+    var pinTab = document.querySelector('#board-view-tabs button[data-view="pin"]');
+    if (pinTab) {
+      pinTab.disabled = !!on;
+      pinTab.setAttribute('title', on ? 'STM32 没有 8051 引脚板；看板上排针' : '');
+    }
+    if (on && boardView === 'pin') setBoardView('native');
+  }
+
+  /* 切芯、载入存档、刷新页面后统一走这里：只按工程芯片决定给哪块板 */
+  function syncBoardChipView() {
+    if (isArmProject()) {
+      if (!armBoard.built || !armBoard.vm) armBoardEnter(ARM_CHIP_ID);
+      else armBoardShow(true);
+    } else {
+      armBoardLeave();
+    }
+  }
+
+  function armBoardEnter(chipId) {
+    armBoard.chipId = chipId || ARM_CHIP_ID;
+    if (!armBoardEnsure()) {
+      armBoardShow(true);
+      return;
+    }
+    if (!armBoard.vm) {
+      if (!window.STM32F103) return;
+      armBoard.vm = new window.STM32F103.STM32F103();
+    }
+    armBoardShow(true);
+    armBoardLoadDemo(armBoard.demo && armBoard.demo !== 'external' ? armBoard.demo : 'blink', true);
+    if (armBoard.fw) armBoardReloadFirmware();
+  }
+
+  function armBoardLeave() {
+    armBoard.running = false;
+    if (armBoard.raf) { cancelAnimationFrame(armBoard.raf); armBoard.raf = 0; }
+    armBoardShow(false);
+  }
+
+  function armBoardRender() {
+    if (!window.ArmBoard) return;
+    window.ArmBoard.render(armBoard.vm, { running: armBoard.running, hint: armBoard.hint, key: armBoard.vm && armBoard.vm.board.key });
+    window.ArmBoard.setRunning(armBoard.running);
+  }
+
+  function armBoardFrame() {
+    if (!armBoard.running) { armBoard.raf = 0; return; }
+    armBoard.raf = requestAnimationFrame(armBoardFrame);
+    var vm = armBoard.vm;
+    if (!vm) { armBoard.raf = 0; return; }
+    /* 与试玩面板同节奏：每帧推进 2 ms 虚拟时间 */
+    var target = vm.cycles + Math.round(vm.hclk() / 500);
+    var steps = 0;
+    while (vm.cycles < target && steps < 120000) {
+      var cost = vm.cpu.step();
+      if (!cost) break;
+      vm.advance(cost);
+      steps++;
+    }
+    if (vm.cpu.error) {
+      armBoard.running = false;
+      armBoard.raf = 0;
+      armBoardRender();
+      log('STM32 停机：' + vm.cpu.error.toString(), 'err');
+      return;
+    }
+    armBoardRender();
+  }
+
+  function armBoardSetRunning(on) {
+    armBoard.running = !!on;
+    if (armBoard.running && !armBoard.raf) armBoard.raf = requestAnimationFrame(armBoardFrame);
+    armBoardRender();
+  }
+
+  function armBoardLoadDemo(name, paused) {
+    if (!armBoard.vm || !window.STM32DEMO) return;
+    var pkg;
+    if (name === 'hello') {
+      pkg = window.STM32DEMO.buildHello();
+      armBoard.hint = '示例：USART1 · PA9/PA10，连续发送 13 个字节。';
+    } else if (name === 'systick') {
+      pkg = window.STM32DEMO.buildSystick();
+      armBoard.hint = '示例：SysTick 每 1 ms 中断一次，给 0x20000000 计数。';
+    } else if (name === 'pwm') {
+      pkg = window.STM32DEMO.buildPwm();
+      armBoard.hint = '示例：TIM2 1 kHz，PA1/PA2/PA3 输出 25% / 50% / 75%。';
+    } else if (name === 'exti') {
+      pkg = window.STM32DEMO.buildExti();
+      armBoard.hint = '示例：PA0 按键走 EXTI0，双沿触发，异常里翻转 PC13。';
+    } else if (name === 'adc') {
+      pkg = window.STM32DEMO.buildAdc();
+      armBoard.hint = '示例：PA4 模拟输入，ADC1 连续采样，过半量程点亮 PC13。';
+    } else if (name === 'spi') {
+      pkg = window.STM32DEMO.buildSpi();
+      armBoard.hint = '示例：SPI1 主机 · 模式 0 · 8 位，SCK = 562.5 kHz，收发 0xA5 / 0x5A。';
+    } else {
+      name = 'blink';
+      pkg = window.STM32DEMO.buildBlink();
+      armBoard.hint = '示例：GPIOC 时钟 + PC13 推挽输出，主循环翻转。';
+    }
+    armBoard.demo = name;
+    armBoard.fw = null;
+    if (window.ArmBoard) {
+      window.ArmBoard.setFirmware(null);
+      window.ArmBoard.setSelected('');
+    }
+    armBoard.vm.load(pkg.flash);
+    if (window.ArmBoard) window.ArmBoard.setDemo(name);
+    armBoardSetRunning(!paused);
+  }
+
+  function armBoardReset() {
+    if (armBoard.demo === 'external') { armBoardReloadFirmware(); return; }
+    armBoardLoadDemo(armBoard.demo || 'blink', true);
+  }
+
+  function armBoardReloadFirmware() {
+    var fw = window.STM32Firmware;
+    if (!armBoard.vm || !fw || !armBoard.fw) { armBoardLoadDemo('blink', true); return; }
+    try {
+      fw.loadInto(armBoard.vm, armBoard.fw.result);
+    } catch (e) {
+      log('重载 ' + armBoard.fw.name + ' 失败：' + (e && e.message ? e.message : e), 'err');
+      return;
+    }
+    if (window.ArmBoard) {
+      window.ArmBoard.setFirmware({
+        name: armBoard.fw.name,
+        bytes: armBoard.fw.result.bytes,
+        sp: armBoard.fw.result.sp,
+        entry: armBoard.fw.result.reset
+      });
+    }
+    armBoardSetRunning(false);
+    log('已复位到 ' + armBoard.fw.name + ' 的入口。', 'dim');
+  }
+
+  function armBoardClearFirmware() {
+    armBoard.fw = null;
+    if (window.ArmBoard) window.ArmBoard.setFirmware(null);
+    armBoardLoadDemo('blink', true);
+  }
+
+  /* 载入 .hex / .bin：与试玩面板同一套解析与校验，失败不拿半截镜像去跑 */
+  function armBoardLoadFirmware(file) {
+    var fw = window.STM32Firmware;
+    if (!armBoard.vm || !file) return;
+    if (!fw) { log('固件装载模块没有加载，请重新构建页面后再试。', 'err'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = null;
+      try {
+        res = fw.parse(file.name, new Uint8Array(reader.result));
+      } catch (e) {
+        log('载入 ' + file.name + ' 失败：' + (e && e.message ? e.message : e), 'err');
+        return;
+      }
+      if (!res.ok) {
+        log('载入 ' + file.name + ' 被拒绝：' + res.errors.slice(0, 3).join('；'), 'err');
+        return;
+      }
+      try {
+        fw.loadInto(armBoard.vm, res);
+      } catch (e2) {
+        log('写入 Flash 失败：' + (e2 && e2.message ? e2.message : e2), 'err');
+        return;
+      }
+      armBoard.demo = 'external';
+      armBoard.fw = { name: file.name, result: res };
+      armBoard.hint = '外部固件：' + file.name + '，入口 0x' + hexPad(res.reset, 8) + '。';
+      if (window.ArmBoard) {
+        window.ArmBoard.setFirmware({ name: file.name, bytes: res.bytes, sp: res.sp, entry: res.reset });
+        window.ArmBoard.setDemo('');
+      }
+      armBoardSetRunning(true);
+      log('已载入 ' + file.name + '：' + res.bytes + ' 字节，SP 0x' + hexPad(res.sp, 8)
+        + '，入口 0x' + hexPad(res.reset, 8) + '。', 'ok');
+    };
+    reader.onerror = function () {
+      log('读不了 ' + file.name + '。', 'err');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  /* 导出：优先按示例出包；示例不覆盖编辑器里改过的 main.c 时，把编辑器内容一起放进去 */
+  function armBoardExport() {
+    var builder = window.STM32ProjectExport;
+    if (!builder || typeof builder.build !== 'function') {
+      log('导出模块没有加载，请重新构建页面后再试。', 'err');
+      return;
+    }
+    if (armBoard.demo === 'external') {
+      log('外部固件没有源码可导出；先点一个示例，或直接复制当前的 main.c。', 'err');
+      return;
+    }
+    try {
+      var built = builder.build(armBoard.demo || 'blink');
+      var files = built.files.slice();
+      var edited = codeEl && codeEl.value ? codeEl.value : '';
+      if (edited) {
+        for (var i = 0; i < files.length; i++) {
+          if (files[i].name === 'main.c' || /(^|\/)main\.c$/.test(files[i].name)) {
+            files[i] = { name: files[i].name, content: edited };
+            break;
+          }
+        }
+      }
+      var blob = zipBlob(files);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = built.base + '.zip';
+      if (document.body) document.body.appendChild(a);
+      a.click();
+      if (document.body && a.parentNode) document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 5000);
+      log('已导出 ' + built.base + '.zip（' + files.length + ' 个文件'
+        + (edited ? '，main.c 用编辑器里的内容' : '') + '）。', 'ok');
+    } catch (e) {
+      log('导出失败：' + (e && e.message ? e.message : e), 'err');
+    }
   }
 
   function armFrame() {

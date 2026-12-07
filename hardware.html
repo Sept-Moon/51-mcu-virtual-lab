@@ -1359,7 +1359,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-07 14:18</span>
+    <span class="build-tag" id="build-tag">构建 12-07 14:42</span>
   </div>
 </header>
 
@@ -3289,14 +3289,45 @@ window.addEventListener('message', function (e) {
 
   var SFR_NAMES = MCS51_CORE.sfrNames;
   var BIT_ALIAS = MCS51_CORE.bitAlias;
+
+  /* 第五颗芯片：STM32F103C8T6（Cortex-M3）。
+     它不走 MCS51 解释器，指令与内存模型都在 src/arm.js + src/stm32f103.js 里；
+     这里只放「这台机器是什么」，给切芯列表、工程存档、板级路由读。
+     凡是按 8051 假设取字段的地方（sfrNames / timers / ports）一律给空，
+     调用方先用 isa 判断，拿不到东西时不会静默算错。 */
+  var STM32F103_CORE = {
+    id: 'stm32f103c8',
+    name: 'STM32F103C8T6',
+    family: 'arm',
+    isa: 'thumb',
+    clockHz: 72000000,
+    usPerCycle: 1 / 72,
+    ports: [],                     /* GPIO 用 gpioPorts，不是 8051 的 P0~P3 */
+    gpioPorts: ['A', 'B', 'C'],
+    flashBytes: 65536,
+    ramBytes: 20480,
+    sfrNames: [],
+    bitAlias: {},
+    timers: {},
+    timerOrder: [],
+    externals: [],
+    uartVec: null,
+    vecList: [],
+    flashBase: 0x08000000,
+    ramBase: 0x20000000,
+    ramTop: 0x20005000,
+    note: 'Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM'
+  };
+
   /* 芯片注册表：同一指令集共用解释器，具体芯片只提供描述数据。 */
   var CORES = {
     stc89c52rc: MCS51_CORE,
     stc15f2k60s2: STC15_CORE,
     stc12c5a60s2: STC12_CORE,
-    stc8a8k64s4a12: STC8A8K64S4A12_CORE
+    stc8a8k64s4a12: STC8A8K64S4A12_CORE,
+    stm32f103c8: STM32F103_CORE
   };
-  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE];
+  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE, STM32F103_CORE];
   var DEFAULT_CHIP_ID = 'stc89c52rc';
   /* 定时器字节名 -> [定时器名, 是否高字节]：每颗芯片各算一份挂在 core.timerByte 上。 */
   CORE_LIST.forEach(function (core) {

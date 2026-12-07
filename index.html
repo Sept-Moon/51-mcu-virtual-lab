@@ -5352,6 +5352,310 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
   .arm-foot { flex-direction: column; align-items: stretch; }
   .arm-acts { justify-content: flex-end; }
 }
+
+/* ==================== 开发板页：STM32 最小系统板 ====================
+   和试玩面板是同一套硬件口径，但这里是页面里的正式板：左侧板卡按端口列 35 格排针，
+   右侧放六格读数、示例、固件条与串口。板子铺在 .board-stage 里，自己滚动。 */
+#board[hidden],
+#board-arm[hidden],
+.board-tip[hidden],
+.reticle[hidden] { display: none; }
+
+#board-arm {
+  position: absolute;
+  inset: 10px 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  overflow: auto;
+  padding-bottom: 4px;
+}
+.ba-main { flex: 0 0 352px; min-width: 0; }
+.ba-card {
+  position: relative;
+  padding: 14px 13px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 20% 6%, rgba(63, 154, 214, .07), transparent 46%),
+    rgba(var(--fg-rgb), .02);
+}
+.ba-hole {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid rgba(var(--fg-rgb), .18);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .28);
+}
+.ba-hole.h1 { left: 5px; top: 5px; }
+.ba-hole.h2 { right: 5px; top: 5px; }
+.ba-hole.h3 { left: 5px; bottom: 5px; }
+.ba-hole.h4 { right: 5px; bottom: 5px; }
+.ba-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ba-top b { font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
+.ba-top span {
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: .1em;
+  color: var(--faint);
+  background: rgba(var(--fg-rgb), .03);
+}
+.ba-chip {
+  position: relative;
+  padding: 13px 8px 11px;
+  border: 1px solid rgba(var(--fg-rgb), .16);
+  border-radius: 4px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(var(--fg-rgb), .07), rgba(var(--fg-rgb), .035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.ba-chip-dot {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), .3);
+}
+.ba-chip b { display: block; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.ba-chip span { display: block; margin-top: 3px; font-family: var(--mono); font-size: 8.5px; letter-spacing: .1em; color: var(--faint); }
+.ba-hdr { margin-top: 12px; }
+.ba-hdr > i {
+  display: block;
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: .04em;
+  color: var(--faint);
+}
+.ba-pins {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+.ba-pin-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 0 2px 3px;
+  border: 1px solid rgba(var(--fg-rgb), .1);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .02);
+  color: var(--faint);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+.ba-pin-cell:hover { border-color: rgba(var(--fg-rgb), .22); }
+.ba-pin-cell:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.ba-pin-pad {
+  flex: 0 0 auto;
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+  background: rgba(var(--fg-rgb), .18);
+  transition: background .1s, box-shadow .1s;
+}
+.ba-pin-cell span { font-family: var(--mono); font-size: 8.5px; letter-spacing: .01em; color: var(--faint); }
+.ba-pin-cell.hi .ba-pin-pad { background: var(--accent); box-shadow: 0 0 5px rgba(63, 154, 214, .5); }
+.ba-pin-cell.hi span { color: var(--ink); }
+.ba-pin-cell.off { opacity: .55; }
+.ba-pin-cell.off span { color: rgba(var(--fg-rgb), .28); }
+.ba-pin-cell.sel { border-color: var(--accent); background: rgba(63, 154, 214, .1); }
+.ba-pin-cell.ana .ba-pin-pad { background: #d2a24a; box-shadow: 0 0 5px rgba(210, 162, 74, .45); }
+.ba-pin-cell.spi .ba-pin-pad { background: rgba(63, 154, 214, .62); box-shadow: 0 0 0 1px rgba(63, 154, 214, .62); }
+.ba-pin-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  background: var(--accent);
+  opacity: .85;
+  transition: width .12s;
+}
+.ba-pin-bar.adc { background: #d2a24a; }
+.ba-detail {
+  margin: 8px 0 0;
+  min-height: 28px;
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ba-parts { margin-top: 8px; display: grid; gap: 6px; }
+.ba-part {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 1px solid rgba(var(--fg-rgb), .09);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.ba-pin { font-family: var(--mono); font-size: 8.5px; letter-spacing: .08em; color: var(--faint); }
+.ba-part b { margin-left: auto; font-size: 9.5px; font-weight: 600; color: var(--muted); }
+.ba-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), .16);
+  transition: background .12s, box-shadow .12s;
+}
+.ba-led.on { background: #e0894a; box-shadow: 0 0 7px rgba(224, 137, 74, .75); }
+.ba-key {
+  padding: 2px 8px;
+  border: 1px solid rgba(var(--fg-rgb), .18);
+  border-radius: 3px;
+  background: rgba(var(--fg-rgb), .05);
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.ba-key:hover { border-color: rgba(var(--fg-rgb), .3); color: var(--ink); }
+.ba-key:active { background: rgba(63, 154, 214, .18); }
+.ba-uart { font-family: var(--mono); font-size: 9px; color: var(--faint); }
+.ba-hint {
+  margin: 9px 0 0;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+.ba-tree {
+  margin-top: 10px;
+  padding: 7px 8px;
+  border: 1px solid rgba(var(--fg-rgb), .09);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.ba-tree i { display: block; font-style: normal; font-size: 8.5px; letter-spacing: .08em; color: var(--faint); }
+.ba-tree b { display: block; margin-top: 3px; font-family: var(--mono); font-size: 10px; font-weight: 600; color: var(--ink); }
+.ba-tree span { display: block; margin-top: 2px; font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+.ba-col { flex: 1 1 auto; max-width: 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.ba-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ba-stats > div {
+  padding: 8px 9px;
+  border: 1px solid rgba(var(--fg-rgb), .09);
+  border-radius: 6px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.ba-stats i { display: block; font-style: normal; font-size: 8.5px; letter-spacing: .06em; color: var(--faint); }
+.ba-stats b { display: block; margin-top: 3px; font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.ba-demos { display: flex; flex-wrap: wrap; gap: 5px; }
+.ba-demos button {
+  padding: 4px 8px;
+  white-space: nowrap;
+  border: 1px solid rgba(var(--fg-rgb), .12);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .03);
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.ba-demos button:hover { border-color: rgba(var(--fg-rgb), .26); color: var(--ink); }
+.ba-demos button.on { border-color: var(--accent); color: var(--accent); background: rgba(63, 154, 214, .1); }
+.ba-fw {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid rgba(var(--fg-rgb), .12);
+  border-radius: 5px;
+  background: rgba(var(--fg-rgb), .03);
+  font-size: 9.5px;
+  color: var(--muted);
+}
+.ba-fw[hidden] { display: none; }
+.ba-fw-k { font-size: 8.5px; letter-spacing: .06em; color: var(--faint); }
+.ba-fw b { font-family: var(--mono); font-weight: 600; color: var(--ink); }
+.ba-fw span:not(.ba-fw-k) { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.ba-fw-clear {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--fg-rgb), .14);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+.ba-fw-clear:hover { color: var(--ink); border-color: rgba(var(--fg-rgb), .3); }
+.ba-log {
+  flex: 1 1 auto;
+  min-height: 96px;
+  max-height: 240px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(var(--fg-rgb), .09);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .22);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: auto;
+}
+.ba-note { margin: 0; font-size: 9px; line-height: 1.5; color: var(--faint); }
+
+/* STM32 工程下的降级说明：默认不占位，切到 STM32 才出现 */
+.arm-note {
+  display: none;
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border: 1px solid rgba(210, 162, 74, .3);
+  border-radius: 5px;
+  background: rgba(210, 162, 74, .08);
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+body.arm-chip #board-arm-note,
+body.arm-chip #lesson-arm-note { display: block; }
+body.arm-chip .dev-body .dev-group { display: none; }
+body.arm-chip #lesson-list .lesson-item { opacity: .5; }
+/* 电路实验台是整屏 iframe，提示条走绝对定位，不挤压画面 */
+#page-circuit { position: relative; }
+.arm-note-bar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 46px;
+  z-index: 3;
+  margin: 0;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .28);
+}
+body.arm-chip #circuit-arm-note { display: block; }
+
+@media (max-width: 900px) {
+  #board-arm { flex-direction: column; inset: 8px 8px 6px; }
+  .ba-main { flex: 0 0 auto; width: 100%; max-width: 340px; }
+  .ba-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
@@ -5705,6 +6009,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <span class="sp"></span>
       </div>
       <div class="panel-b" id="lesson-scroll">
+        <p id="lesson-arm-note" class="arm-note" hidden>讲义目前只覆盖 8051 系列。STM32 的要点在「开发板」页的板上提示与导出包里的 README 里。</p>
         <div id="lesson-chapter" class="chapter"></div>
         <div id="lesson-goal" class="goal"></div>
         <h3>要点</h3>
@@ -5746,6 +6051,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button id="dev-toggle" class="ghost" type="button">收起</button>
         </div>
         <div class="panel-b dev-body">
+          <p id="board-arm-note" class="arm-note" hidden>这块 STM32 最小系统板只有芯片、排针、PC13 指示灯、PA0 按键和 USART1。数码管、矩阵键盘、LCD、DS1302 这些是 8051 实验板的板载器件，切回 8051 芯片才会出现。</p>
           <div class="dev-group">
             <div class="dev-group-h">时钟与采集</div>
             <div class="dev-card">
@@ -6024,6 +6330,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </div>
       <span class="sp"></span>
     </div>
+    <p id="circuit-arm-note" class="arm-note arm-note-bar" hidden>电路实验台、面包板、画板模拟与器件库都是按 8051 的 40 脚引脚图搭的，只支持 8051 系列；STM32 请用「开发板」页的最小系统板。</p>
     <div class="hw-view" id="lab-hw-view">
       <iframe id="lab-frame" title="51 单片机电路实验台" loading="lazy"></iframe>
     </div>
@@ -6080,14 +6387,94 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <span class="idx">03</span>
     <h2>虚拟开发板</h2>
     <span class="sp"></span>
-    <button id="btn-bounce" class="ghost" title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
-    <button id="btn-sound" class="ghost">声音 关</button>
-    <button id="btn-lcd" class="ghost" title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
-    <button id="btn-nrf" class="ghost" title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
-    <button id="btn-zoom" class="ghost">放大看板</button>
+    <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
+    <button id="btn-sound" class="ghost" data-legacy-chip>声音 关</button>
+    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
+    <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
+    <button id="btn-zoom" class="ghost" data-legacy-chip>放大看板</button>
+    <button id="ba-run" class="ghost" data-arm-chip type="button" hidden>暂停</button>
+    <button id="ba-reset" class="ghost" data-arm-chip type="button" hidden>复位</button>
+    <button id="ba-load" class="ghost" data-arm-chip type="button" hidden aria-label="载入 hex 或 bin 固件到 Flash 并运行">载入固件</button>
+    <input id="ba-fw-file" type="file" accept=".hex,.ihx,.bin" hidden>
+    <button id="ba-export" class="ghost" data-arm-chip type="button" hidden>导出工程</button>
   </div>
   <div class="board-stage" id="board-wrap">
     <div id="board"></div>
+    <div id="board-arm" class="ba" hidden>
+      <div class="ba-main">
+        <section class="ba-card" aria-label="STM32 开发板">
+          <i class="ba-hole h1" aria-hidden="true"></i>
+          <i class="ba-hole h2" aria-hidden="true"></i>
+          <i class="ba-hole h3" aria-hidden="true"></i>
+          <i class="ba-hole h4" aria-hidden="true"></i>
+          <div class="ba-top">
+            <span>USB</span>
+            <b>最小系统板</b>
+            <span>3V3 / 5V</span>
+          </div>
+          <div class="ba-chip">
+            <i class="ba-chip-dot" aria-hidden="true"></i>
+            <b>STM32F103C8T6</b>
+            <span>LQFP48 · Cortex-M3</span>
+          </div>
+          <div class="ba-hdr">
+            <i>排针 · 按端口列出</i>
+            <div class="ba-pins" id="ba-pins" role="group" aria-label="引脚状态"></div>
+          </div>
+          <p class="ba-detail" id="ba-detail">点引脚看配置与电平。</p>
+          <div class="ba-parts">
+            <div class="ba-part">
+              <span class="ba-pin">PC13</span>
+              <i id="ba-led" class="ba-led" aria-hidden="true"></i>
+              <b id="ba-led-state">熄灭</b>
+            </div>
+            <div class="ba-part">
+              <span class="ba-pin">PA0</span>
+              <button id="ba-key" class="ba-key" type="button">按键</button>
+              <b id="ba-key-state">未按下</b>
+            </div>
+            <div class="ba-part">
+              <span class="ba-pin">PA9·10</span>
+              <span class="ba-uart">USART1</span>
+              <b id="ba-baud">—</b>
+            </div>
+          </div>
+          <p class="ba-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
+          <div class="ba-tree">
+            <i>时钟树</i>
+            <b id="ba-tree">HSI 8 MHz（复位默认）</b>
+            <span id="ba-bus">APB1 8 MHz · APB2 8 MHz</span>
+          </div>
+        </section>
+      </div>
+      <div class="ba-col">
+        <div class="ba-stats">
+          <div><i>系统时钟</i><b id="ba-clk">8 MHz</b></div>
+          <div><i>内核周期</i><b id="ba-cycles">0</b></div>
+          <div><i>虚拟时间</i><b id="ba-time">0.00 ms</b></div>
+          <div><i>中断次数</i><b id="ba-irq">0</b></div>
+          <div><i>USART1 发送</i><b id="ba-tx">0 B</b></div>
+          <div><i>运行状态</i><b id="ba-state">已暂停</b></div>
+        </div>
+        <div class="ba-demos" role="group" aria-label="示例固件">
+          <button type="button" data-ba-demo="blink" class="on">点灯</button>
+          <button type="button" data-ba-demo="hello">串口 Hello</button>
+          <button type="button" data-ba-demo="systick">SysTick 计数</button>
+          <button type="button" data-ba-demo="pwm">TIM2 PWM</button>
+          <button type="button" data-ba-demo="exti">EXTI 按键</button>
+          <button type="button" data-ba-demo="adc">ADC 采样</button>
+          <button type="button" data-ba-demo="spi">SPI1 主机</button>
+        </div>
+        <div class="ba-fw" id="ba-fw" hidden>
+          <span class="ba-fw-k">外部固件</span>
+          <b id="ba-fw-name">—</b>
+          <span id="ba-fw-meta"></span>
+          <button id="ba-fw-clear" class="ba-fw-clear" type="button">清除</button>
+        </div>
+        <pre class="ba-log" id="ba-log" aria-label="串口输出">串口输出会显示在这里</pre>
+        <p class="ba-note">这块板只跑虚拟核：示例是手写机器码，也可以载入真实编译产物；不改当前工程，也不参与 c51 编译。</p>
+      </div>
+    </div>
     <div class="reticle" id="reticle" aria-hidden="true">
       <span class="corner tl"></span>
       <span class="corner tr"></span>
@@ -7962,14 +8349,45 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
   var SFR_NAMES = MCS51_CORE.sfrNames;
   var BIT_ALIAS = MCS51_CORE.bitAlias;
+
+  /* 第五颗芯片：STM32F103C8T6（Cortex-M3）。
+     它不走 MCS51 解释器，指令与内存模型都在 src/arm.js + src/stm32f103.js 里；
+     这里只放「这台机器是什么」，给切芯列表、工程存档、板级路由读。
+     凡是按 8051 假设取字段的地方（sfrNames / timers / ports）一律给空，
+     调用方先用 isa 判断，拿不到东西时不会静默算错。 */
+  var STM32F103_CORE = {
+    id: 'stm32f103c8',
+    name: 'STM32F103C8T6',
+    family: 'arm',
+    isa: 'thumb',
+    clockHz: 72000000,
+    usPerCycle: 1 / 72,
+    ports: [],                     /* GPIO 用 gpioPorts，不是 8051 的 P0~P3 */
+    gpioPorts: ['A', 'B', 'C'],
+    flashBytes: 65536,
+    ramBytes: 20480,
+    sfrNames: [],
+    bitAlias: {},
+    timers: {},
+    timerOrder: [],
+    externals: [],
+    uartVec: null,
+    vecList: [],
+    flashBase: 0x08000000,
+    ramBase: 0x20000000,
+    ramTop: 0x20005000,
+    note: 'Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM'
+  };
+
   /* 芯片注册表：同一指令集共用解释器，具体芯片只提供描述数据。 */
   var CORES = {
     stc89c52rc: MCS51_CORE,
     stc15f2k60s2: STC15_CORE,
     stc12c5a60s2: STC12_CORE,
-    stc8a8k64s4a12: STC8A8K64S4A12_CORE
+    stc8a8k64s4a12: STC8A8K64S4A12_CORE,
+    stm32f103c8: STM32F103_CORE
   };
-  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE];
+  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE, STM32F103_CORE];
   var DEFAULT_CHIP_ID = 'stc89c52rc';
   /* 定时器字节名 -> [定时器名, 是否高字节]：每颗芯片各算一份挂在 core.timerByte 上。 */
   CORE_LIST.forEach(function (core) {
@@ -16106,6 +16524,317 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   };
 });
 
+/* 主界面「开发板」页的 STM32 板级。
+   和切芯菜单里的只读预览是两套 DOM：那边在对话框里，这边嵌在页面 03 卡片里，
+   所以 id 一律用 ba- 前缀，样式也用 .ba-，不会和 .arm- 抢。
+
+   这一层只管画：拿到一颗已经跑过的 STM32F103 实例，把引脚、电平、串口、时钟
+   摊到板上；按钮动作（运行/复位/示例/载入固件）由 app.js 绑，避免这里反过来依赖 IDE。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ArmBoard = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* 与预览面板同一份排针：PA0~15、PB0~15、PC13~15，共 35 格 */
+  var PINS = (function () {
+    var list = [];
+    var i;
+    for (i = 0; i < 16; i++) list.push({ port: 'A', pin: i });
+    for (i = 0; i < 16; i++) list.push({ port: 'B', pin: i });
+    for (i = 13; i < 16; i++) list.push({ port: 'C', pin: i });
+    return list;
+  })();
+
+  var cells = null;
+  var host = null;
+  var selected = '';
+  var hooks = { onPick: null };
+
+  function $(id) { return typeof document === 'undefined' ? null : document.getElementById(id); }
+  function nameOf(port, pin) { return 'P' + port + pin; }
+
+  function fmt(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /* 引脚配置 → 中文读数，口径与 CRL/CRH 的 MODEy/CNFy 一致 */
+  function modeText(vm, port, pin) {
+    if (!vm.gpioClockOn(port)) return '时钟未使能';
+    var m = vm.pinMode(port, pin);
+    if (m.mode === 0) {
+      return m.cnf === 2 ? '上拉输入' : (m.cnf === 1 ? '下拉输入' : '浮空/模拟输入');
+    }
+    var speed = m.mode === 1 ? '10 MHz' : (m.mode === 2 ? '2 MHz' : '50 MHz');
+    var kind = m.cnf === 0 ? '推挽' : (m.cnf === 1 ? '开漏' : (m.cnf === 2 ? '复用推挽' : '复用开漏'));
+    return kind + '输出 · ' + speed;
+  }
+
+  function tim2Pins(vm) {
+    var map = {};
+    for (var i = 0; i < 4; i++) {
+      var info = vm.tim2Channel(i);
+      map[info.port + info.pin] = { ch: i, enabled: info.enabled, duty: info.duty };
+    }
+    return map;
+  }
+
+  function spiRoleOf(vm, port, pin) {
+    if (!vm.spiEnabled()) return '';
+    var p = vm.spiPins();
+    var roles = [['sck', 'SPI1_SCK'], ['miso', 'SPI1_MISO'], ['mosi', 'SPI1_MOSI']];
+    if (!(vm.spi.cr1 & 0x200)) roles.push(['nss', 'SPI1_NSS']);
+    for (var i = 0; i < roles.length; i++) {
+      var at = p[roles[i][0]];
+      if (at[0] === port && at[1] === pin) return roles[i][1];
+    }
+    return '';
+  }
+
+  function adcChannelOf(vm, port, pin) {
+    for (var ch = 0; ch < 10; ch++) {
+      var p = vm.adcChannelPin(ch);
+      if (p && p.port === port && p.pin === pin) return ch;
+    }
+    return -1;
+  }
+
+  function build(hostEl, options) {
+    host = hostEl;
+    hooks = options || hooks;
+    var pins = $('ba-pins');
+    if (!pins || pins.childElementCount) return;
+    cells = [];
+    for (var i = 0; i < PINS.length; i++) {
+      var p = PINS[i];
+      var key = p.port + p.pin;
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'ba-pin-cell';
+      cell.setAttribute('data-pin', key);
+      cell.title = nameOf(p.port, p.pin);
+      var pad = document.createElement('i');
+      pad.className = 'ba-pin-pad';
+      var label = document.createElement('span');
+      label.textContent = nameOf(p.port, p.pin);
+      var bar = document.createElement('em');
+      bar.className = 'ba-pin-bar';
+      cell.appendChild(pad);
+      cell.appendChild(label);
+      cell.appendChild(bar);
+      (function (k) {
+        cell.addEventListener('click', function () {
+          selected = k;
+          if (hooks.onPick) hooks.onPick(k);
+          renderPins();
+        });
+      })(key);
+      pins.appendChild(cell);
+      cells.push(cell);
+    }
+  }
+
+  function setSelected(key) { selected = key || ''; }
+
+  function renderPins() {
+    var vm = currentVm;
+    if (!vm || !cells) return;
+    var map = tim2Pins(vm);
+    var adc = vm.adcInfo();
+    var adcKey = adc.enabled && adc.port !== null ? adc.port + adc.pin : '';
+    var idr = {
+      A: vm.readGpio('A', 0x08),
+      B: vm.readGpio('B', 0x08),
+      C: vm.readGpio('C', 0x08)
+    };
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var key = cell.getAttribute('data-pin');
+      var port = key.charAt(0);
+      var pin = Number(key.slice(1));
+      var on = (idr[port] >> pin) & 1;
+      var clock = vm.gpioClockOn(port);
+      cell.classList.toggle('hi', !!on && clock);
+      cell.classList.toggle('off', !clock);
+      cell.classList.toggle('sel', selected === key);
+      var bar = cell.lastChild;
+      var pw = map[key];
+      var sampling = key === adcKey;
+      var spi = spiRoleOf(vm, port, pin);
+      cell.classList.toggle('ana', sampling);
+      cell.classList.toggle('spi', !!spi && !sampling);
+      bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
+      if (sampling) {
+        bar.style.width = (adc.mv / 33).toFixed(1) + '%';
+      } else {
+        bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+      }
+    }
+    pinDetail(vm);
+  }
+
+  function pinDetail(vm) {
+    var box = $('ba-detail');
+    if (!box) return;
+    if (!selected) {
+      box.textContent = '点引脚看配置与电平。';
+      return;
+    }
+    var port = selected.charAt(0);
+    var pin = Number(selected.slice(1));
+    var text = nameOf(port, pin) + ' · ' + modeText(vm, port, pin);
+    if (vm.gpioClockOn(port)) {
+      var md = vm.pinMode(port, pin);
+      if (!(md.mode === 0 && md.cnf === 0)) {
+        var idr = vm.readGpio(port, 0x08);
+        text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+      }
+    }
+    var pw = tim2Pins(vm)[port + pin];
+    if (pw && pw.enabled) {
+      text += pw.duty >= 0
+        ? ' · TIM2_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
+        : ' · TIM2_CH' + (pw.ch + 1) + ' 非 PWM';
+    }
+    var lines = vm.extiInfo();
+    for (var i = 0; i < lines.length; i++) {
+      var el = lines[i];
+      if (el.port === port && el.pin === pin) {
+        text += ' · EXTI' + el.line + ' ' + (el.rising && el.falling ? '双边沿' : (el.rising ? '上升沿' : '下降沿'))
+          + ' → IRQ ' + el.irq;
+      }
+    }
+    var adcInfo = vm.adcInfo();
+    var ch = adcChannelOf(vm, port, pin);
+    if (ch >= 0 && adcInfo.enabled && adcInfo.channel === ch) {
+      text += ' · ADC_IN' + ch + ' ' + (vm.analogGet(port, pin) / 1000).toFixed(3) + ' V';
+    }
+    var role = spiRoleOf(vm, port, pin);
+    if (role) text += ' · ' + role;
+    box.textContent = text;
+  }
+
+  var currentVm = null;
+
+  /* vm 为 null 表示「板还在，但还没载入固件」——只清读数，不隐藏板子 */
+  function render(vm, st) {
+    currentVm = vm;
+    st = st || {};
+    setText('ba-clk', '');
+    setText('ba-cycles', '');
+    setText('ba-time', '');
+    setText('ba-irq', '');
+    setText('ba-tx', '');
+    setText('ba-state', vm && vm.cpu.error ? '出错停机' : (st.running ? '运行中' : '已暂停'));
+    setText('ba-baud', '—');
+    setText('ba-led-state', '熄灭');
+    setText('ba-key-state', st.key ? '按下' : '未按下');
+    setText('ba-tree', 'HSI 8 MHz（复位默认）');
+    setText('ba-bus', 'APB1 8 MHz · APB2 8 MHz');
+
+    var led = $('ba-led');
+    if (led) led.classList.remove('on');
+    if (!vm) {
+      if (cells) {
+        for (var i = 0; i < cells.length; i++) {
+          cells[i].classList.remove('hi', 'ana', 'spi', 'sel');
+          cells[i].classList.add('off');
+          cells[i].lastChild.style.width = '0';
+        }
+      }
+      var empty = $('ba-detail');
+      if (empty) empty.textContent = '点引脚看配置与电平。';
+      return;
+    }
+
+    var sw = vm.rcc.cfgr & 3;
+    var tree = sw === 2 ? 'HSE 8 MHz → PLL ×9 → 72 MHz'
+      : (sw === 1 ? 'HSE 8 MHz（旁路 PLL）' : 'HSI 8 MHz（复位默认）');
+    setText('ba-tree', tree);
+    setText('ba-bus', 'APB1 ' + (vm.pclk1() / 1e6) + ' MHz · APB2 ' + (vm.pclk2() / 1e6) + ' MHz');
+
+    var mhz = vm.sysclk() / 1e6;
+    setText('ba-clk', (mhz % 1 ? mhz.toFixed(2) : mhz.toFixed(0)) + ' MHz');
+    setText('ba-cycles', fmt(vm.cycles));
+    setText('ba-time', (vm.cycles / vm.hclk() * 1000).toFixed(2) + ' ms');
+    setText('ba-irq', fmt(vm.interrupts || 0));
+    setText('ba-tx', fmt(vm.board.tx.length) + ' B');
+
+    if (led) led.classList.toggle('on', !!vm.board.led);
+    setText('ba-led-state', vm.board.led ? '点亮' : '熄灭');
+    setText('ba-key-state', vm.board.key ? '按下' : '未按下');
+
+    var baud = vm.usart1Baud();
+    setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
+
+    renderPins();
+    logTail(vm, st.hint);
+  }
+
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  /* 串口输出 + 内核告警；hint 是「当前这板在做什么」的一行说明 */
+  function logTail(vm, hint) {
+    var box = $('ba-log');
+    if (!box || !vm) return;
+    var text = vm.board.tx.map(function (x) {
+      return String.fromCharCode(x.byte);
+    }).join('');
+    if (text.length > 1200) text = text.slice(-1200);
+    var faults = vm.board.faults.length ? '\n\n[告警] ' + vm.board.faults.join('\n[告警] ') : '';
+    box.textContent = (hint || '') + (text ? '\n\n' + text : '') + faults;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setRunning(on) {
+    setText('ba-state', on ? '运行中' : '已暂停');
+    var btn = $('ba-run');
+    if (btn) btn.textContent = on ? '暂停' : '运行';
+  }
+
+  function setDemo(id) {
+    var btns = document.querySelectorAll('[data-ba-demo]');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-ba-demo') === id;
+      if (on) btns[i].classList.add('on'); else btns[i].classList.remove('on');
+    }
+  }
+
+  /* 外部固件条：只在载入了 hex/bin 时出现，显示文件名与入口信息 */
+  function setFirmware(info) {
+    var box = $('ba-fw');
+    if (!box) return;
+    if (!info) { box.hidden = true; return; }
+    box.hidden = false;
+    setText('ba-fw-name', info.name || '固件');
+    var meta = [];
+    if (info.bytes) meta.push(info.bytes + ' B');
+    if (info.sp) meta.push('SP 0x' + info.sp.toString(16).toUpperCase());
+    if (info.entry) meta.push('入口 0x' + info.entry.toString(16).toUpperCase());
+    setText('ba-fw-meta', meta.join(' · '));
+  }
+
+  function log(html) {
+    var box = $('ba-log');
+    if (box) box.textContent = html;
+  }
+
+  return {
+    PINS: PINS,
+    build: build,
+    render: render,
+    renderPins: renderPins,
+    setSelected: setSelected,
+    setRunning: setRunning,
+    setDemo: setDemo,
+    setFirmware: setFirmware,
+    log: log
+  };
+});
+
 </script>
 <script>
 /* ==========================================================================
@@ -23512,6 +24241,7 @@ void main(void)
     var slot = $(name === 'board' ? 'slot-board-main' : 'slot-code-board');
     var card = $('board-card');
     if (slot && card && card.parentNode !== slot) slot.appendChild(card);
+    if (name === 'board') syncBoardChipView();
     if (name !== 'board') {
       pauseHardwareView();
       if (boardView !== 'native') updateButtons();
@@ -23689,6 +24419,11 @@ void main(void)
     if (!page) return;
     /* 链接或旧菜单里还可能传来工具视图，统一转去一级页「电路实验台」 */
     if (TOOL_LABELS[view]) { setCircuitTool(view); return; }
+    if (view === 'pin' && isArmProject()) {
+      log('STM32 工程没有 8051 引脚板：引脚在开发板的 35 格排针上。', 'dim');
+      showToast('STM32 没有 8051 引脚板');
+      return;
+    }
     if (view !== 'pin') view = 'native';
     if (view !== 'pin' && pinState === 'running') postHw({ type: 'hw:pause' });
     boardView = view;
@@ -25619,6 +26354,25 @@ void main(void)
 
   var DEFAULT_CHIP_ID = (typeof C51 !== 'undefined' && C51.defaultChipId) ? C51.defaultChipId : 'stc89c52rc';
   /* 工程只存 chipId；读旧工程或坏数据时回到 89C52，不静默跑到另一颗芯片上。 */
+  /* STM32 是正式芯片，但它没有 8051 那套 hw/vm；
+     凡是「这块板怎么搭」的分支统一先问 isArmChip，别按 8051 假设硬算。 */
+  var ARM_CHIP_ID = 'stm32f103c8';
+  function isArmChip(chip) { return !!(chip && chip.isa === 'thumb'); }
+  function isArmProject() { return !!(project && project.chipId === ARM_CHIP_ID); }
+
+  /* 主界面 STM32 板的会话状态。声明放这里是因为初始化那一段（setPage / 载入存档）
+     就跑在文件中部，早于板级函数定义的位置；函数会提升，变量不会。 */
+  var armBoard = {
+    built: false,
+    vm: null,
+    demo: 'blink',
+    running: false,
+    raf: 0,
+    hint: '',
+    fw: null,
+    chipId: ''
+  };
+
   function normalizeChipId(id) {
     try { return C51.resolveCore(id).id; }
     catch (e) { return DEFAULT_CHIP_ID; }
@@ -26205,8 +26959,14 @@ void main(void)
     if (id === 'proj-slots') { slotsOpen(); return; }
     if (id === 'proj-save') { exportProjectFile(); return; }
     if (id === 'proj-zip') { exportZip(); return; }
-    if (id === 'proj-keil') { confirmExportToolchain('keil'); return; }
-    if (id === 'proj-sdcc') { confirmExportToolchain('sdcc'); return; }
+    if (id === 'proj-keil') {
+      if (isArmProject()) { log('STM32 工程导出 MDK-ARM 包：.uvprojx + 启动文件 + 寄存器头 + main.c。', 'dim'); armBoardExport(); return; }
+      confirmExportToolchain('keil'); return;
+    }
+    if (id === 'proj-sdcc') {
+      if (isArmProject()) { log('STM32 工程导出 MDK-ARM 包：.uvprojx + 启动文件 + 寄存器头 + main.c。', 'dim'); armBoardExport(); return; }
+      confirmExportToolchain('sdcc'); return;
+    }
     if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
@@ -28343,6 +29103,7 @@ void main(void)
     updateFsUi();
     saveProject();
     build();
+    syncBoardChipView();
     log('已打开工程「' + project.name + '」，' + project.files.length
       + ' 个文件，' + project.groups.length + ' 个分组', 'ok');
     return true;
@@ -28617,6 +29378,9 @@ void main(void)
      然后新建空白工程或复制源码到新工程；旧工程留在快照里。 */
   var chipDlgResolve = null;
   function chipSubtitle(core) {
+    if (core.isa === 'thumb') {
+      return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 最小系统板';
+    }
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
     var speed = can1T ? '1T / 12T' : '12T';
     return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family
@@ -28648,7 +29412,8 @@ void main(void)
     list.forEach(function (core) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'chip-opt' + (core.id === current ? ' on' : '');
+      b.className = 'chip-opt' + (core.id === current ? ' on' : '')
+        + (core.isa === 'thumb' ? ' chip-opt-arm' : '');
       b.setAttribute('role', 'option');
       b.setAttribute('data-chip-id', core.id);
       b.setAttribute('aria-selected', core.id === current ? 'true' : 'false');
@@ -28660,17 +29425,17 @@ void main(void)
       b.appendChild(sub);
       menu.appendChild(b);
     });
-    /* ARM 预览入口：不加入 coreList，选中不会新建工程 */
+    /* 「试玩」入口：同一颗芯片不建工程，只在对话框里跑示例 */
     var arm = document.createElement('button');
     arm.type = 'button';
-    arm.className = 'chip-opt chip-opt-arm';
+    arm.className = 'chip-opt chip-opt-play';
     arm.setAttribute('role', 'option');
     arm.setAttribute('aria-selected', 'false');
     arm.setAttribute('data-arm-preview', '1');
     var armName = document.createElement('b');
-    armName.textContent = 'STM32F103C8T6';
+    armName.textContent = '试玩 STM32 板';
     var armSub = document.createElement('span');
-    armSub.textContent = 'Cortex-M3 · 72 MHz · 独立预览';
+    armSub.textContent = '不新建工程 · 载入示例或真实固件';
     arm.appendChild(armName);
     arm.appendChild(armSub);
     menu.appendChild(arm);
@@ -28969,14 +29734,18 @@ void main(void)
       prepareBlankBoard(target);
     }
     renderChipSelect();
-    if (hwReady && boardView === 'pin') {
+    if (!isArmChip(target) && hwReady && boardView === 'pin') {
       /* 空白新工程没有源码时 sendPinCode() 会返回，所以先单独把芯片号推给引脚板。 */
       postHw({ type: 'hw:chip', chipId: target.id });
       sendPinCode();
       postHw({ type: 'hw:reset' });
     }
+    syncBoardChipView();
     log('已切换到 ' + target.name + '：' + (mode === 'copy' ? '源码已复制到新工程' : '已新建空白工程')
       + '；原工程保存在「快照」里。', 'ok');
+    if (isArmChip(target)) {
+      log('STM32 在浏览器里不参与 c51 编译：开发板页换成最小系统板，可跑示例或载入编译好的 hex。', 'dim');
+    }
     showToast('已切换到 ' + target.name);
   }
   if ($('chip-select')) $('chip-select').onchange = function () {
@@ -29749,6 +30518,28 @@ void main(void)
     }
   });
 
+  /* STM32 新建工程的种子源码：一段能看懂的寄存器点灯骨架。
+     浏览器不编译它，用途是「有东西可编辑、可导出」，不是可运行的示例。 */
+  var ARM_BLANK_C = [
+    '/* STM32F103C8T6 · PC13 寄存器点灯骨架',
+    '   浏览器里没有 ARM 编译器：这里只负责编辑与导出。',
+    '   要跑起来就点「导出工程」，用 MDK-ARM 或 GCC 编出 hex，再回来点「载入固件」。 */',
+    '',
+    '#define RCC_APB2ENR (*(volatile unsigned *)0x40021018u)',
+    '#define GPIOC_CRH   (*(volatile unsigned *)0x40011004u)',
+    '#define GPIOC_ODR   (*(volatile unsigned *)0x4001100Cu)',
+    '',
+    'int main(void) {',
+    '  RCC_APB2ENR |= 1u << 4;                                  /* 开 GPIOC 时钟 */',
+    '  GPIOC_CRH = (GPIOC_CRH & ~(0xFu << 20)) | (0x2u << 20);   /* PC13 推挽输出 2 MHz */',
+    '  for (;;) {',
+    '    GPIOC_ODR ^= 1u << 13;',
+    '    for (volatile int i = 0; i < 200000; i++) { }',
+    '  }',
+    '}',
+    ''
+  ].join('\n');
+
   /* 回到只含一个空白 main.c 的浏览器内工程。
      先 flushSave，避免 300ms 的待写定时器把旧工程写进新工程。 */
   function openBlankProject(silent, chipId) {
@@ -29758,18 +30549,20 @@ void main(void)
     vm = null;
     hw = null;
     lastUnit = null;
+    var seedId = normalizeChipId(chipId || (project && project.chipId) || DEFAULT_CHIP_ID);
+    var seed = seedId === ARM_CHIP_ID ? ARM_BLANK_C : '';
     project = {
       name: '未命名工程',
-      chipId: normalizeChipId(chipId || (project && project.chipId) || DEFAULT_CHIP_ID),
+      chipId: seedId,
       boardId: '51lab',
-      files: [makeFileRecord('main.c', '')],
+      files: [makeFileRecord('main.c', seed)],
       folders: [], open: ['main.c'], active: 'main.c', fs: false
     };
     ensureGroups(project);
-    codeEl.value = '';
+    codeEl.value = seed;
     codeEl.scrollTop = 0;
     histMap = {};
-    histReset('main.c', '');
+    histReset('main.c', seed);
     breakpoints = {};
     rebuildBpKeys();
     lastStopKey = '';
@@ -29781,7 +30574,9 @@ void main(void)
     renderTree();
     clearBuild();
     setBuildSum('就绪', '');
-    buildLine('空白工程：写好 main.c 后点「编译」或「运行」。', 'dim');
+    buildLine(seedId === ARM_CHIP_ID
+      ? 'STM32 工程：浏览器里没有 ARM 编译器；写好 main.c 后点「导出工程」拿到 MDK-ARM 包，编译好的 hex 再「载入固件」。'
+      : '空白工程：写好 main.c 后点「编译」或「运行」。', 'dim');
     refreshGutter();
     paintCode();
     setStatus('stopped', '空白工程');
@@ -29794,6 +30589,18 @@ void main(void)
      否则空 main.c 会被编译成“没有 main 函数”，顶栏误标成“编译失败”。 */
   function prepareBlankBoard(chip) {
     updateNativeChipLabel();
+    if (isArmChip(chip)) {
+      /* Cortex-M3 不走 8051 的 hw/vm：板上换成最小系统板，代码等导出/载入固件时才跑 */
+      hw = null;
+      vm = null;
+      armBoardEnter(chip.id);
+      codeStale = true;
+      resetRenderCache();
+      forceRender = true;
+      renderDebug();
+      return;
+    }
+    armBoardLeave();
     hw = C51HW.createHardware();
     hw.bounce.on = bounceOn;
     vm = new C51.VM('void main(void) {}', hw, null, { chipId: chip.id });
@@ -32089,6 +32896,18 @@ void main(void)
       setBuildSum('1 Error(s)', 'err');
       return false;
     }
+    if (isArmChip(chip)) {
+      /* STM32 不能走 8051 解析器：给一句能照做的提示，而不是「编译失败」 */
+      buildLine('STM32 工程不在浏览器里编译。', 'dim');
+      buildLine('写好 main.c 后点「导出工程」拿到 MDK-ARM 包，在 Keil 或 GCC 里编出 .hex；', 'dim');
+      buildLine('回到开发板页点「载入固件」就能在这块虚拟板上跑起来。', 'dim');
+      setBuildSum('未编译（ARM）', '');
+      state = 'stopped';
+      setStatus('stopped', 'STM32 · 待导出');
+      updateButtons();
+      syncBoardChipView();
+      return false;
+    }
     buildLine('Build target \'' + chip.name + '\'  (仿真解释器，不是真正的 C51 编译器)', 'dim');
     var unit;
     try {
@@ -33383,26 +34202,26 @@ void main(void)
         updateButtons();
       }
     }
-    if (state === 'running' || forceRender) {
+    if (!isArmProject() && (state === 'running' || forceRender)) {
       render();
       forceRender = false;
     }
     /* 串口有新增输出就刷新监视器；FE 不产生输出，单独每帧刷一下（只在串口标签打开时碰 DOM） */
-    if (bottomTab === 'serial' && curPage === 'code') {
+    if (!isArmProject() && bottomTab === 'serial' && curPage === 'code') {
       updateSerialFe();
       if (vm && vm.serial.length !== lastSerialLen) renderSerial();
     }
     /* 运行中随虚拟时间重画；状态切换（停止/暂停/断点）也重画一次，
        底部「本次运行已结束」才会跟着更新 */
-    if (curPage === 'scope' && (!vm || vm.vtime !== lastScopeT || state !== lastScopeState)) {
+    if (!isArmProject() && curPage === 'scope' && (!vm || vm.vtime !== lastScopeT || state !== lastScopeState)) {
       lastScopeT = vm ? vm.vtime : -1;
       lastScopeState = state;
       drawScope();
     }
-    /* 板载器件的时间/滑块读数：只在开发板页每 250ms 刷一次 */
+    /* 板载器件的时间/滑块读数：只在开发板页每 250ms 刷一次；STM32 板上没有这些器件 */
     if (curPage === 'board' && ts - lastDevT > 250) {
       lastDevT = ts;
-      renderDevices();
+      if (!isArmProject()) renderDevices();
     }
     requestAnimationFrame(frame);
   }
@@ -33410,6 +34229,7 @@ void main(void)
   buildBoard();
   buildPorts();
   setPage('code');
+  syncBoardChipView();
   syncLineH();
   var hash = (typeof location !== 'undefined' && location.hash) || '';
   var hasSharedProject = /[#&]p=[A-Za-z0-9_-]+/.test(hash);
@@ -34073,6 +34893,310 @@ void main(void)
     var width = n === 16 ? 4 : 2;
     while (s.length < width) s = '0' + s;
     return s;
+  }
+
+  /* ==================== 主界面 STM32 板（正式芯片） ====================
+     和上面的「试玩」面板共用内核与示例包，但 DOM 是页面里这一块 #board-arm。
+     切芯只改显隐与会话，不碰当前工程的源码。 */
+
+  function armBoardEnsure() {
+    if (armBoard.built) return true;
+    if (!window.ArmBoard) return false;
+    var host = $('board-arm');
+    if (!host) return false;
+    window.ArmBoard.build(host, {});
+    armBoard.built = true;
+
+    var run = $('ba-run');
+    if (run) run.onclick = function () { armBoardSetRunning(!armBoard.running); };
+    var reset = $('ba-reset');
+    if (reset) reset.onclick = armBoardReset;
+    var exp = $('ba-export');
+    if (exp) exp.onclick = armBoardExport;
+    var load = $('ba-load');
+    var file = $('ba-fw-file');
+    if (load && file) {
+      load.onclick = function () { try { file.click(); } catch (e) {} };
+      file.onchange = function () {
+        var f = this.files && this.files[0];
+        if (f) armBoardLoadFirmware(f);
+        this.value = '';                 /* 允许连续选同一个文件 */
+      };
+    }
+    var clear = $('ba-fw-clear');
+    if (clear) clear.onclick = function () { armBoardClearFirmware(); };
+
+    var tabs = document.querySelectorAll('[data-ba-demo]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].onclick = function () {
+        armBoardLoadDemo(this.getAttribute('data-ba-demo'), false);
+      };
+    }
+
+    var key = $('ba-key');
+    if (key) {
+      var press = function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (armBoard.vm) armBoard.vm.setKey(true);
+        armBoardRender();
+      };
+      var release = function () {
+        if (armBoard.vm) armBoard.vm.setKey(false);
+        armBoardRender();
+      };
+      key.addEventListener('pointerdown', press);
+      key.addEventListener('pointerup', release);
+      key.addEventListener('pointerleave', release);
+      key.addEventListener('pointercancel', release);
+      key.addEventListener('keydown', function (e) {
+        if (e.key === ' ' || e.key === 'Enter') press(e);
+      });
+      key.addEventListener('keyup', release);
+    }
+    return true;
+  }
+
+  function armBoardShow(on) {
+    var legacy = $('board');
+    var arm = $('board-arm');
+    if (legacy) legacy.hidden = !!on;
+    if (arm) arm.hidden = !on;
+    var tip = $('board-tip');
+    if (tip) tip.hidden = !!on;
+    var reticle = $('reticle');
+    if (reticle) reticle.hidden = !!on;
+    var lbtn = document.querySelectorAll('[data-legacy-chip]');
+    for (var i = 0; i < lbtn.length; i++) lbtn[i].hidden = !!on;
+    var abtn = document.querySelectorAll('[data-arm-chip]');
+    for (var j = 0; j < abtn.length; j++) abtn[j].hidden = !on;
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('arm-chip', !!on);
+    }
+    var h2 = document.querySelector('#board-card .panel-h h2');
+    if (h2) h2.textContent = on ? '虚拟开发板 · STM32' : '虚拟开发板';
+    /* 引脚板是 8051 的 40 脚实验板，STM32 下没有对应页面：按钮置灰，别让人点出破图 */
+    var pinTab = document.querySelector('#board-view-tabs button[data-view="pin"]');
+    if (pinTab) {
+      pinTab.disabled = !!on;
+      pinTab.setAttribute('title', on ? 'STM32 没有 8051 引脚板；看板上排针' : '');
+    }
+    if (on && boardView === 'pin') setBoardView('native');
+  }
+
+  /* 切芯、载入存档、刷新页面后统一走这里：只按工程芯片决定给哪块板 */
+  function syncBoardChipView() {
+    if (isArmProject()) {
+      if (!armBoard.built || !armBoard.vm) armBoardEnter(ARM_CHIP_ID);
+      else armBoardShow(true);
+    } else {
+      armBoardLeave();
+    }
+  }
+
+  function armBoardEnter(chipId) {
+    armBoard.chipId = chipId || ARM_CHIP_ID;
+    if (!armBoardEnsure()) {
+      armBoardShow(true);
+      return;
+    }
+    if (!armBoard.vm) {
+      if (!window.STM32F103) return;
+      armBoard.vm = new window.STM32F103.STM32F103();
+    }
+    armBoardShow(true);
+    armBoardLoadDemo(armBoard.demo && armBoard.demo !== 'external' ? armBoard.demo : 'blink', true);
+    if (armBoard.fw) armBoardReloadFirmware();
+  }
+
+  function armBoardLeave() {
+    armBoard.running = false;
+    if (armBoard.raf) { cancelAnimationFrame(armBoard.raf); armBoard.raf = 0; }
+    armBoardShow(false);
+  }
+
+  function armBoardRender() {
+    if (!window.ArmBoard) return;
+    window.ArmBoard.render(armBoard.vm, { running: armBoard.running, hint: armBoard.hint, key: armBoard.vm && armBoard.vm.board.key });
+    window.ArmBoard.setRunning(armBoard.running);
+  }
+
+  function armBoardFrame() {
+    if (!armBoard.running) { armBoard.raf = 0; return; }
+    armBoard.raf = requestAnimationFrame(armBoardFrame);
+    var vm = armBoard.vm;
+    if (!vm) { armBoard.raf = 0; return; }
+    /* 与试玩面板同节奏：每帧推进 2 ms 虚拟时间 */
+    var target = vm.cycles + Math.round(vm.hclk() / 500);
+    var steps = 0;
+    while (vm.cycles < target && steps < 120000) {
+      var cost = vm.cpu.step();
+      if (!cost) break;
+      vm.advance(cost);
+      steps++;
+    }
+    if (vm.cpu.error) {
+      armBoard.running = false;
+      armBoard.raf = 0;
+      armBoardRender();
+      log('STM32 停机：' + vm.cpu.error.toString(), 'err');
+      return;
+    }
+    armBoardRender();
+  }
+
+  function armBoardSetRunning(on) {
+    armBoard.running = !!on;
+    if (armBoard.running && !armBoard.raf) armBoard.raf = requestAnimationFrame(armBoardFrame);
+    armBoardRender();
+  }
+
+  function armBoardLoadDemo(name, paused) {
+    if (!armBoard.vm || !window.STM32DEMO) return;
+    var pkg;
+    if (name === 'hello') {
+      pkg = window.STM32DEMO.buildHello();
+      armBoard.hint = '示例：USART1 · PA9/PA10，连续发送 13 个字节。';
+    } else if (name === 'systick') {
+      pkg = window.STM32DEMO.buildSystick();
+      armBoard.hint = '示例：SysTick 每 1 ms 中断一次，给 0x20000000 计数。';
+    } else if (name === 'pwm') {
+      pkg = window.STM32DEMO.buildPwm();
+      armBoard.hint = '示例：TIM2 1 kHz，PA1/PA2/PA3 输出 25% / 50% / 75%。';
+    } else if (name === 'exti') {
+      pkg = window.STM32DEMO.buildExti();
+      armBoard.hint = '示例：PA0 按键走 EXTI0，双沿触发，异常里翻转 PC13。';
+    } else if (name === 'adc') {
+      pkg = window.STM32DEMO.buildAdc();
+      armBoard.hint = '示例：PA4 模拟输入，ADC1 连续采样，过半量程点亮 PC13。';
+    } else if (name === 'spi') {
+      pkg = window.STM32DEMO.buildSpi();
+      armBoard.hint = '示例：SPI1 主机 · 模式 0 · 8 位，SCK = 562.5 kHz，收发 0xA5 / 0x5A。';
+    } else {
+      name = 'blink';
+      pkg = window.STM32DEMO.buildBlink();
+      armBoard.hint = '示例：GPIOC 时钟 + PC13 推挽输出，主循环翻转。';
+    }
+    armBoard.demo = name;
+    armBoard.fw = null;
+    if (window.ArmBoard) {
+      window.ArmBoard.setFirmware(null);
+      window.ArmBoard.setSelected('');
+    }
+    armBoard.vm.load(pkg.flash);
+    if (window.ArmBoard) window.ArmBoard.setDemo(name);
+    armBoardSetRunning(!paused);
+  }
+
+  function armBoardReset() {
+    if (armBoard.demo === 'external') { armBoardReloadFirmware(); return; }
+    armBoardLoadDemo(armBoard.demo || 'blink', true);
+  }
+
+  function armBoardReloadFirmware() {
+    var fw = window.STM32Firmware;
+    if (!armBoard.vm || !fw || !armBoard.fw) { armBoardLoadDemo('blink', true); return; }
+    try {
+      fw.loadInto(armBoard.vm, armBoard.fw.result);
+    } catch (e) {
+      log('重载 ' + armBoard.fw.name + ' 失败：' + (e && e.message ? e.message : e), 'err');
+      return;
+    }
+    if (window.ArmBoard) {
+      window.ArmBoard.setFirmware({
+        name: armBoard.fw.name,
+        bytes: armBoard.fw.result.bytes,
+        sp: armBoard.fw.result.sp,
+        entry: armBoard.fw.result.reset
+      });
+    }
+    armBoardSetRunning(false);
+    log('已复位到 ' + armBoard.fw.name + ' 的入口。', 'dim');
+  }
+
+  function armBoardClearFirmware() {
+    armBoard.fw = null;
+    if (window.ArmBoard) window.ArmBoard.setFirmware(null);
+    armBoardLoadDemo('blink', true);
+  }
+
+  /* 载入 .hex / .bin：与试玩面板同一套解析与校验，失败不拿半截镜像去跑 */
+  function armBoardLoadFirmware(file) {
+    var fw = window.STM32Firmware;
+    if (!armBoard.vm || !file) return;
+    if (!fw) { log('固件装载模块没有加载，请重新构建页面后再试。', 'err'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = null;
+      try {
+        res = fw.parse(file.name, new Uint8Array(reader.result));
+      } catch (e) {
+        log('载入 ' + file.name + ' 失败：' + (e && e.message ? e.message : e), 'err');
+        return;
+      }
+      if (!res.ok) {
+        log('载入 ' + file.name + ' 被拒绝：' + res.errors.slice(0, 3).join('；'), 'err');
+        return;
+      }
+      try {
+        fw.loadInto(armBoard.vm, res);
+      } catch (e2) {
+        log('写入 Flash 失败：' + (e2 && e2.message ? e2.message : e2), 'err');
+        return;
+      }
+      armBoard.demo = 'external';
+      armBoard.fw = { name: file.name, result: res };
+      armBoard.hint = '外部固件：' + file.name + '，入口 0x' + hexPad(res.reset, 8) + '。';
+      if (window.ArmBoard) {
+        window.ArmBoard.setFirmware({ name: file.name, bytes: res.bytes, sp: res.sp, entry: res.reset });
+        window.ArmBoard.setDemo('');
+      }
+      armBoardSetRunning(true);
+      log('已载入 ' + file.name + '：' + res.bytes + ' 字节，SP 0x' + hexPad(res.sp, 8)
+        + '，入口 0x' + hexPad(res.reset, 8) + '。', 'ok');
+    };
+    reader.onerror = function () {
+      log('读不了 ' + file.name + '。', 'err');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  /* 导出：优先按示例出包；示例不覆盖编辑器里改过的 main.c 时，把编辑器内容一起放进去 */
+  function armBoardExport() {
+    var builder = window.STM32ProjectExport;
+    if (!builder || typeof builder.build !== 'function') {
+      log('导出模块没有加载，请重新构建页面后再试。', 'err');
+      return;
+    }
+    if (armBoard.demo === 'external') {
+      log('外部固件没有源码可导出；先点一个示例，或直接复制当前的 main.c。', 'err');
+      return;
+    }
+    try {
+      var built = builder.build(armBoard.demo || 'blink');
+      var files = built.files.slice();
+      var edited = codeEl && codeEl.value ? codeEl.value : '';
+      if (edited) {
+        for (var i = 0; i < files.length; i++) {
+          if (files[i].name === 'main.c' || /(^|\/)main\.c$/.test(files[i].name)) {
+            files[i] = { name: files[i].name, content: edited };
+            break;
+          }
+        }
+      }
+      var blob = zipBlob(files);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = built.base + '.zip';
+      if (document.body) document.body.appendChild(a);
+      a.click();
+      if (document.body && a.parentNode) document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 5000);
+      log('已导出 ' + built.base + '.zip（' + files.length + ' 个文件'
+        + (edited ? '，main.c 用编辑器里的内容' : '') + '）。', 'ok');
+    } catch (e) {
+      log('导出失败：' + (e && e.message ? e.message : e), 'err');
+    }
   }
 
   function armFrame() {

@@ -1,0 +1,310 @@
+/* 主界面「开发板」页的 STM32 板级。
+   和切芯菜单里的只读预览是两套 DOM：那边在对话框里，这边嵌在页面 03 卡片里，
+   所以 id 一律用 ba- 前缀，样式也用 .ba-，不会和 .arm- 抢。
+
+   这一层只管画：拿到一颗已经跑过的 STM32F103 实例，把引脚、电平、串口、时钟
+   摊到板上；按钮动作（运行/复位/示例/载入固件）由 app.js 绑，避免这里反过来依赖 IDE。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ArmBoard = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* 与预览面板同一份排针：PA0~15、PB0~15、PC13~15，共 35 格 */
+  var PINS = (function () {
+    var list = [];
+    var i;
+    for (i = 0; i < 16; i++) list.push({ port: 'A', pin: i });
+    for (i = 0; i < 16; i++) list.push({ port: 'B', pin: i });
+    for (i = 13; i < 16; i++) list.push({ port: 'C', pin: i });
+    return list;
+  })();
+
+  var cells = null;
+  var host = null;
+  var selected = '';
+  var hooks = { onPick: null };
+
+  function $(id) { return typeof document === 'undefined' ? null : document.getElementById(id); }
+  function nameOf(port, pin) { return 'P' + port + pin; }
+
+  function fmt(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /* 引脚配置 → 中文读数，口径与 CRL/CRH 的 MODEy/CNFy 一致 */
+  function modeText(vm, port, pin) {
+    if (!vm.gpioClockOn(port)) return '时钟未使能';
+    var m = vm.pinMode(port, pin);
+    if (m.mode === 0) {
+      return m.cnf === 2 ? '上拉输入' : (m.cnf === 1 ? '下拉输入' : '浮空/模拟输入');
+    }
+    var speed = m.mode === 1 ? '10 MHz' : (m.mode === 2 ? '2 MHz' : '50 MHz');
+    var kind = m.cnf === 0 ? '推挽' : (m.cnf === 1 ? '开漏' : (m.cnf === 2 ? '复用推挽' : '复用开漏'));
+    return kind + '输出 · ' + speed;
+  }
+
+  function tim2Pins(vm) {
+    var map = {};
+    for (var i = 0; i < 4; i++) {
+      var info = vm.tim2Channel(i);
+      map[info.port + info.pin] = { ch: i, enabled: info.enabled, duty: info.duty };
+    }
+    return map;
+  }
+
+  function spiRoleOf(vm, port, pin) {
+    if (!vm.spiEnabled()) return '';
+    var p = vm.spiPins();
+    var roles = [['sck', 'SPI1_SCK'], ['miso', 'SPI1_MISO'], ['mosi', 'SPI1_MOSI']];
+    if (!(vm.spi.cr1 & 0x200)) roles.push(['nss', 'SPI1_NSS']);
+    for (var i = 0; i < roles.length; i++) {
+      var at = p[roles[i][0]];
+      if (at[0] === port && at[1] === pin) return roles[i][1];
+    }
+    return '';
+  }
+
+  function adcChannelOf(vm, port, pin) {
+    for (var ch = 0; ch < 10; ch++) {
+      var p = vm.adcChannelPin(ch);
+      if (p && p.port === port && p.pin === pin) return ch;
+    }
+    return -1;
+  }
+
+  function build(hostEl, options) {
+    host = hostEl;
+    hooks = options || hooks;
+    var pins = $('ba-pins');
+    if (!pins || pins.childElementCount) return;
+    cells = [];
+    for (var i = 0; i < PINS.length; i++) {
+      var p = PINS[i];
+      var key = p.port + p.pin;
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'ba-pin-cell';
+      cell.setAttribute('data-pin', key);
+      cell.title = nameOf(p.port, p.pin);
+      var pad = document.createElement('i');
+      pad.className = 'ba-pin-pad';
+      var label = document.createElement('span');
+      label.textContent = nameOf(p.port, p.pin);
+      var bar = document.createElement('em');
+      bar.className = 'ba-pin-bar';
+      cell.appendChild(pad);
+      cell.appendChild(label);
+      cell.appendChild(bar);
+      (function (k) {
+        cell.addEventListener('click', function () {
+          selected = k;
+          if (hooks.onPick) hooks.onPick(k);
+          renderPins();
+        });
+      })(key);
+      pins.appendChild(cell);
+      cells.push(cell);
+    }
+  }
+
+  function setSelected(key) { selected = key || ''; }
+
+  function renderPins() {
+    var vm = currentVm;
+    if (!vm || !cells) return;
+    var map = tim2Pins(vm);
+    var adc = vm.adcInfo();
+    var adcKey = adc.enabled && adc.port !== null ? adc.port + adc.pin : '';
+    var idr = {
+      A: vm.readGpio('A', 0x08),
+      B: vm.readGpio('B', 0x08),
+      C: vm.readGpio('C', 0x08)
+    };
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var key = cell.getAttribute('data-pin');
+      var port = key.charAt(0);
+      var pin = Number(key.slice(1));
+      var on = (idr[port] >> pin) & 1;
+      var clock = vm.gpioClockOn(port);
+      cell.classList.toggle('hi', !!on && clock);
+      cell.classList.toggle('off', !clock);
+      cell.classList.toggle('sel', selected === key);
+      var bar = cell.lastChild;
+      var pw = map[key];
+      var sampling = key === adcKey;
+      var spi = spiRoleOf(vm, port, pin);
+      cell.classList.toggle('ana', sampling);
+      cell.classList.toggle('spi', !!spi && !sampling);
+      bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
+      if (sampling) {
+        bar.style.width = (adc.mv / 33).toFixed(1) + '%';
+      } else {
+        bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+      }
+    }
+    pinDetail(vm);
+  }
+
+  function pinDetail(vm) {
+    var box = $('ba-detail');
+    if (!box) return;
+    if (!selected) {
+      box.textContent = '点引脚看配置与电平。';
+      return;
+    }
+    var port = selected.charAt(0);
+    var pin = Number(selected.slice(1));
+    var text = nameOf(port, pin) + ' · ' + modeText(vm, port, pin);
+    if (vm.gpioClockOn(port)) {
+      var md = vm.pinMode(port, pin);
+      if (!(md.mode === 0 && md.cnf === 0)) {
+        var idr = vm.readGpio(port, 0x08);
+        text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+      }
+    }
+    var pw = tim2Pins(vm)[port + pin];
+    if (pw && pw.enabled) {
+      text += pw.duty >= 0
+        ? ' · TIM2_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
+        : ' · TIM2_CH' + (pw.ch + 1) + ' 非 PWM';
+    }
+    var lines = vm.extiInfo();
+    for (var i = 0; i < lines.length; i++) {
+      var el = lines[i];
+      if (el.port === port && el.pin === pin) {
+        text += ' · EXTI' + el.line + ' ' + (el.rising && el.falling ? '双边沿' : (el.rising ? '上升沿' : '下降沿'))
+          + ' → IRQ ' + el.irq;
+      }
+    }
+    var adcInfo = vm.adcInfo();
+    var ch = adcChannelOf(vm, port, pin);
+    if (ch >= 0 && adcInfo.enabled && adcInfo.channel === ch) {
+      text += ' · ADC_IN' + ch + ' ' + (vm.analogGet(port, pin) / 1000).toFixed(3) + ' V';
+    }
+    var role = spiRoleOf(vm, port, pin);
+    if (role) text += ' · ' + role;
+    box.textContent = text;
+  }
+
+  var currentVm = null;
+
+  /* vm 为 null 表示「板还在，但还没载入固件」——只清读数，不隐藏板子 */
+  function render(vm, st) {
+    currentVm = vm;
+    st = st || {};
+    setText('ba-clk', '');
+    setText('ba-cycles', '');
+    setText('ba-time', '');
+    setText('ba-irq', '');
+    setText('ba-tx', '');
+    setText('ba-state', vm && vm.cpu.error ? '出错停机' : (st.running ? '运行中' : '已暂停'));
+    setText('ba-baud', '—');
+    setText('ba-led-state', '熄灭');
+    setText('ba-key-state', st.key ? '按下' : '未按下');
+    setText('ba-tree', 'HSI 8 MHz（复位默认）');
+    setText('ba-bus', 'APB1 8 MHz · APB2 8 MHz');
+
+    var led = $('ba-led');
+    if (led) led.classList.remove('on');
+    if (!vm) {
+      if (cells) {
+        for (var i = 0; i < cells.length; i++) {
+          cells[i].classList.remove('hi', 'ana', 'spi', 'sel');
+          cells[i].classList.add('off');
+          cells[i].lastChild.style.width = '0';
+        }
+      }
+      var empty = $('ba-detail');
+      if (empty) empty.textContent = '点引脚看配置与电平。';
+      return;
+    }
+
+    var sw = vm.rcc.cfgr & 3;
+    var tree = sw === 2 ? 'HSE 8 MHz → PLL ×9 → 72 MHz'
+      : (sw === 1 ? 'HSE 8 MHz（旁路 PLL）' : 'HSI 8 MHz（复位默认）');
+    setText('ba-tree', tree);
+    setText('ba-bus', 'APB1 ' + (vm.pclk1() / 1e6) + ' MHz · APB2 ' + (vm.pclk2() / 1e6) + ' MHz');
+
+    var mhz = vm.sysclk() / 1e6;
+    setText('ba-clk', (mhz % 1 ? mhz.toFixed(2) : mhz.toFixed(0)) + ' MHz');
+    setText('ba-cycles', fmt(vm.cycles));
+    setText('ba-time', (vm.cycles / vm.hclk() * 1000).toFixed(2) + ' ms');
+    setText('ba-irq', fmt(vm.interrupts || 0));
+    setText('ba-tx', fmt(vm.board.tx.length) + ' B');
+
+    if (led) led.classList.toggle('on', !!vm.board.led);
+    setText('ba-led-state', vm.board.led ? '点亮' : '熄灭');
+    setText('ba-key-state', vm.board.key ? '按下' : '未按下');
+
+    var baud = vm.usart1Baud();
+    setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
+
+    renderPins();
+    logTail(vm, st.hint);
+  }
+
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  /* 串口输出 + 内核告警；hint 是「当前这板在做什么」的一行说明 */
+  function logTail(vm, hint) {
+    var box = $('ba-log');
+    if (!box || !vm) return;
+    var text = vm.board.tx.map(function (x) {
+      return String.fromCharCode(x.byte);
+    }).join('');
+    if (text.length > 1200) text = text.slice(-1200);
+    var faults = vm.board.faults.length ? '\n\n[告警] ' + vm.board.faults.join('\n[告警] ') : '';
+    box.textContent = (hint || '') + (text ? '\n\n' + text : '') + faults;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setRunning(on) {
+    setText('ba-state', on ? '运行中' : '已暂停');
+    var btn = $('ba-run');
+    if (btn) btn.textContent = on ? '暂停' : '运行';
+  }
+
+  function setDemo(id) {
+    var btns = document.querySelectorAll('[data-ba-demo]');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-ba-demo') === id;
+      if (on) btns[i].classList.add('on'); else btns[i].classList.remove('on');
+    }
+  }
+
+  /* 外部固件条：只在载入了 hex/bin 时出现，显示文件名与入口信息 */
+  function setFirmware(info) {
+    var box = $('ba-fw');
+    if (!box) return;
+    if (!info) { box.hidden = true; return; }
+    box.hidden = false;
+    setText('ba-fw-name', info.name || '固件');
+    var meta = [];
+    if (info.bytes) meta.push(info.bytes + ' B');
+    if (info.sp) meta.push('SP 0x' + info.sp.toString(16).toUpperCase());
+    if (info.entry) meta.push('入口 0x' + info.entry.toString(16).toUpperCase());
+    setText('ba-fw-meta', meta.join(' · '));
+  }
+
+  function log(html) {
+    var box = $('ba-log');
+    if (box) box.textContent = html;
+  }
+
+  return {
+    PINS: PINS,
+    build: build,
+    render: render,
+    renderPins: renderPins,
+    setSelected: setSelected,
+    setRunning: setRunning,
+    setDemo: setDemo,
+    setFirmware: setFirmware,
+    log: log
+  };
+});

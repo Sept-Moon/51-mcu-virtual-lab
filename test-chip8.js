@@ -41,7 +41,7 @@ function runVm(code, ms, hw) {
 /* ---------- 1. 核表 ---------- */
 const core = C51.cores[CHIP];
 ok(!!core && core.name === 'STC8A8K64S4A12', '核表里有 STC8A8K64S4A12');
-ok(C51.coreList.length === 4 && C51.resolveCore(CHIP).id === CHIP, '注册表共四颗芯片，能按 id 解析');
+ok(C51.coreList.length === 5 && C51.resolveCore(CHIP).id === CHIP, '注册表共五颗芯片（四颗 8051 + STM32），能按 id 解析');
 ok(core.clockHz === 12000000 && near(core.usPerCycle, 1 / 12), '12 MHz、1T：一个时钟约 0.083µs');
 ok(core.ports.join(',') === 'P0,P1,P2,P3', '40 脚预览板只画 P0~P3');
 ok(['P4', 'P5', 'P6', 'P7'].every(p => core.sfrNames.indexOf(p) >= 0), 'P4~P7 在 SFR 表里可读写');

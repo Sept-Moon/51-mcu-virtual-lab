@@ -12,6 +12,7 @@ for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('STM32DEMO', 'stm32-demo.js'),
                 ('STM32EXPORT', 'stm32-export.js'),
                 ('STM32FIRMWARE', 'stm32-firmware.js'),
+                ('ARMB', 'arm-board.js'),
                 ('DIAG', 'diagnostics.js'), ('ENCODING', 'encoding.js'),
                 ('LESSONS', 'lessons.js'), ('DESKTOP_MENU', 'desktop-menu.js'),
                 ('TOOLCHAIN', 'toolchain-export.js'), ('APP', 'app.js')]:
