@@ -140,6 +140,7 @@
 - 校验不过就停在原地：状态条转红、日志写第一条原因，上一份镜像继续跑，不拿半截镜像顶上去
 - 指令集同步扩容（见 §4「指令覆盖」）：真实产物一上来就死在 20～29 步，根因是 `ADD Rd,SP,#imm8` 被当成 `ADR`、32 位数据处理的 `i` 位判据漏号、`thumbExpandImm` 展开规则整个错、`MOVW/MOVT` 的 `i` 位缺失、`UBFX/SBFX` 未实现、IT 块未执行；芯片侧则缺 `FLASH` 接口与 `RCC` 的 `PLLRDY` 就绪位（真实固件卡在等 PLL 锁定的循环里空转二十万步）
 - `docs/firmware/` 放 7 份真实产物（572～752 B），既当样本也当夹具；回归里遍历整个目录，加样本自动纳入
+- 截图：[stm32-firmware.png](screenshots/stm32-firmware.png)（载入 `blink.hex` 后的状态条与面板）、[stm32-firmware-uart.png](screenshots/stm32-firmware-uart.png)（载入 `uart.hex` 后 USART1 发出 13 B）
 
 ## 3. 里程碑与验收
 
