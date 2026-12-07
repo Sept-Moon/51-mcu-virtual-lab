@@ -59,7 +59,7 @@ async function chooseChip(page, chipId) {
     }));
     ok(dialog.open, 'STC8 切芯弹窗已打开');
     ok(/STC8A8K64S4A12/.test(dialog.title + dialog.body), '弹窗写明目标芯片是 STC8A8K64S4A12');
-    ok(/只读试用/.test(dialog.all), '弹窗保留只读试用入口');
+    ok(!/只读试用/.test(dialog.all), '弹窗不再有只读试用入口');
     const menuText = await page.$eval('#chip-menu .chip-opt[data-chip-id="stc8a8k64s4a12"]', el => el.textContent);
     ok(/STC8A8K64S4A12/.test(menuText) && /预览/.test(menuText), '芯片菜单标明预览：' + menuText);
 
@@ -588,9 +588,13 @@ async function chooseChip(page, chipId) {
     await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
     await sleep(300);
     await page.click('#bottom-tabs button[data-tab="serial"]');
-    await sleep(500);
-    const adcSer = await page.evaluate(() => document.getElementById('serial-out').textContent);
-    ok(/ADC:[0-9A-F]{4} IRQ:[0-9A-F]{4}/.test(adcSer), 'ADC 示例串口打出采样值与中断计数：'
+    let adcSer = '';
+    for (let i = 0; i < 40; i++) {
+      adcSer = await page.evaluate(() => document.getElementById('serial-out').textContent);
+      if (/[0-9A-F]{4} IRQ:[0-9A-F]{4}/.test(adcSer)) break;
+      await sleep(100);
+    }
+    ok(/[0-9A-F]{4} IRQ:[0-9A-F]{4}/.test(adcSer), 'ADC 示例串口打出采样值与中断计数（行首可能被滚动缓冲截断）：'
       + (adcSer.split('\n')[0] || '').trim());
 
     // 390 宽：串口条多了一个引脚标签，不能把页面撑出横向滚动

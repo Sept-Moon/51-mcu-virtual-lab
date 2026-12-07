@@ -49,7 +49,7 @@
 | --- | --- | --- |
 | ISA Core | 8051、ARM Cortex-M | 取指、译码、执行、基本时序 |
 | Chip Model | STC89C52RC、STC15F2K60S2、STC12C5A60S2、STC8A8K64S4A12、STM32F103C8T6 | 内存、SFR、定时器、向量、引脚复用 |
-| Board Profile | 51Lab 开发板、STM32F103 最小系统板 | 板上有哪些器件、逻辑引脚怎么接 |
+| Board Profile | 51Lab 开发板、STM32F103 完整开发板（28 项板载资源） | 板上有哪些器件、逻辑引脚怎么接 |
 | Peripheral Model | LCD1602、LCD12864、DS18B20、AT24C02、NRF24L01 | 器件行为，不关心主控型号 |
 
 关键约束：

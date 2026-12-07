@@ -4708,7 +4708,7 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
 /* 通用确认/输入框永远在最上层，避免被槽位、切芯弹窗压住 */
 #dlg { z-index: 360; }
 
-/* ==================== 开发板页：STM32 最小系统板 ====================
+/* ==================== 开发板页：STM32 完整开发板 ====================
    板级口径与 STM32 内核一致：左侧板卡按端口列 35 格排针，
    右侧放六格读数、示例、固件条与串口。板子铺在 .board-stage 里，自己滚动。 */
 #board[hidden],
@@ -4720,181 +4720,154 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   position: absolute;
   inset: 10px 12px 8px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  align-content: flex-start;
-  justify-content: center;
-  gap: 18px;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   overflow: auto;
   padding-bottom: 4px;
 }
-.ba-main { flex: 0 0 352px; min-width: 0; }
-.ba-card {
+.ba-main { width: 100%; max-width: 620px; min-width: 0; }
+/* 实物板：蓝色阻焊、丝印、焊盘全部画在 SVG 里，焊盘用 HTML 叠上去好点击 */
+.ba-card { display: block; }
+.ba-pcb {
   position: relative;
-  padding: 14px 13px 13px;
-  border: 1px solid var(--line);
+  width: 100%;
+  aspect-ratio: 760 / 680;
   border-radius: 10px;
-  background:
-    radial-gradient(circle at 20% 6%, rgba(63, 154, 214, .07), transparent 46%),
-    rgba(var(--fg-rgb), .02);
+  background: #0a2445;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .32);
 }
-.ba-hole {
+.ba-art {
   position: absolute;
-  width: 6px;
-  height: 6px;
-  border: 1px solid rgba(var(--fg-rgb), .18);
-  border-radius: 50%;
-  background: rgba(0, 0, 0, .28);
-}
-.ba-hole.h1 { left: 5px; top: 5px; }
-.ba-hole.h2 { right: 5px; top: 5px; }
-.ba-hole.h3 { left: 5px; bottom: 5px; }
-.ba-hole.h4 { right: 5px; bottom: 5px; }
-.ba-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.ba-top b { font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
-.ba-top span {
-  padding: 2px 5px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  letter-spacing: .1em;
-  color: var(--faint);
-  background: rgba(var(--fg-rgb), .03);
-}
-.ba-chip {
-  position: relative;
-  padding: 13px 8px 11px;
-  border: 1px solid rgba(var(--fg-rgb), .16);
-  border-radius: 4px;
-  text-align: center;
-  background: linear-gradient(180deg, rgba(var(--fg-rgb), .07), rgba(var(--fg-rgb), .035));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
-}
-.ba-chip-dot {
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(var(--fg-rgb), .3);
-}
-.ba-chip b { display: block; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
-.ba-chip span { display: block; margin-top: 3px; font-family: var(--mono); font-size: 8.5px; letter-spacing: .1em; color: var(--faint); }
-.ba-hdr { margin-top: 12px; }
-.ba-hdr > i {
+  inset: 0;
   display: block;
-  font-style: normal;
-  font-size: 9px;
-  letter-spacing: .04em;
-  color: var(--faint);
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
 }
-.ba-pins {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 6px;
-}
-.ba-pin-cell {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 20px;
-  padding: 0 0 2px 3px;
-  border: 1px solid rgba(var(--fg-rgb), .1);
-  border-radius: 4px;
-  background: rgba(var(--fg-rgb), .02);
-  color: var(--faint);
+.ba-pins { position: absolute; inset: 0; }
+.ba-pad-cell {
+  position: absolute;
+  width: 2.1%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font: inherit;
-  cursor: pointer;
-  overflow: hidden;
+  color: inherit;
 }
-.ba-pin-cell:hover { border-color: rgba(var(--fg-rgb), .22); }
-.ba-pin-cell:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-.ba-pin-pad {
-  flex: 0 0 auto;
-  width: 3px;
-  height: 10px;
-  border-radius: 1px;
-  background: rgba(var(--fg-rgb), .18);
-  transition: background .1s, box-shadow .1s;
+button.ba-pad-cell { cursor: pointer; }
+.ba-pad-cell.fixed { pointer-events: none; }
+.ba-pad {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #d8b25f;
+  border: 1px solid #a8772a;
 }
-.ba-pin-cell span { font-family: var(--mono); font-size: 8.5px; letter-spacing: .01em; color: var(--faint); }
-.ba-pin-cell.hi .ba-pin-pad { background: var(--accent); box-shadow: 0 0 5px rgba(63, 154, 214, .5); }
-.ba-pin-cell.hi span { color: var(--ink); }
-.ba-pin-cell.off { opacity: .55; }
-.ba-pin-cell.off span { color: rgba(var(--fg-rgb), .28); }
-.ba-pin-cell.sel { border-color: var(--accent); background: rgba(63, 154, 214, .1); }
-.ba-pin-cell.ana .ba-pin-pad { background: #d2a24a; box-shadow: 0 0 5px rgba(210, 162, 74, .45); }
-.ba-pin-cell.spi .ba-pin-pad { background: rgba(63, 154, 214, .62); box-shadow: 0 0 0 1px rgba(63, 154, 214, .62); }
+.ba-pad::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38%;
+  height: 38%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #171b20;
+}
+.ba-pad-cell span {
+  position: absolute;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  line-height: 1;
+  color: #e8f2ff;
+  opacity: .92;
+  pointer-events: none;
+}
+.ba-pad-cell.t span { left: 50%; top: 120%; transform: translateX(-50%); }
+.ba-pad-cell.b span { left: 50%; top: auto; bottom: 120%; transform: translateX(-50%); }
+.ba-pad-cell.s span { left: auto; right: 215%; top: 50%; transform: translateY(-50%); font-size: 6.8px; }
+.ba-pad-cell.e span { left: 128%; right: auto; top: 50%; transform: translateY(-50%); font-size: 6.8px; }
+.ba-pad-cell.w span { left: auto; right: 128%; top: 50%; transform: translateY(-50%); font-size: 6.8px; }
+.ba-pad-cell.x .ba-pad { display: none; }
+#ba-pins .ba-pad-cell.t:first-child .ba-pad { border-radius: 0; }
+.ba-pad-cell.hi .ba-pad { box-shadow: 0 0 0 2px #7cc4ff; }
+.ba-pad-cell.hi span { color: #fff; opacity: 1; }
+.ba-pad-cell.off .ba-pad { filter: saturate(.25) brightness(.72); }
+.ba-pad-cell.off span { opacity: .55; }
+.ba-pad-cell.sel .ba-pad { outline: 1.5px solid #a5d8ff; outline-offset: 1px; }
+.ba-pad-cell.ana .ba-pad { box-shadow: 0 0 0 2px #e9ba60; }
+.ba-pad-cell.spi .ba-pad { box-shadow: 0 0 0 2px #8fd0ff; }
 .ba-pin-bar {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
-  width: 0;
-  background: var(--accent);
-  opacity: .85;
-  transition: width .12s;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 0;
+  background: #6fc0ff;
+  pointer-events: none;
+  transition: height .12s;
 }
-.ba-pin-bar.adc { background: #d2a24a; }
+.ba-pin-bar.adc { background: #e9ba60; }
+.ba-led {
+  position: absolute;
+  left: 72.11%;
+  top: 36.76%;
+  width: 1.7%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #23405c;
+  border: 1px solid #7d858d;
+  transition: background .12s, box-shadow .12s;
+}
+.ba-led.on {
+  background: #8fd0ff;
+  border-color: #bfe4ff;
+  box-shadow: 0 0 8px 2px rgba(110, 190, 255, .9);
+}
+.ba-key {
+  position: absolute;
+  left: 41.58%;
+  top: 85.0%;
+  width: 3.4%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 4px solid #24292f;
+  border-radius: 50%;
+  background: #c9cfd5;
+  cursor: pointer;
+}
+.ba-key:active { background: #aeb5bc; }
+.ba-key:focus-visible { outline: 1px solid #a5d8ff; outline-offset: 2px; }
+.ba-caption { margin-top: 10px; }
 .ba-detail {
-  margin: 8px 0 0;
-  min-height: 28px;
+  margin: 0;
+  min-height: 27px;
   font-family: var(--mono);
   font-size: 9px;
   line-height: 1.5;
   color: var(--muted);
 }
-.ba-parts { margin-top: 8px; display: grid; gap: 6px; }
+.ba-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ba-part {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 7px;
-  border: 1px solid rgba(var(--fg-rgb), .09);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid rgba(var(--fg-rgb), .1);
   border-radius: 4px;
-  background: rgba(var(--fg-rgb), .02);
+  background: rgba(var(--fg-rgb), .025);
 }
-.ba-pin { font-family: var(--mono); font-size: 8.5px; letter-spacing: .08em; color: var(--faint); }
-.ba-part b { margin-left: auto; font-size: 9.5px; font-weight: 600; color: var(--muted); }
-.ba-led {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgba(var(--fg-rgb), .16);
-  transition: background .12s, box-shadow .12s;
-}
-.ba-led.on { background: #e0894a; box-shadow: 0 0 7px rgba(224, 137, 74, .75); }
-.ba-key {
-  padding: 2px 8px;
-  border: 1px solid rgba(var(--fg-rgb), .18);
-  border-radius: 3px;
-  background: rgba(var(--fg-rgb), .05);
-  color: var(--muted);
-  font: inherit;
-  font-size: 9.5px;
-  cursor: pointer;
-}
-.ba-key:hover { border-color: rgba(var(--fg-rgb), .3); color: var(--ink); }
-.ba-key:active { background: rgba(63, 154, 214, .18); }
-.ba-uart { font-family: var(--mono); font-size: 9px; color: var(--faint); }
-.ba-hint {
-  margin: 9px 0 0;
-  font-size: 9.5px;
-  line-height: 1.5;
-  color: var(--faint);
-}
+.ba-part i { font-style: normal; font-size: 8.5px; letter-spacing: .04em; color: var(--faint); }
+.ba-part b { font-family: var(--mono); font-size: 9.5px; font-weight: 600; color: var(--muted); }
 .ba-tree {
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 7px 8px;
   border: 1px solid rgba(var(--fg-rgb), .09);
   border-radius: 4px;
@@ -4904,10 +4877,10 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
 .ba-tree b { display: block; margin-top: 3px; font-family: var(--mono); font-size: 10px; font-weight: 600; color: var(--ink); }
 .ba-tree span { display: block; margin-top: 2px; font-family: var(--mono); font-size: 9px; color: var(--muted); }
 
-.ba-col { flex: 1 1 300px; max-width: 560px; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
+.ba-col { width: 100%; max-width: 620px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .ba-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 .ba-stats > div {
@@ -5008,8 +4981,13 @@ body.arm-chip #lesson-list .lesson-item { opacity: .5; }
 body.arm-chip #circuit-arm-note { display: block; }
 
 @media (max-width: 900px) {
-  #board-arm { flex-direction: column; inset: 8px 8px 6px; }
-  .ba-main { flex: 0 0 auto; width: 100%; max-width: 340px; }
+  #board-arm { inset: 8px 8px 6px; }
+  .ba-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .ba-pad-cell span { font-size: 6.2px; }
+  .ba-pad-cell.t span { top: 128%; }
+  .ba-pad-cell.b span { bottom: 128%; }
   .ba-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -5408,7 +5386,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button id="dev-toggle" class="ghost" type="button">收起</button>
         </div>
         <div class="panel-b dev-body">
-          <p id="board-arm-note" class="arm-note" hidden>这块 STM32 最小系统板只有芯片、排针、PC13 指示灯、PA0 按键和 USART1。数码管、矩阵键盘、LCD、DS1302 这些是 8051 实验板的板载器件，切回 8051 芯片才会出现。</p>
+          <p id="board-arm-note" class="arm-note" hidden>这块 STM32 开发板板载 8 位数码管、点阵屏、4×4 键盘、24C02、传感器座与三组 IO 排针，可点的只有 PA0–PA15、PB0–PB15、PC13–PC15、SWD 与电源脚。数码管、矩阵键盘、LCD、DS1302 的驱动模型属于 8051 实验板，切回 8051 芯片才有。</p>
           <div class="dev-group">
             <div class="dev-group-h">时钟与采集</div>
             <div class="dev-card">
@@ -5687,7 +5665,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </div>
       <span class="sp"></span>
     </div>
-    <p id="circuit-arm-note" class="arm-note arm-note-bar" hidden>电路实验台、面包板、画板模拟与器件库都是按 8051 的 40 脚引脚图搭的，只支持 8051 系列；STM32 请用「开发板」页的最小系统板。</p>
+    <p id="circuit-arm-note" class="arm-note arm-note-bar" hidden>电路实验台、面包板、画板模拟与器件库都是按 8051 的 40 脚引脚图搭的，只支持 8051 系列；STM32 请用「开发板」页的整块开发板。</p>
     <div class="hw-view" id="lab-hw-view">
       <iframe id="lab-frame" title="51 单片机电路实验台" loading="lazy"></iframe>
     </div>
@@ -5760,47 +5738,656 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <div id="board-arm" class="ba" hidden>
       <div class="ba-main">
         <section class="ba-card" aria-label="STM32 开发板">
-          <i class="ba-hole h1" aria-hidden="true"></i>
-          <i class="ba-hole h2" aria-hidden="true"></i>
-          <i class="ba-hole h3" aria-hidden="true"></i>
-          <i class="ba-hole h4" aria-hidden="true"></i>
-          <div class="ba-top">
-            <span>USB</span>
-            <b>最小系统板</b>
-            <span>3V3 / 5V</span>
-          </div>
-          <div class="ba-chip">
-            <i class="ba-chip-dot" aria-hidden="true"></i>
-            <b>STM32F103C8T6</b>
-            <span>LQFP48 · Cortex-M3</span>
-          </div>
-          <div class="ba-hdr">
-            <i>排针 · 按端口列出</i>
+          <div class="ba-pcb">
+            <svg class="ba-art" viewBox="0 0 760 680" role="img" aria-label="STM32F103C8T6 开发板 100×89 mm">
+                            <defs>
+                              <filter id="bsh" x="-12%" y="-12%" width="124%" height="126%">
+                                <feDropShadow dx="0" dy="1.1" stdDeviation="1.1" flood-color="#04101f" flood-opacity=".5"/>
+                              </filter>
+                            </defs>
+<!-- 板体：纯色阻焊 + 深色板边，无任何渐变 -->
+                            <rect x="2" y="2" width="756" height="676" rx="13" fill="#0a2445"/>
+                            <rect x="5" y="5" width="750" height="664" rx="11" fill="#1a4788"/>
+                            <rect x="5" y="669" width="750" height="6" fill="#0d2a4e"/>
+                            <rect x="5" y="675" width="750" height="3" fill="#071a33"/>
+                            <rect x="6" y="5" width="748" height="1.6" fill="#24579c"/>
+                            <rect x="9" y="9" width="742" height="656" rx="9" fill="none"
+                                  stroke="#7ba8db" stroke-opacity=".3" stroke-width="1.2"/>
+              
+                            <!-- 四个定位孔 -->
+                            <g fill="none" stroke="#cfd8e3" stroke-opacity=".8" stroke-width="1.6">
+                              <circle cx="26" cy="26" r="7"/><circle cx="734" cy="26" r="7"/>
+                              <circle cx="26" cy="654" r="7"/><circle cx="734" cy="654" r="7"/>
+                            </g>
+              
+                            <!-- 走线 / 过孔 -->
+                            <g fill="none" stroke="#9fc4ea" stroke-opacity=".15" stroke-width="1.2">
+                              <path d="M60 124 L60 182 L120 182"/>
+                              <path d="M230 212 L230 242 L292 242"/>
+                              <path d="M470 212 L470 242 L432 242"/>
+                              <path d="M520 470 L520 518"/>
+                              <path d="M660 212 L660 228"/>
+                              <path d="M300 474 L300 518"/>
+                                            <path d="M660 640 L660 664"/>
+                              <path d="M575 340 L575 356"/>
+                              <path d="M598 309 L620 309 L620 250"/>
+                            </g>
+                            <g fill="#c9a45a" fill-opacity=".5">
+                              <circle cx="60" cy="124" r="1.6"/><circle cx="120" cy="182" r="1.6"/>
+                              <circle cx="230" cy="212" r="1.6"/><circle cx="470" cy="212" r="1.6"/>
+                              <circle cx="520" cy="518" r="1.6"/><circle cx="300" cy="518" r="1.6"/>
+                              <circle cx="660" cy="228" r="1.6"/><circle cx="120" cy="398" r="1.6"/>
+                              <circle cx="660" cy="664" r="1.6"/><circle cx="620" cy="250" r="1.6"/>
+                            </g>
+              
+                            <!-- 8 位数码管（两块四位，段形与 C51 板同一套） -->
+                              <g filter="url(#bsh)">
+                                <rect x="35" y="21" width="370" height="102" rx="6" fill="none" stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <rect x="40" y="26" width="360" height="92" rx="3" fill="#3a3b33" stroke="#1c1d18"/>
+                                <rect x="45" y="31" width="350" height="82" rx="2" fill="#26271f"/>
+                                <g fill="#07090c">
+                                  <circle cx="47" cy="33" r="2.2"/><circle cx="393" cy="33" r="2.2"/>
+                                  <circle cx="47" cy="111" r="2.2"/><circle cx="393" cy="111" r="2.2"/>
+                                </g>
+                                <g transform="translate(43,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(86,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(129,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(172,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(225,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(268,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(311,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <g transform="translate(354,0)">
+                                  <g fill="#5c6057">
+                                    <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+                                    <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+                                    <polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+                                    <polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+                                    <polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+                                    <polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+                                    <polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+                                  </g>
+                                  <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+                                </g>
+                                <text x="64" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">1</text>
+                                <text x="107" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">2</text>
+                                <text x="150" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">3</text>
+                                <text x="193" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">4</text>
+                                <text x="246" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">5</text>
+                                <text x="289" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">6</text>
+                                <text x="332" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">7</text>
+                                <text x="375" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">8</text>
+                                <text x="220" y="133" text-anchor="middle" font-size="5.6" fill="#e8f2ff"
+                                      fill-opacity=".75" font-family="monospace">8-DIGIT</text>
+                              </g>
+
+                              <!-- 数码管驱动：SOP-16，引脚在两侧 -->
+                            <g fill="#d8b25f">
+                              <rect x="50" y="160" width="5" height="7"/><rect x="61" y="160" width="5" height="7"/>
+                              <rect x="72" y="160" width="5" height="7"/><rect x="83" y="160" width="5" height="7"/>
+                              <rect x="94" y="160" width="5" height="7"/><rect x="105" y="160" width="5" height="7"/>
+                              <rect x="50" y="203" width="5" height="7"/><rect x="61" y="203" width="5" height="7"/>
+                              <rect x="72" y="203" width="5" height="7"/><rect x="83" y="203" width="5" height="7"/>
+                              <rect x="94" y="203" width="5" height="7"/><rect x="105" y="203" width="5" height="7"/>
+                              <rect x="132" y="160" width="5" height="7"/><rect x="143" y="160" width="5" height="7"/>
+                              <rect x="154" y="160" width="5" height="7"/><rect x="165" y="160" width="5" height="7"/>
+                              <rect x="176" y="160" width="5" height="7"/><rect x="187" y="160" width="5" height="7"/>
+                              <rect x="132" y="203" width="5" height="7"/><rect x="143" y="203" width="5" height="7"/>
+                              <rect x="154" y="203" width="5" height="7"/><rect x="165" y="203" width="5" height="7"/>
+                              <rect x="176" y="203" width="5" height="7"/><rect x="187" y="203" width="5" height="7"/>
+                            </g>
+                            <g>
+                              <rect x="46" y="166" width="64" height="38" rx="1.5" fill="#1a1f24" stroke="#333a42" stroke-width=".8"/>
+                              <rect x="48" y="167" width="60" height="1.4" fill="#2b323a"/>
+                              <circle cx="51" cy="171" r="1.6" fill="#68727e"/>
+                              <text x="79" y="189" text-anchor="middle" font-size="5.6" fill="#98a3ae" font-family="monospace">74HC138</text>
+                              <rect x="128" y="166" width="64" height="38" rx="1.5" fill="#1a1f24" stroke="#333a42" stroke-width=".8"/>
+                              <rect x="130" y="167" width="60" height="1.4" fill="#2b323a"/>
+                              <circle cx="133" cy="171" r="1.6" fill="#68727e"/>
+                              <text x="161" y="189" text-anchor="middle" font-size="5.6" fill="#98a3ae" font-family="monospace">74HC595</text>
+                              <g font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">
+                                <text x="78" y="155" text-anchor="middle">U4</text>
+                                <text x="160" y="155" text-anchor="middle">U5</text>
+                              </g>
+                            </g>
+              
+                            <!-- SWD 下载口 -->
+                              <g filter="url(#bsh)">
+                                <rect x="451" y="30" width="49" height="126" rx="2" fill="#14171b"/>
+                              </g>
+                              <circle cx="467" cy="48" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="48" r="3" fill="#171b20"/>
+                              <text x="483" y="50" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">3V3</text>
+                              <circle cx="467" cy="80" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="80" r="3" fill="#171b20"/>
+                              <text x="483" y="82" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">DIO</text>
+                              <circle cx="467" cy="112" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="112" r="3" fill="#171b20"/>
+                              <text x="483" y="114" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">CLK</text>
+                              <circle cx="467" cy="144" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="144" r="3" fill="#171b20"/>
+                              <text x="483" y="146" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">GND</text>
+                              <text x="467" y="24" text-anchor="middle" font-size="5.6" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">SWD</text>
+              
+                            <!-- 8x8 点阵屏（配色与 C51 板同一套） -->
+<g filter="url(#bsh)">
+                                <rect x="546" y="21" width="178" height="178" rx="5" fill="none" stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <rect x="551" y="26" width="168" height="168" rx="2" fill="#171a1f" stroke="#08090c"/>
+                                <g fill="#07090c">
+                                  <circle cx="559" cy="33" r="2.4"/><circle cx="711" cy="33" r="2.4"/>
+                                  <circle cx="559" cy="187" r="2.4"/><circle cx="711" cy="187" r="2.4"/>
+                                </g>
+                                <g fill="#282d34">
+                              <circle cx="569" cy="46" r="6"/><circle cx="587" cy="46" r="6"/><circle cx="605" cy="46" r="6"/><circle cx="623" cy="46" r="6"/><circle cx="641" cy="46" r="6"/><circle cx="659" cy="46" r="6"/><circle cx="677" cy="46" r="6"/><circle cx="695" cy="46" r="6"/>
+                                  <circle cx="569" cy="64" r="6"/><circle cx="587" cy="64" r="6"/><circle cx="605" cy="64" r="6"/><circle cx="623" cy="64" r="6"/><circle cx="641" cy="64" r="6"/><circle cx="659" cy="64" r="6"/><circle cx="677" cy="64" r="6"/><circle cx="695" cy="64" r="6"/>
+                                  <circle cx="569" cy="82" r="6"/><circle cx="587" cy="82" r="6"/><circle cx="605" cy="82" r="6"/><circle cx="623" cy="82" r="6"/><circle cx="641" cy="82" r="6"/><circle cx="659" cy="82" r="6"/><circle cx="677" cy="82" r="6"/><circle cx="695" cy="82" r="6"/>
+                                  <circle cx="569" cy="100" r="6"/><circle cx="587" cy="100" r="6"/><circle cx="605" cy="100" r="6"/><circle cx="623" cy="100" r="6"/><circle cx="641" cy="100" r="6"/><circle cx="659" cy="100" r="6"/><circle cx="677" cy="100" r="6"/><circle cx="695" cy="100" r="6"/>
+                                  <circle cx="569" cy="118" r="6"/><circle cx="587" cy="118" r="6"/><circle cx="605" cy="118" r="6"/><circle cx="623" cy="118" r="6"/><circle cx="641" cy="118" r="6"/><circle cx="659" cy="118" r="6"/><circle cx="677" cy="118" r="6"/><circle cx="695" cy="118" r="6"/>
+                                  <circle cx="569" cy="136" r="6"/><circle cx="587" cy="136" r="6"/><circle cx="605" cy="136" r="6"/><circle cx="623" cy="136" r="6"/><circle cx="641" cy="136" r="6"/><circle cx="659" cy="136" r="6"/><circle cx="677" cy="136" r="6"/><circle cx="695" cy="136" r="6"/>
+                                  <circle cx="569" cy="154" r="6"/><circle cx="587" cy="154" r="6"/><circle cx="605" cy="154" r="6"/><circle cx="623" cy="154" r="6"/><circle cx="641" cy="154" r="6"/><circle cx="659" cy="154" r="6"/><circle cx="677" cy="154" r="6"/><circle cx="695" cy="154" r="6"/>
+                                  <circle cx="569" cy="172" r="6"/><circle cx="587" cy="172" r="6"/><circle cx="605" cy="172" r="6"/><circle cx="623" cy="172" r="6"/><circle cx="641" cy="172" r="6"/><circle cx="659" cy="172" r="6"/><circle cx="677" cy="172" r="6"/><circle cx="695" cy="172" r="6"/>
+                                </g>
+                                <text x="635" y="211" text-anchor="middle" font-size="5.6" fill="#e8f2ff"
+                                      fill-opacity=".75" font-family="monospace">8x8 MATRIX</text>
+                              </g>
+
+              
+                            <!-- 排针首脚丝印 -->
+                            <g fill="#e8f2ff" fill-opacity=".55">
+                              <rect x="68.5" y="226.5" width="4" height="4"/>
+                              <rect x="682.5" y="226.5" width="4" height="4"/>
+                              <rect x="501.5" y="246.5" width="4" height="4"/>
+                            </g>
+
+                            <!-- 排针底座：左 PA / 右 PB / 中 PC 与电源 -->
+                            <rect x="74" y="218" width="23" height="446" rx="2" fill="#20252c" stroke="#0d1014" stroke-width=".8" filter="url(#bsh)"/>
+                            <rect x="688" y="218" width="23" height="446" rx="2" fill="#20252c" stroke="#0d1014" stroke-width=".8" filter="url(#bsh)"/>
+                            <rect x="508" y="238" width="23" height="220" rx="2" fill="#20252c" stroke="#0d1014" stroke-width=".8" filter="url(#bsh)"/>
+              
+                            <!-- Micro-USB -->
+                            <g filter="url(#bsh)">
+                              <path d="M126 248 L134 240 L172 240 L180 248 L180 288 L126 288 Z"
+                                    fill="#cfd5da" stroke="#7d858d" stroke-width="1"/>
+                              <rect x="130" y="253" width="46" height="22" rx="1.5" fill="#23272d"/>
+                              <rect x="134" y="257" width="38" height="13" rx="1" fill="#3d434b"/>
+                              <rect x="126" y="288" width="8" height="7" rx="1" fill="#aeb5bc"/>
+                              <rect x="172" y="288" width="8" height="7" rx="1" fill="#aeb5bc"/>
+                              <text x="153" y="306" text-anchor="middle" font-size="5" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">USB</text>
+                            </g>
+              
+                            <!-- USB 转串口 -->
+                            <g filter="url(#bsh)">
+                              <g fill="#d8b25f">
+                                <rect x="198" y="238" width="6" height="6"/><rect x="212" y="238" width="6" height="6"/>
+                                <rect x="226" y="238" width="6" height="6"/><rect x="240" y="238" width="6" height="6"/>
+                                <rect x="198" y="286" width="6" height="6"/><rect x="212" y="286" width="6" height="6"/>
+                                <rect x="226" y="286" width="6" height="6"/><rect x="240" y="286" width="6" height="6"/>
+                              </g>
+                              <rect x="192" y="244" width="62" height="42" rx="1.5" fill="#1a1f24" stroke="#333a42" stroke-width=".8"/>
+                              <rect x="194" y="245" width="58" height="1.4" fill="#2b323a"/>
+                              <circle cx="197" cy="249" r="1.8" fill="#68727e"/>
+                              <text x="223" y="269" text-anchor="middle" font-size="6" fill="#98a3ae" font-family="monospace">CH340</text>
+                              <text x="196" y="300" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U2</text>
+                            </g>
+              
+                            <!-- 3.3 V 稳压 -->
+                            <g>
+                              <rect x="192" y="316" width="34" height="44" rx="1.5" fill="#1b1f24" stroke="#333a42" stroke-width="1"/>
+                              <rect x="200" y="310" width="18" height="8" fill="#d8b25f"/>
+                              <rect x="196" y="358" width="6" height="8" fill="#d8b25f"/>
+                              <rect x="206" y="358" width="6" height="8" fill="#d8b25f"/>
+                              <rect x="216" y="358" width="6" height="8" fill="#d8b25f"/>
+                              <text x="209" y="342" text-anchor="middle" font-size="6" fill="#98a3ae" font-family="monospace">3.3</text>
+                              <text x="232" y="341" font-size="4.2" fill="#e8f2ff" fill-opacity=".6" font-family="monospace">AMS1117</text>
+                              <text x="196" y="376" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U3</text>
+                            </g>
+              
+                            <!-- 电源开关 -->
+                            <g>
+                              <rect x="128" y="372" width="42" height="26" rx="2" fill="#2d6db5" stroke="#1b4a7d" stroke-width="1"/>
+                              <rect x="134" y="376" width="12" height="18" rx="1.5" fill="#e8eef4"/>
+                              <text x="149" y="414" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">PWR</text>
+                            </g>
+              
+                            <!-- 蜂鸣器 -->
+                            <g filter="url(#bsh)">
+                              <circle cx="175" cy="470" r="30" fill="#20242a" stroke="#0d1014" stroke-width="1"/>
+                              <circle cx="175" cy="470" r="23" fill="#2b3037"/>
+                              <circle cx="175" cy="470" r="16" fill="#333941" stroke="#454d57" stroke-width=".8"/>
+                              <circle cx="175" cy="470" r="4" fill="#0d1014"/>
+                              <text x="175" y="514" text-anchor="middle" font-size="4.6" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">BUZZER</text>
+                            </g>
+              
+                            <!-- RTC 纽扣电池 -->
+                            <g filter="url(#bsh)">
+                              <circle cx="175" cy="572" r="30" fill="#c8ced5" stroke="#8b959e" stroke-width="1.2"/>
+                              <circle cx="175" cy="572" r="24" fill="#aab3bb"/>
+                              <text x="175" y="576" text-anchor="middle" font-size="10" fill="#4a5057" font-family="monospace">+</text>
+                                                            <text x="216" y="598" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">BT1</text>
+                            </g>
+              
+                            <!-- 主控 LQFP48 -->
+                            <g filter="url(#bsh)">
+                              <line x1="326" y1="320" x2="326" y2="382" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
+                              <line x1="428" y1="320" x2="428" y2="382" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
+                              <line x1="344" y1="300" x2="410" y2="300" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
+                              <line x1="344" y1="402" x2="410" y2="402" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
+                              <rect x="332" y="306" width="90" height="90" rx="2.5" fill="#1a1f24" stroke="#05070a" stroke-width="1"/>
+                              <rect x="334" y="307" width="86" height="1.8" fill="#2b323a"/>
+                              <circle cx="341" cy="315" r="2.4" fill="#68727e"/>
+                                <g fill="none" stroke="#dfe9ff" stroke-opacity=".22" stroke-width="1">
+                                  <path d="M330 296h14M330 296v14"/><path d="M424 296h-14M424 296v14"/>
+                                  <path d="M330 406h14M330 406v-14"/><path d="M424 406h-14M424 406v-14"/>
+                                </g>
+                              <text x="377" y="346" text-anchor="middle" font-size="7.6" fill="#cfd8e3"
+                                    font-family="monospace">STM32F103C8T6</text>
+                              <text x="377" y="358" text-anchor="middle" font-size="4.6" fill="#8d99a7"
+                                    font-family="monospace">LQFP48</text>
+                              <text x="330" y="419" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U1</text>
+                            </g>
+              
+                            <!-- 8 MHz 晶振 -->
+                            <g filter="url(#bsh)">
+                              <rect x="436" y="320" width="28" height="70" rx="14" fill="#c9cfd5" stroke="#7d858d" stroke-width="1"/>
+                              <rect x="441" y="326" width="18" height="58" rx="9" fill="#dfe4e9"/>
+                              <text x="450" y="406" text-anchor="middle" font-size="4.6" fill="#e8f2ff"
+                                    fill-opacity=".75" font-family="monospace">8 MHz</text>
+                              <text x="436" y="316" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">Y1</text>
+                            </g>
+              
+                            <!-- 32.768 kHz 预留 -->
+                            <g>
+                              <rect x="318" y="430" width="34" height="14" rx="6" fill="#c9cfd5" stroke="#7d858d" stroke-width="1"/>
+                              <text x="335" y="458" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                    fill-opacity=".7" font-family="monospace">32.768</text>
+                              <text x="318" y="426" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">Y2</text>
+                            </g>
+              
+                            <!-- BOOT0 / BOOT1 -->
+                            <g>
+                              <rect x="268" y="244" width="28" height="76" rx="2" fill="#e6a91c" stroke="#a87a10" stroke-width=".8"/>
+                              <rect x="270" y="248" width="24" height="24" rx="1" fill="#1b1e22"/>
+                              <rect x="273" y="252" width="18" height="5" fill="#4a5057"/>
+                              <text x="264" y="240" text-anchor="end" font-size="4.6" fill="#e8f2ff"
+                                    fill-opacity=".85" font-family="monospace">BOOT0</text>
+                              <rect x="268" y="326" width="28" height="48" rx="2" fill="#e6a91c" stroke="#a87a10" stroke-width=".8"/>
+                              <text x="264" y="356" text-anchor="end" font-size="4.6" fill="#e8f2ff"
+                                    fill-opacity=".85" font-family="monospace">BOOT1</text>
+                            </g>
+              
+                            <!-- 复位键 -->
+                            <g>
+                              <rect x="232" y="428" width="48" height="48" rx="3" fill="#24292f" stroke="#3d454e" stroke-width="1"/>
+                              <circle cx="256" cy="452" r="14" fill="#c9cfd5" stroke="#7d858d" stroke-width="1"/>
+                              <circle cx="256" cy="452" r="7" fill="#aeb5bc"/>
+                              <text x="256" y="490" text-anchor="middle" font-size="4.6" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">RESET</text>
+                            </g>
+              
+                            <!-- 8 个 LED（造型与 C51 板同一套） -->
+                              <g filter="url(#bsh)">
+                                <rect x="311" y="459" width="150" height="34" rx="2" fill="none"
+                                      stroke="#7ba8db" stroke-opacity=".26" stroke-width="1"/>
+                                <g>
+                                  <circle cx="322" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="322" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="322" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D1</text>
+                                </g>
+                                <g>
+                                  <circle cx="340" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="340" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="340" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D2</text>
+                                </g>
+                                <g>
+                                  <circle cx="358" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="358" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="358" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D3</text>
+                                </g>
+                                <g>
+                                  <circle cx="376" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="376" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="376" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D4</text>
+                                </g>
+                                <g>
+                                  <circle cx="394" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="394" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="394" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D5</text>
+                                </g>
+                                <g>
+                                  <circle cx="412" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="412" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="412" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D6</text>
+                                </g>
+                                <g>
+                                  <circle cx="430" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="430" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="430" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D7</text>
+                                </g>
+                                <g>
+                                  <circle cx="448" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
+                                  <circle cx="448" cy="470" r="5" fill="#7d3a30"/>
+                                  <text x="448" y="489" text-anchor="middle" font-size="4.2" fill="#dbe8f7" font-family="monospace">D8</text>
+                                </g>
+                              </g>
+
+                              <!-- 电位器 -->
+                            <g>
+                              <rect x="460" y="474" width="38" height="38" rx="2" fill="#2d6db5" stroke="#1b4a7d" stroke-width="1"/>
+                              <circle cx="479" cy="493" r="12" fill="#e8eef4"/>
+                              <circle cx="479" cy="493" r="3" fill="#aeb5bc"/>
+                              <rect x="478" y="482" width="2" height="6" fill="#7d858d"/>
+                              <text x="479" y="526" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">ADC</text>
+                            </g>
+              
+                            <!-- 24C02 EEPROM -->
+                            <g filter="url(#bsh)">
+                              <g fill="#d8b25f">
+                                <rect x="556" y="290" width="6" height="6"/><rect x="568" y="290" width="6" height="6"/>
+                                <rect x="580" y="290" width="6" height="6"/><rect x="592" y="290" width="6" height="6"/>
+                                <rect x="556" y="322" width="6" height="6"/><rect x="568" y="322" width="6" height="6"/>
+                                <rect x="580" y="322" width="6" height="6"/><rect x="592" y="322" width="6" height="6"/>
+                              </g>
+                              <rect x="552" y="296" width="50" height="26" rx="1.5" fill="#1a1f24" stroke="#333a42" stroke-width=".8"/>
+                              <rect x="554" y="297" width="46" height="1.2" fill="#2b323a"/>
+                              <circle cx="557" cy="301" r="1.6" fill="#68727e"/>
+                              <text x="577" y="311" text-anchor="middle" font-size="5" fill="#98a3ae" font-family="monospace">24C02</text>
+                              <text x="568" y="338" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U6</text>
+                            </g>
+              
+                            <!-- WIFI 模块接口 -->
+                            <g>
+                              <rect x="552" y="368" width="60" height="26" rx="2" fill="#14171b"/>
+                              <g fill="#c9a45a">
+                                <rect x="558" y="374" width="9" height="14" rx="1.5"/><rect x="572" y="374" width="9" height="14" rx="1.5"/>
+                                <rect x="586" y="374" width="9" height="14" rx="1.5"/><rect x="600" y="374" width="9" height="14" rx="1.5"/>
+                              </g>
+                              <text x="582" y="404" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">WIFI</text>
+                              <text x="616" y="384" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">J1</text>
+                            </g>
+              
+                            <!-- PC13 指示灯 -->
+                            <g>
+                              <circle cx="548" cy="250" r="5.6" fill="none" stroke="#cfd8e3" stroke-opacity=".45" stroke-width="1"/>
+                              <text x="548" y="236" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">LED</text>
+                            </g>
+              
+                            <!-- 4x4 矩阵按键（造型与 C51 板同一套） -->
+                              <g>
+                                <rect x="507" y="464" width="166" height="182" rx="3" fill="none"
+                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <g>
+                                  <rect x="511" y="471" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="514" y="474" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="526" cy="486" r="2.8" fill="#b5573a"/>
+                                  <text x="526" y="510" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">1</text>
+                                </g>
+                                <g>
+                                  <rect x="553" y="471" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="556" y="474" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="568" cy="486" r="2.8" fill="#b5573a"/>
+                                  <text x="568" y="510" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">2</text>
+                                </g>
+                                <g>
+                                  <rect x="595" y="471" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="598" y="474" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="610" cy="486" r="2.8" fill="#b5573a"/>
+                                  <text x="610" y="510" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">3</text>
+                                </g>
+                                <g>
+                                  <rect x="637" y="471" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="640" y="474" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="652" cy="486" r="2.8" fill="#b5573a"/>
+                                  <text x="652" y="510" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">4</text>
+                                </g>
+                                <g>
+                                  <rect x="511" y="513" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="514" y="516" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="526" cy="528" r="2.8" fill="#b5573a"/>
+                                  <text x="526" y="552" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">5</text>
+                                </g>
+                                <g>
+                                  <rect x="553" y="513" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="556" y="516" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="568" cy="528" r="2.8" fill="#b5573a"/>
+                                  <text x="568" y="552" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">6</text>
+                                </g>
+                                <g>
+                                  <rect x="595" y="513" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="598" y="516" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="610" cy="528" r="2.8" fill="#b5573a"/>
+                                  <text x="610" y="552" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">7</text>
+                                </g>
+                                <g>
+                                  <rect x="637" y="513" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="640" y="516" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="652" cy="528" r="2.8" fill="#b5573a"/>
+                                  <text x="652" y="552" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">8</text>
+                                </g>
+                                <g>
+                                  <rect x="511" y="555" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="514" y="558" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="526" cy="570" r="2.8" fill="#b5573a"/>
+                                  <text x="526" y="594" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">9</text>
+                                </g>
+                                <g>
+                                  <rect x="553" y="555" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="556" y="558" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="568" cy="570" r="2.8" fill="#b5573a"/>
+                                  <text x="568" y="594" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">10</text>
+                                </g>
+                                <g>
+                                  <rect x="595" y="555" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="598" y="558" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="610" cy="570" r="2.8" fill="#b5573a"/>
+                                  <text x="610" y="594" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">11</text>
+                                </g>
+                                <g>
+                                  <rect x="637" y="555" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="640" y="558" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="652" cy="570" r="2.8" fill="#b5573a"/>
+                                  <text x="652" y="594" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">12</text>
+                                </g>
+                                <g>
+                                  <rect x="511" y="597" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="514" y="600" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="526" cy="612" r="2.8" fill="#b5573a"/>
+                                  <text x="526" y="636" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">13</text>
+                                </g>
+                                <g>
+                                  <rect x="553" y="597" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="556" y="600" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="568" cy="612" r="2.8" fill="#b5573a"/>
+                                  <text x="568" y="636" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">14</text>
+                                </g>
+                                <g>
+                                  <rect x="595" y="597" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="598" y="600" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="610" cy="612" r="2.8" fill="#b5573a"/>
+                                  <text x="610" y="636" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">15</text>
+                                </g>
+                                <g>
+                                  <rect x="637" y="597" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="640" y="600" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="652" cy="612" r="2.8" fill="#b5573a"/>
+                                  <text x="652" y="636" text-anchor="middle" font-size="5" fill="#c6dcf5" font-family="monospace">16</text>
+                                </g>
+                                <text x="588" y="458" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                      fill-opacity=".8" font-family="monospace">4x4 KEYPAD</text>
+                              </g>
+
+                              <!-- 独立按键 K1~K4（造型与 C51 板同一套） -->
+                              <g>
+                                <rect x="294" y="556" width="182" height="54" rx="3" fill="none"
+                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <g>
+                                  <rect x="301" y="564" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="304" y="567" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="316" cy="579" r="2.8" fill="#b5573a"/>
+                                  <text x="316" y="603" text-anchor="middle" font-size="6" fill="#e8f2ff" font-family="monospace">K1</text>
+                                </g>
+                                <g>
+                                  <rect x="347" y="564" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="350" y="567" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="362" cy="579" r="2.8" fill="#b5573a"/>
+                                  <text x="362" y="603" text-anchor="middle" font-size="6" fill="#e8f2ff" font-family="monospace">K2</text>
+                                </g>
+                                <g>
+                                  <rect x="393" y="564" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="396" y="567" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="408" cy="579" r="2.8" fill="#b5573a"/>
+                                  <text x="408" y="603" text-anchor="middle" font-size="6" fill="#e8f2ff" font-family="monospace">K3</text>
+                                </g>
+                                <g>
+                                  <rect x="439" y="564" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
+                                  <rect x="442" y="567" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
+                                  <circle cx="454" cy="579" r="2.8" fill="#b5573a"/>
+                                  <text x="454" y="603" text-anchor="middle" font-size="6" fill="#e8f2ff" font-family="monospace">K4</text>
+                                </g>
+                                <text x="385" y="550" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                      fill-opacity=".75" font-family="monospace">KEY</text>
+                              </g>
+
+                              <!-- 传感器接口 -->
+                            <g>
+                              <rect x="350" y="618" width="54" height="16" rx="1" fill="#e6a91c"/>
+                              <circle cx="360" cy="626" r="3.2" fill="#8a6410"/>
+                              <circle cx="377" cy="626" r="3.2" fill="#8a6410"/>
+                              <circle cx="394" cy="626" r="3.2" fill="#8a6410"/>
+                              <text x="377" y="646" text-anchor="middle" font-size="4.2" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">DS18B20</text>
+                            </g>
+              
+                            <!-- 红外接收 -->
+                            <g>
+                              <rect x="300" y="642" width="32" height="20" rx="2" fill="#15181c" stroke="#333a42" stroke-width=".8"/>
+                              <circle cx="316" cy="642" r="7" fill="#2b3138"/>
+                              <text x="338" y="657" font-size="4" fill="#e8f2ff"
+                                    fill-opacity=".7" font-family="monospace">IR</text>
+                            </g>
+              
+                            <!-- 5V / GND 输出端子 -->
+                            <g>
+                              <rect x="132" y="616" width="72" height="30" rx="1.5" fill="#2f6b45"/>
+                              <circle cx="152" cy="631" r="5" fill="#153425"/>
+                              <circle cx="184" cy="631" r="5" fill="#153425"/>
+                              <text x="152" y="610" text-anchor="middle" font-size="4.2" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">5V</text>
+                              <text x="184" y="610" text-anchor="middle" font-size="4.2" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">GND</text>
+                            <text x="212" y="632" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">J2</text>
+                            </g>
+              
+                            
+
+                            <!-- 贴片阻容 -->
+                            <g fill="#6b4a2f">
+                              <rect x="304" y="246" width="10" height="6" rx="1"/><rect x="303" y="246" width="3" height="6" fill="#c9cfd5"/><rect x="312" y="246" width="3" height="6" fill="#c9cfd5"/>
+                              <rect x="304" y="266" width="10" height="6" rx="1"/><rect x="303" y="266" width="3" height="6" fill="#c9cfd5"/><rect x="312" y="266" width="3" height="6" fill="#c9cfd5"/>
+                              <rect x="292" y="410" width="6" height="10" rx="1"/><rect x="292" y="409" width="6" height="3" fill="#c9cfd5"/><rect x="292" y="418" width="6" height="3" fill="#c9cfd5"/>
+                              <rect x="470" y="424" width="10" height="6" rx="1"/><rect x="469" y="424" width="3" height="6" fill="#c9cfd5"/><rect x="478" y="424" width="3" height="6" fill="#c9cfd5"/>
+                              <rect x="238" y="298" width="6" height="10" rx="1"/><rect x="238" y="297" width="6" height="3" fill="#c9cfd5"/><rect x="238" y="306" width="6" height="3" fill="#c9cfd5"/>
+                              <rect x="620" y="300" width="6" height="10" rx="1"/><rect x="620" y="299" width="6" height="3" fill="#c9cfd5"/><rect x="620" y="308" width="6" height="3" fill="#c9cfd5"/>
+                            </g>
+            </svg>
             <div class="ba-pins" id="ba-pins" role="group" aria-label="引脚状态"></div>
+            <i id="ba-led" class="ba-led" aria-hidden="true"></i>
+            <button id="ba-key" class="ba-key" type="button" aria-label="PA0 按键"></button>
           </div>
-          <p class="ba-detail" id="ba-detail">点引脚看配置与电平。</p>
-          <div class="ba-parts">
-            <div class="ba-part">
-              <span class="ba-pin">PC13</span>
-              <i id="ba-led" class="ba-led" aria-hidden="true"></i>
-              <b id="ba-led-state">熄灭</b>
+          <div class="ba-caption">
+            <p class="ba-detail" id="ba-detail">点引脚看配置与电平。</p>
+            <div class="ba-parts">
+              <span class="ba-part"><i>PC13 LED</i><b id="ba-led-state">熄灭</b></span>
+              <span class="ba-part"><i>PA0 按键</i><b id="ba-key-state">未按下</b></span>
+              <span class="ba-part"><i>USART1</i><b id="ba-baud">—</b></span>
             </div>
-            <div class="ba-part">
-              <span class="ba-pin">PA0</span>
-              <button id="ba-key" class="ba-key" type="button">按键</button>
-              <b id="ba-key-state">未按下</b>
+            <div class="ba-tree">
+              <i>时钟树</i>
+              <b id="ba-tree">HSI 8 MHz（复位默认）</b>
+              <span id="ba-bus">APB1 8 MHz · APB2 8 MHz</span>
             </div>
-            <div class="ba-part">
-              <span class="ba-pin">PA9·10</span>
-              <span class="ba-uart">USART1</span>
-              <b id="ba-baud">—</b>
-            </div>
-          </div>
-          <p class="ba-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
-          <div class="ba-tree">
-            <i>时钟树</i>
-            <b id="ba-tree">HSI 8 MHz（复位默认）</b>
-            <span id="ba-bus">APB1 8 MHz · APB2 8 MHz</span>
           </div>
         </section>
       </div>
@@ -15718,6 +16305,29 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     return list;
   })();
 
+  /* 完整开发板（100×89 mm）的 IO 排针：左侧 PA、右侧 PB、中间 PC 与电源 */
+  var PA_ROW = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
+    'A8', 'A9', 'A10', 'A11', 'A12', 'A15', 'GND', '3V3'];
+  var PB_ROW = ['B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7',
+    'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15'];
+  var PC_ROW = ['C13', 'C14', 'C15', 'VBAT', '3V3', 'GND', '5V', '3V3'];
+  var EXTRA = [
+    { key: 'BOOT0', x: 285, y: 256, side: 'x', bare: true },
+    { key: 'BOOT0', x: 285, y: 282, side: 'x', bare: true },
+    { key: 'GND', x: 285, y: 308, side: 'x', bare: true },
+    { key: 'BOOT1', x: 285, y: 336, side: 'x', bare: true },
+    { key: 'GND', x: 285, y: 362, side: 'x', bare: true }
+  ];
+  var PAD_DY = 28;
+  var PA_X = 86;
+  var PA_Y = 230;
+  var PB_X = 692;
+  var PB_Y = 230;
+  var PC_X = 520;
+  var PC_Y = 250;
+  var BOARD_W = 760;
+  var BOARD_H = 680;
+
   var cells = null;
   var selected = '';
   var hooks = { onPick: null };
@@ -15770,37 +16380,64 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     return -1;
   }
 
-  function build(hostEl, options) {
-    hooks = options || hooks;
-    var pins = $('ba-pins');
-    if (!pins || pins.childElementCount) return;
-    cells = [];
-    for (var i = 0; i < PINS.length; i++) {
-      var p = PINS[i];
-      var key = p.port + p.pin;
-      var cell = document.createElement('button');
-      cell.type = 'button';
-      cell.className = 'ba-pin-cell';
-      cell.setAttribute('data-pin', key);
-      cell.title = nameOf(p.port, p.pin);
-      var pad = document.createElement('i');
-      pad.className = 'ba-pin-pad';
-      var label = document.createElement('span');
-      label.textContent = nameOf(p.port, p.pin);
+  function isGpio(key) { return /^[ABC]\d+$/.test(key); }
+  function labelOf(key) { return isGpio(key) ? 'P' + key : key; }
+
+  /* 一颗焊盘：GPIO 是可点的 button，电源/复位是只读的 i */
+  function addPad(host, key, x, y, side, opts) {
+    opts = opts || {};
+    var gpio = isGpio(key);
+    var el = document.createElement(gpio ? 'button' : 'i');
+    if (gpio) el.type = 'button';
+    else el.setAttribute('aria-hidden', 'true');
+    el.className = 'ba-pad-cell ' + side + (gpio ? '' : ' fixed');
+    el.style.left = (x / BOARD_W * 100).toFixed(3) + '%';
+    el.style.top = (y / BOARD_H * 100).toFixed(3) + '%';
+    if (gpio) {
+      el.setAttribute('data-pin', key);
+      el.title = opts.label !== undefined ? opts.label : labelOf(key);
+    }
+    var pad = document.createElement('i');
+    pad.className = 'ba-pad';
+    el.appendChild(pad);
+    if (!opts.bare) {
+      var lbl = document.createElement('span');
+      lbl.textContent = opts.label !== undefined ? opts.label : labelOf(key);
+      el.appendChild(lbl);
+    }
+    if (gpio) {
       var bar = document.createElement('em');
       bar.className = 'ba-pin-bar';
-      cell.appendChild(pad);
-      cell.appendChild(label);
-      cell.appendChild(bar);
+      el.appendChild(bar);
       (function (k) {
-        cell.addEventListener('click', function () {
+        el.addEventListener('click', function () {
           selected = k;
           if (hooks.onPick) hooks.onPick(k);
           renderPins();
         });
       })(key);
-      pins.appendChild(cell);
-      cells.push(cell);
+      cells.push(el);
+    }
+    host.appendChild(el);
+  }
+
+  function build(hostEl, options) {
+    hooks = options || hooks;
+    var pins = $('ba-pins');
+    if (!pins || pins.childElementCount) return;
+    cells = [];
+    var i;
+    for (i = 0; i < PA_ROW.length; i++) {
+      addPad(pins, PA_ROW[i], PA_X, PA_Y + i * PAD_DY, 'e');
+    }
+    for (i = 0; i < PB_ROW.length; i++) {
+      addPad(pins, PB_ROW[i], PB_X, PB_Y + i * PAD_DY, 'e');
+    }
+    for (i = 0; i < PC_ROW.length; i++) {
+      addPad(pins, PC_ROW[i], PC_X, PC_Y + i * PAD_DY, 's');
+    }
+    for (i = 0; i < EXTRA.length; i++) {
+      addPad(pins, EXTRA[i].key, EXTRA[i].x, EXTRA[i].y, EXTRA[i].side, EXTRA[i]);
     }
   }
 
@@ -15835,9 +16472,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       cell.classList.toggle('spi', !!spi && !sampling);
       bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
       if (sampling) {
-        bar.style.width = (adc.mv / 33).toFixed(1) + '%';
+        bar.style.height = (adc.mv / 33).toFixed(1) + '%';
       } else {
-        bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+        bar.style.height = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
       }
     }
     pinDetail(vm);
@@ -15909,7 +16546,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         for (var i = 0; i < cells.length; i++) {
           cells[i].classList.remove('hi', 'ana', 'spi', 'sel');
           cells[i].classList.add('off');
-          cells[i].lastChild.style.width = '0';
+          cells[i].lastChild.style.height = '0';
         }
       }
       var empty = $('ba-detail');
@@ -28532,7 +29169,7 @@ void main(void)
   var chipDlgResolve = null;
   function chipSubtitle(core) {
     if (core.isa === 'thumb') {
-      return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 最小系统板';
+      return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 开发板';
     }
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
     var speed = can1T ? '1T / 12T' : '12T';
@@ -28820,7 +29457,7 @@ void main(void)
     log('已切换到 ' + target.name + '：' + (mode === 'copy' ? '源码已复制到新工程' : '已新建空白工程')
       + '；原工程保存在「快照」里。', 'ok');
     if (isArmChip(target)) {
-      log('STM32 在浏览器里不参与 c51 编译：开发板页换成最小系统板，可跑示例或载入编译好的 hex。', 'dim');
+      log('STM32 在浏览器里不参与 c51 编译：开发板页换成整块开发板，可跑示例或载入编译好的 hex。', 'dim');
     }
     showToast('已切换到 ' + target.name);
   }
@@ -29645,7 +30282,7 @@ void main(void)
   function prepareBlankBoard(chip) {
     updateNativeChipLabel();
     if (isArmChip(chip)) {
-      /* Cortex-M3 不走 8051 的 hw/vm：板上换成最小系统板，代码等导出/载入固件时才跑 */
+      /* Cortex-M3 不走 8051 的 hw/vm：板上换成整块开发板，代码等导出/载入固件时才跑 */
       hw = null;
       vm = null;
       armBoardEnter(chip.id);

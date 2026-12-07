@@ -99,7 +99,7 @@
 
 - 切芯菜单末尾新增「STM32F103C8T6 · Cortex-M3 · 72 MHz · 独立预览」入口，不加入 `C51.coreList`
 - 打开的是独立面板（`#dlg-arm`），当前工程、芯片选择、编辑器和 localStorage 都不变
-- 面板左侧是开发板视图：板卡外框（四角安装孔 + `USB` / 最小系统板 / `3V3 / 5V` 标签）、芯片块（`STM32F103C8T6` / `LQFP48 · Cortex-M3` / pin-1 圆点）、35 格排针引脚图、板载器件行（PC13 LED、PA0 按键、PA9/PA10 USART1）、时钟树
+- 面板左侧是开发板视图：板卡外框（四角安装孔 + `USB` / `3V3 / 5V` 标签）、芯片块（`STM32F103C8T6` / `LQFP48 · Cortex-M3` / pin-1 圆点）、PA / PB / PC 三组排针引脚图（2.3.23 起板卡换成 28 项板载资源的完整开发板，可点 GPIO 33 个，PA13 / PA14 改由 SWD 排针体现）、板载器件行（PC13 LED、PA0 按键、PA9/PA10 USART1）、时钟树
 - 引脚格交互：点一下选中并读「模式 · 速度 · 电平」，带 TIM2 通道的引脚额外读「TIM2_CHn 占空比」；引脚下方 2 px 色条按该通道真实占空比伸缩；正在被 ADC 采样的引脚换成蓝色电压条（0~3.3 V 映射满格）并在焊盘描一圈模拟口标记；SPI1 使能后 SCK/MISO/MOSI 三根脚在焊盘描一圈亮边（不逐位画电平），点开详情补 `SPI1_SCK` / `SPI1_MISO` / `SPI1_MOSI` 角色，软件管理 NSS 时 NSS 脚不标角色
 - 引脚格颜色语义：高电平 → 蓝色焊盘 + 亮字；端口时钟未使能 → 整格压暗；选中 → 描边加粗；不靠悬停传达信息
 - 板级全貌见 [stm32-preview.png](screenshots/stm32-preview.png)，PWM 态（三路占空比条 + PA1 详情）见 [stm32-board-pwm.png](screenshots/stm32-board-pwm.png)

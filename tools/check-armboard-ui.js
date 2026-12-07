@@ -85,6 +85,12 @@ async function overlays(page) {
     legacyHidden: document.getElementById('board').hidden,
     armVisible: !document.getElementById('board-arm').hidden,
     pins: document.getElementById('ba-pins').children.length,
+    gpio: document.querySelectorAll('#ba-pins [data-pin]').length,
+    fixed: document.querySelectorAll('#ba-pins .ba-pad-cell.fixed').length,
+    grads: document.querySelectorAll('#board-arm linearGradient, #board-arm radialGradient').length,
+    caps: document.querySelectorAll('#board-arm [fill="#e9edf0"]').length,
+    dots: document.querySelectorAll('#board-arm [fill="#b5573a"]').length,
+    segs: document.querySelectorAll('#board-arm [fill="#5c6057"] polygon').length,
     bounce: document.getElementById('btn-bounce').hidden,
     run: !document.getElementById('ba-run').hidden,
     load: !document.getElementById('ba-load').hidden,
@@ -96,13 +102,20 @@ async function overlays(page) {
     code: document.getElementById('code').value.slice(0, 80),
     overlays: Array.prototype.slice.call(document.querySelectorAll('.dlg-mask.on')).map(el => el.id)
   }));
-  ok(s.legacyHidden && s.armVisible, '开发板整块换成 STM32 最小系统板', JSON.stringify(s).slice(0, 120));
-  ok(s.pins === 35, '排针 35 格', String(s.pins));
+  ok(s.legacyHidden && s.armVisible, '开发板整块换成 STM32 完整开发板', JSON.stringify(s).slice(0, 120));
+  ok(s.pins === 45 && s.gpio === 33 && s.fixed === 12,
+    '实物板 45 个焊盘：33 个 GPIO 可点 + 12 个电源/复位/BOOT 固定盘（SWD 是固定排针）',
+    JSON.stringify({ pins: s.pins, gpio: s.gpio, fixed: s.fixed }));
   ok(s.bounce && s.run && s.load && s.exp, '标题栏动作换成 STM32 的四个', JSON.stringify(s).slice(0, 120));
   ok(s.note && s.devGroup === 'none', '侧栏器件换成 STM32 说明', JSON.stringify({ note: s.note, devGroup: s.devGroup }));
   ok(s.label === 'STM32F103C8T6', '芯片按钮显示 STM32F103C8T6', s.label);
   ok(/STM32F103C8T6/.test(s.code), '新建工程带 STM32 骨架 main.c', s.code);
   ok(/STM32/.test(s.h2), '卡片标题标明 STM32', s.h2);
+  ok(s.grads === 0, '板卡不含任何渐变（纯色阻焊与焊盘）', String(s.grads));
+  ok(s.caps === 20 && s.dots === 20,
+    '按键沿用 C51 板造型：16 矩阵键 + 4 独立键都是白帽红点',
+    JSON.stringify({ caps: s.caps, dots: s.dots }));
+  ok(s.segs === 56, '8 位数码管沿用 C51 板的七段笔画（8×7）', String(s.segs));
   ok(s.overlays.length === 0, '切芯后没有留下任何弹层', JSON.stringify(s.overlays));
 
   /* 3. 点灯示例：PC13 亮、读数在走 */

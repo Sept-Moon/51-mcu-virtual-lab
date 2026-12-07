@@ -7070,7 +7070,7 @@
   var chipDlgResolve = null;
   function chipSubtitle(core) {
     if (core.isa === 'thumb') {
-      return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 最小系统板';
+      return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 开发板';
     }
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
     var speed = can1T ? '1T / 12T' : '12T';
@@ -7358,7 +7358,7 @@
     log('已切换到 ' + target.name + '：' + (mode === 'copy' ? '源码已复制到新工程' : '已新建空白工程')
       + '；原工程保存在「快照」里。', 'ok');
     if (isArmChip(target)) {
-      log('STM32 在浏览器里不参与 c51 编译：开发板页换成最小系统板，可跑示例或载入编译好的 hex。', 'dim');
+      log('STM32 在浏览器里不参与 c51 编译：开发板页换成整块开发板，可跑示例或载入编译好的 hex。', 'dim');
     }
     showToast('已切换到 ' + target.name);
   }
@@ -8183,7 +8183,7 @@
   function prepareBlankBoard(chip) {
     updateNativeChipLabel();
     if (isArmChip(chip)) {
-      /* Cortex-M3 不走 8051 的 hw/vm：板上换成最小系统板，代码等导出/载入固件时才跑 */
+      /* Cortex-M3 不走 8051 的 hw/vm：板上换成整块开发板，代码等导出/载入固件时才跑 */
       hw = null;
       vm = null;
       armBoardEnter(chip.id);

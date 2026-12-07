@@ -20,6 +20,29 @@
     return list;
   })();
 
+  /* 完整开发板（100×89 mm）的 IO 排针：左侧 PA、右侧 PB、中间 PC 与电源 */
+  var PA_ROW = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
+    'A8', 'A9', 'A10', 'A11', 'A12', 'A15', 'GND', '3V3'];
+  var PB_ROW = ['B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7',
+    'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15'];
+  var PC_ROW = ['C13', 'C14', 'C15', 'VBAT', '3V3', 'GND', '5V', '3V3'];
+  var EXTRA = [
+    { key: 'BOOT0', x: 285, y: 256, side: 'x', bare: true },
+    { key: 'BOOT0', x: 285, y: 282, side: 'x', bare: true },
+    { key: 'GND', x: 285, y: 308, side: 'x', bare: true },
+    { key: 'BOOT1', x: 285, y: 336, side: 'x', bare: true },
+    { key: 'GND', x: 285, y: 362, side: 'x', bare: true }
+  ];
+  var PAD_DY = 28;
+  var PA_X = 86;
+  var PA_Y = 230;
+  var PB_X = 692;
+  var PB_Y = 230;
+  var PC_X = 520;
+  var PC_Y = 250;
+  var BOARD_W = 760;
+  var BOARD_H = 680;
+
   var cells = null;
   var selected = '';
   var hooks = { onPick: null };
@@ -72,37 +95,64 @@
     return -1;
   }
 
-  function build(hostEl, options) {
-    hooks = options || hooks;
-    var pins = $('ba-pins');
-    if (!pins || pins.childElementCount) return;
-    cells = [];
-    for (var i = 0; i < PINS.length; i++) {
-      var p = PINS[i];
-      var key = p.port + p.pin;
-      var cell = document.createElement('button');
-      cell.type = 'button';
-      cell.className = 'ba-pin-cell';
-      cell.setAttribute('data-pin', key);
-      cell.title = nameOf(p.port, p.pin);
-      var pad = document.createElement('i');
-      pad.className = 'ba-pin-pad';
-      var label = document.createElement('span');
-      label.textContent = nameOf(p.port, p.pin);
+  function isGpio(key) { return /^[ABC]\d+$/.test(key); }
+  function labelOf(key) { return isGpio(key) ? 'P' + key : key; }
+
+  /* 一颗焊盘：GPIO 是可点的 button，电源/复位是只读的 i */
+  function addPad(host, key, x, y, side, opts) {
+    opts = opts || {};
+    var gpio = isGpio(key);
+    var el = document.createElement(gpio ? 'button' : 'i');
+    if (gpio) el.type = 'button';
+    else el.setAttribute('aria-hidden', 'true');
+    el.className = 'ba-pad-cell ' + side + (gpio ? '' : ' fixed');
+    el.style.left = (x / BOARD_W * 100).toFixed(3) + '%';
+    el.style.top = (y / BOARD_H * 100).toFixed(3) + '%';
+    if (gpio) {
+      el.setAttribute('data-pin', key);
+      el.title = opts.label !== undefined ? opts.label : labelOf(key);
+    }
+    var pad = document.createElement('i');
+    pad.className = 'ba-pad';
+    el.appendChild(pad);
+    if (!opts.bare) {
+      var lbl = document.createElement('span');
+      lbl.textContent = opts.label !== undefined ? opts.label : labelOf(key);
+      el.appendChild(lbl);
+    }
+    if (gpio) {
       var bar = document.createElement('em');
       bar.className = 'ba-pin-bar';
-      cell.appendChild(pad);
-      cell.appendChild(label);
-      cell.appendChild(bar);
+      el.appendChild(bar);
       (function (k) {
-        cell.addEventListener('click', function () {
+        el.addEventListener('click', function () {
           selected = k;
           if (hooks.onPick) hooks.onPick(k);
           renderPins();
         });
       })(key);
-      pins.appendChild(cell);
-      cells.push(cell);
+      cells.push(el);
+    }
+    host.appendChild(el);
+  }
+
+  function build(hostEl, options) {
+    hooks = options || hooks;
+    var pins = $('ba-pins');
+    if (!pins || pins.childElementCount) return;
+    cells = [];
+    var i;
+    for (i = 0; i < PA_ROW.length; i++) {
+      addPad(pins, PA_ROW[i], PA_X, PA_Y + i * PAD_DY, 'e');
+    }
+    for (i = 0; i < PB_ROW.length; i++) {
+      addPad(pins, PB_ROW[i], PB_X, PB_Y + i * PAD_DY, 'e');
+    }
+    for (i = 0; i < PC_ROW.length; i++) {
+      addPad(pins, PC_ROW[i], PC_X, PC_Y + i * PAD_DY, 's');
+    }
+    for (i = 0; i < EXTRA.length; i++) {
+      addPad(pins, EXTRA[i].key, EXTRA[i].x, EXTRA[i].y, EXTRA[i].side, EXTRA[i]);
     }
   }
 
@@ -137,9 +187,9 @@
       cell.classList.toggle('spi', !!spi && !sampling);
       bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
       if (sampling) {
-        bar.style.width = (adc.mv / 33).toFixed(1) + '%';
+        bar.style.height = (adc.mv / 33).toFixed(1) + '%';
       } else {
-        bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+        bar.style.height = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
       }
     }
     pinDetail(vm);
@@ -211,7 +261,7 @@
         for (var i = 0; i < cells.length; i++) {
           cells[i].classList.remove('hi', 'ana', 'spi', 'sel');
           cells[i].classList.add('off');
-          cells[i].lastChild.style.width = '0';
+          cells[i].lastChild.style.height = '0';
         }
       }
       var empty = $('ba-detail');
