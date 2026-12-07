@@ -480,12 +480,82 @@
     };
   }
 
+  /* SPI1：主机、软件管理 NSS、模式 0、8 位、SCK = 72/128 = 562.5 kHz。
+     PA5 复用推挽当 SCK、PA7 复用推挽当 MOSI、PA6 浮空输入当 MISO。
+     主循环交替发 0xA5 / 0x5A，等到 RXNE 读 DR（虚拟从机回环），
+     收到的字节存 0x20000000、帧数存 0x20000004。 */
+  function buildSpi() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 4) | (1 << 12));   /* IOPAEN | IOPCEN | SPI1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0xB4B44444);       /* PA5/PA7 复用推挽 50 MHz，其余浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40013000);       /* r0 固定为 SPI1 基址 */
+    p.ldr(1, 0x374);            /* MSTR | SSM | SSI | SPE | BR=110（/128） */
+    p.str(1, 0, 0);
+    p.ldr(3, 0x40011010);       /* GPIOC_BSRR：亮灯表示在跑 */
+    p.ldr(4, 1 << 29);
+    p.str(4, 3, 0);
+
+    p.label('loop');
+    p.label('txwait');          /* 等 TXE（SR.bit1） */
+    p.ldrReg(1, 0, 8);
+    p.lsrs(1, 1, 1);
+    p.lsls(1, 1, 31);
+    p.cmp(1, 0);
+    p.bne('txok');
+    p.b('txwait');
+    p.label('txok');
+
+    p.ldr(3, 0x2000000C);       /* 发送字节在 A5 / 5A 之间交替 */
+    p.ldrReg(4, 3, 0);
+    p.adds(4, 1);
+    p.str(4, 3, 0);
+    p.lsls(4, 4, 31);
+    p.cmp(4, 0);
+    p.bne('odd');
+    p.movs(2, 0x5A);
+    p.b('send');
+    p.label('odd');
+    p.movs(2, 0xA5);
+    p.label('send');
+    p.str(2, 0, 0xC);           /* DR：写进去就开一帧 */
+
+    p.label('rxwait');          /* 等 RXNE（SR.bit0） */
+    p.ldrReg(1, 0, 8);
+    p.lsls(1, 1, 31);
+    p.cmp(1, 0);
+    p.bne('rxok');
+    p.b('rxwait');
+    p.label('rxok');
+    p.ldrReg(2, 0, 0xC);        /* 读 DR：清 RXNE */
+    p.ldr(3, 0x20000000);
+    p.str(2, 3, 0);             /* 存收到的字节 */
+    p.ldr(3, 0x20000004);
+    p.ldrReg(4, 3, 0);
+    p.adds(4, 1);
+    p.str(4, 3, 0);             /* 帧数加一 */
+    p.b('loop');
+    return {
+      name: 'SPI',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
     buildSystick: buildSystick,
     buildPwm: buildPwm,
     buildExti: buildExti,
-    buildAdc: buildAdc
+    buildAdc: buildAdc,
+    buildSpi: buildSpi
   };
 });

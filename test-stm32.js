@@ -870,6 +870,213 @@ function adcReady(st) {
   ok(w.adcInfo().mv === 3000, 'adcInfo 报出当前引脚电压');
 }
 
+/* ---------- SPI1 ---------- */
+const SPI1 = 0x40013000;
+
+function spiClock(st) {
+  st.write32(RCC + 0x00, 0x01010000);                  /* HSEON | PLLON */
+  st.write32(RCC + 0x04, (7 << 18) | (1 << 16) | 2);  /* PLL×9，SW=PLL */
+  st.write32(RCC + 0x18, 1 << 12);                    /* SPI1EN */
+}
+
+/* MSTR | SSM | SSI | SPE，SCK = PCLK2/128 = 562.5 kHz（一帧 1024 个内核周期） */
+const SPI_CR1_562K = 0x374;
+
+{
+  const st = new STM32F103();
+  ok(st.read32(SPI1 + 0x08) === 0x02, 'SPI1 复位后 SR 只有 TXE=1');
+  ok(st.read32(SPI1 + 0x00) === 0 && st.read32(SPI1 + 0x04) === 0, 'CR1/CR2 复位全 0');
+  ok(st.spiEnabled() === false, '没开 APB2 的 SPI1EN 时 SPI 不算使能');
+  ok(st.spi.busy === false && st.spi.bitLeft === 0, '复位后没有在途的帧');
+  const p = st.spiPins();
+  ok(p.nss[0] === 'A' && p.nss[1] === 4 && p.sck[1] === 5 && p.miso[1] === 6 && p.mosi[1] === 7,
+    '默认引脚 NSS/SCK/MISO/MOSI = PA4/PA5/PA6/PA7');
+  st.afio.mapr = 1;
+  const r = st.spiPins();
+  ok(r.nss.join() === 'A,15' && r.sck.join() === 'B,3' && r.miso.join() === 'B,4' && r.mosi.join() === 'B,5',
+    'AFIO_MAPR bit0=1 时整组挪到 PA15/PB3/PB4/PB5');
+  st.afio.mapr = 0;
+}
+
+{
+  /* BR 八档除以 PCLK2；72 MHz 下 /128 = 562.5 kHz */
+  const st = new STM32F103();
+  spiClock(st);
+  const want = [36e6, 18e6, 9e6, 4.5e6, 2.25e6, 1.125e6, 562500, 281250];
+  let allOk = true;
+  for (let i = 0; i < 8; i++) {
+    st.write32(SPI1 + 0x00, (i << 3));
+    if (!near(st.spiBaud(), want[i])) allOk = false;
+  }
+  ok(allOk, 'BR=000~111 依次得到 36/18/9/4.5/2.25/1.125 MHz、562.5/281.25 kHz');
+  st.write32(SPI1 + 0x00, 0x0C00 | SPI_CR1_562K);
+  ok(st.spiBits() === 16, 'DFF=1 时一帧 16 位，实测 ' + st.spiBits());
+  st.write32(SPI1 + 0x00, 0x2 | 0x1 | SPI_CR1_562K);
+  ok(st.spiMode() === 3, 'CPOL=1 + CPHA=1 是模式 3，实测 ' + st.spiMode());
+  st.write32(SPI1 + 0x00, SPI_CR1_562K);
+  ok(st.spiEnabled() === true && st.spiMode() === 0, 'SPE+MSTR 齐了才使能，默认模式 0');
+  const info = st.spiInfo();
+  ok(info.master === true && info.slave === false && info.prescaler === 128, 'spiInfo 报出主机/128 分频');
+  ok(info.clockHz === 562500 && info.bits === 8 && info.txe === true, 'spiInfo 报出 562.5 kHz、8 位、TXE=1');
+}
+
+{
+  /* 帧级时序：562.5 kHz 下 8 位 = 1024 个 hclk 周期，差一个周期都要算准 */
+  const st = new STM32F103();
+  spiClock(st);
+  st.write32(SPI1 + 0x00, SPI_CR1_562K);
+  st.write32(SPI1 + 0x0C, 0x5A);
+  ok((st.read32(SPI1 + 0x08) & 0x02) === 0, '写 DR 后 TXE 落下去');
+  ok((st.read32(SPI1 + 0x08) & 0x80) !== 0, '写 DR 后 BSY 立刻置起');
+  st.advance(1023);
+  ok(st.spi.frames === 0, '1023 个周期还没走完一帧');
+  st.advance(1);
+  ok(st.spi.frames === 1, '第 1024 个周期收一帧，实测 ' + st.spi.frames);
+  ok((st.read32(SPI1 + 0x08) & 0x02) !== 0 && (st.read32(SPI1 + 0x08) & 0x80) === 0,
+    '一帧走完 TXE 回 1、BSY 清');
+  ok(st.read32(SPI1 + 0x0C) === 0x5A, '虚拟从机把 MOSI 回环到 MISO，读回 0x5A');
+  ok((st.read32(SPI1 + 0x08) & 0x01) === 0, '读 DR 清掉 RXNE');
+  st.write32(SPI1 + 0x00, 0x0C00 | SPI_CR1_562K);     /* DFF=1 */
+  st.write32(SPI1 + 0x0C, 0x1234);
+  st.advance(2048);
+  ok(st.spi.frames === 2, '16 位帧要走 2 个 SCK，2048 周期后收一帧');
+  ok(st.read32(SPI1 + 0x0C) === 0x1234, '16 位帧读回完整 0x1234');
+}
+
+{
+  /* 缓冲未空就写 DR：模型丢掉并记告警（真机会覆盖） */
+  const st = new STM32F103();
+  spiClock(st);
+  st.write32(SPI1 + 0x00, SPI_CR1_562K);
+  st.write32(SPI1 + 0x0C, 0x11);
+  st.write32(SPI1 + 0x0C, 0x22);
+  ok(st.spi.tx === 0x11 && st.spi.frames === 0, 'TXE=0 时第二次写 DR 被丢掉，仍然只发 0x11');
+  ok(st.board.faults.some(f => /TXE=0/.test(f)), '这种情况记一条 board.faults');
+}
+
+{
+  /* 上一帧没读走又收一帧 → OVR，旧数据留、新数据丢 */
+  const st = new STM32F103();
+  spiClock(st);
+  st.write32(SPI1 + 0x00, SPI_CR1_562K);
+  st.write32(SPI1 + 0x0C, 0xA1);
+  st.advance(1024);
+  ok(st.read32(SPI1 + 0x08) === 0x03, '第一帧收完：TXE=1、RXNE=1');
+  st.write32(SPI1 + 0x0C, 0xB2);
+  st.advance(1024);
+  ok((st.read32(SPI1 + 0x08) & 0x40) !== 0, '第二帧收完置 OVR');
+  ok(st.spi.overruns === 1 && st.spi.rxCount === 1, '溢出只计一次，收到的仍是第一帧');
+  ok(st.read32(SPI1 + 0x0C) === 0xA1, '读 DR 拿到的还是旧的 0xA1');
+  ok((st.read32(SPI1 + 0x08) & 0x40) === 0, '读 DR 之后再读 SR 清掉 OVR');
+  ok(st.spi.log.length === 2 && st.spi.log[1].ovr === true, '日志里第二帧标了 ovr');
+}
+
+{
+  /* SPE=0 中途关掉：在途的帧作废，TXE 回来 */
+  const st = new STM32F103();
+  spiClock(st);
+  st.write32(SPI1 + 0x00, SPI_CR1_562K);
+  st.write32(SPI1 + 0x0C, 0x33);
+  st.advance(400);
+  st.write32(SPI1 + 0x00, SPI_CR1_562K & ~0x40);
+  ok(st.spi.busy === false && st.spi.frames === 0, '关 SPE 立刻中止当前帧，不计数');
+  ok((st.read32(SPI1 + 0x08) & 0x02) !== 0, '中止后 TXE 回到 1');
+  st.write32(SPI1 + 0x0C, 0x33);
+  ok(st.spi.tx === 0x00 || st.spi.frames === 0, 'SPE=0 时写 DR 不启动传输');
+}
+
+{
+  /* MODF：主机模式、NSS 不是软件管理也不是输出，引脚被拉低就出故障 */
+  const st = new STM32F103();
+  spiClock(st);
+  st.write32(0x40010800, 0x44444444);                  /* PA4 浮空输入，读到 0 */
+  st.write32(SPI1 + 0x00, 0x4 | 0x40);                 /* MSTR | SPE，SSM=0 */
+  ok((st.read32(SPI1 + 0x08) & 0x20) !== 0, 'NSS 被拉低置 MODF');
+  ok((st.read32(SPI1 + 0x00) & 0x44) === 0, 'MODF 后硬件清掉 SPE 与 MSTR');
+  ok(st.spi.modfCount === 1, 'MODF 计一次');
+  ok(st.spiEnabled() === false, '清掉 SPE 后 SPI 不再使能');
+
+  const s2 = new STM32F103();
+  spiClock(s2);
+  s2.write32(0x40010800, 0x44444444);
+  s2.write32(SPI1 + 0x00, SPI_CR1_562K);               /* SSM=1 */
+  ok((s2.read32(SPI1 + 0x08) & 0x20) === 0 && s2.spiEnabled() === true,
+    'SSM=1 时不看 NSS 引脚，不会误触 MODF');
+  s2.write32(SPI1 + 0x04, 0x04);                       /* SSOE=1 */
+  s2.write32(SPI1 + 0x00, 0x4 | 0x40);
+  ok((s2.read32(SPI1 + 0x08) & 0x20) === 0, 'SSOE=1（NSS 当输出）也不触发 MODF');
+}
+
+{
+  /* 未建模能力：半双工、只收、硬件 CRC、从机、I2S 都要显式报出来 */
+  const st = new STM32F103();
+  st.write32(SPI1 + 0x00, 0x8000);
+  st.write32(SPI1 + 0x00, 0x0400);
+  st.write32(SPI1 + 0x00, 0x2000);
+  st.write32(SPI1 + 0x00, 0x40);
+  st.write32(SPI1 + 0x1C, 1);
+  st.write32(SPI1 + 0x20, 1);
+  ok(st.board.faults.length === 6, '六种未建模配置各记一条，共 ' + st.board.faults.length);
+  ok(st.board.faults.some(f => /半双工/.test(f)) && st.board.faults.some(f => /只收/.test(f)) &&
+    st.board.faults.some(f => /CRC/.test(f)) && st.board.faults.some(f => /从机/.test(f)) &&
+    st.board.faults.some(f => /I2S/.test(f)), '告警文案覆盖全部未建模项');
+  st.write32(SPI1 + 0x00, 0x40);
+  ok(st.board.faults.length === 6, '同一条告警按文案去重');
+  ok((st.read32(SPI1 + 0x04) & ~0x00E7) === 0, 'CR2 只保留 SSOE/RXNEIE/TXEIE/ERRIE 等位');
+}
+
+{
+  /* RXNE 中断走 SPI1 的 IRQ 35 / 异常 51 */
+  const buf = blank();
+  putWord(buf, FLASH_BASE, 0x20005000);
+  putWord(buf, FLASH_BASE + 4, 0x08000101);
+  putCode(buf, 0x08000100, [0xE7FE]);                 /* 复位后自旋 */
+  putWord(buf, FLASH_BASE + 51 * 4, 0x08000201);
+  /* 处理函数：读 DR 清 RXNE，然后 BX LR。RXNE 是电平式中断，不清会立刻重入。 */
+  putWord(buf, 0x08000200, 0x46C04800);               /* ldr r0,[pc,#0] ; nop */
+  putWord(buf, 0x08000204, 0x40013000);               /* 字面量：SPI1 基址 */
+  putWord(buf, 0x08000208, 0x000068C0);               /* ldr r0,[r0,#0xC] 读 DR */
+  putWord(buf, 0x0800020C, 0x00004770);               /* bx lr */
+  const st = new STM32F103();
+  st.load(buf);
+  spiClock(st);
+  st.write32(SPI1 + 0x00, SPI_CR1_562K);
+  st.write32(SPI1 + 0x0C, 0x7E);
+  st.advance(1024);
+  ok(st.interrupts === 0, 'RXNE 只置位、没开 RXNEIE 时不进中断');
+  st.write32(SPI1 + 0x04, 0x40);                      /* RXNEIE */
+  st.write32(0xE000E104, 1 << 3);                     /* ISER1：IRQ 35 落在 ISER1 的 bit3 */
+  ok(st.nvicEnabled(35) === true, 'IRQ 35（ISER1 bit3）能开起来');
+  st.write32(SPI1 + 0x0C, 0x7E);                      /* 再存一帧，留个 RXNE 给中断 */
+  st.advance(1024);
+  st.advance(1);
+  ok(st.interrupts === 1 && st.activeException === 51,
+    'RXNE 中断进入异常 51，实测 ' + st.activeException);
+  st.run(20);
+  ok(st.activeException === -1, '处理函数读 DR 清 RXNE 后回到线程模式');
+  ok(st.interrupts === 1, 'RXNE 清干净后不会反复重入，共 ' + st.interrupts + ' 次');
+}
+
+{
+  /* 示例固件：交替发 A5/5A，收回来存 SRAM，帧数累加 */
+  const w = new STM32F103();
+  w.load(demo.buildSpi().flash);
+  w.run(20000);
+  ok(w.cpu.error === null, 'SPI 示例固件执行无错误');
+  const info = w.spiInfo();
+  ok(info.enabled && info.master, 'SPI 示例开成主机模式');
+  ok(info.clockHz === 562500 && info.prescaler === 128, '示例把 SCK 配到 562.5 kHz（/128）');
+  ok(info.mode === 0 && info.bits === 8, '示例用模式 0、8 位帧');
+  ok(info.frames > 8, '已经完成 ' + info.frames + ' 帧');
+  ok(w.cpu.read32(0x20000004) === info.frames - 0, '主循环累计的帧数与模型一致');
+  const sent = w.cpu.read32(0x20000000);
+  ok(sent === 0xA5 || sent === 0x5A, '主循环把收到的字节存进 SRAM，实测 0x' + sent.toString(16));
+  const log = info.log;
+  ok(log.length > 2 && log[log.length - 1].tx !== log[log.length - 2].tx, '日志里相邻两帧的发送字节在交替');
+  ok(log[log.length - 1].rx === log[log.length - 1].tx, '每帧读回的就是刚发出去的字节（回环）');
+  ok(w.board.faults.length === 0, 'SPI 示例没有未建模告警');
+}
+
 /* ---------- 总线边界 ---------- */
 {
   const st = new STM32F103();

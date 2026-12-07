@@ -882,6 +882,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-arm-demo="pwm">TIM2 PWM</button>
           <button type="button" data-arm-demo="exti">EXTI 按键</button>
           <button type="button" data-arm-demo="adc">ADC 采样</button>
+          <button type="button" data-arm-demo="spi">SPI1 主机</button>
         </div>
         <section class="arm-pwm" aria-label="TIM2 PWM">
           <div class="arm-pwm-head">
@@ -935,11 +936,31 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <span id="arm-adc-tip">ADCCLK 12 MHz · 55.5 周期采样</span>
           </div>
         </section>
+        <section class="arm-spi" aria-label="SPI1 主机">
+          <div class="arm-spi-head">
+            <i>SPI1 主机</i>
+            <b id="arm-spi-frames">0 帧</b>
+            <span id="arm-spi-rate">未使能</span>
+          </div>
+          <div class="arm-spi-bits" id="arm-spi-bits" aria-label="最近一帧 MOSI 位流"></div>
+          <div class="arm-spi-rows">
+            <div class="arm-spi-row"><span>发送</span><b id="arm-spi-tx">—</b></div>
+            <div class="arm-spi-row"><span>接收</span><b id="arm-spi-rx">—</b></div>
+            <div class="arm-spi-row"><span>异常</span><b id="arm-spi-flag">无</b></div>
+          </div>
+          <div class="arm-spi-chips">
+            <span id="arm-spi-mode">模式 0 · 8 位</span>
+            <span id="arm-spi-pins">SCK PA5 · MISO PA6 · MOSI PA7</span>
+          </div>
+          <div class="arm-spi-foot">
+            <span id="arm-spi-tip">虚拟从机把 MOSI 回环到 MISO，读回的就是刚发出去的字节</span>
+          </div>
+        </section>
         <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。</span>
       <div class="arm-acts">
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>

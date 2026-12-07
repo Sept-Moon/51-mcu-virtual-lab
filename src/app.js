@@ -12054,7 +12054,9 @@
       var bar = cell.lastChild;
       var pw = map[key];
       var sampling = key === adcKey;
+      var spi = armSpiRoleOf(vm, port, pin);
       cell.classList.toggle('ana', sampling);
+      cell.classList.toggle('spi', !!spi && !sampling);
       bar.className = 'arm-pin-bar' + (sampling ? ' adc' : '');
       if (sampling) {
         bar.style.width = (adc.mv / 33).toFixed(1) + '%';     /* 0~3.3 V 映射成满格 */
@@ -12104,7 +12106,22 @@
     if (adcCh >= 0 && adcInfo.enabled && adcInfo.channel === adcCh) {
       text += ' · ADC_IN' + adcCh + ' ' + (vm.analogGet(port, pin) / 1000).toFixed(3) + ' V';
     }
+    var spiRole = armSpiRoleOf(vm, port, pin);
+    if (spiRole) text += ' · ' + spiRole;
     box.textContent = text;
+  }
+
+  /* 引脚在 SPI1 里担任的角色（SCK/MISO/MOSI，硬件 NSS 时再加 NSS），不是就返回空串 */
+  function armSpiRoleOf(vm, port, pin) {
+    if (!vm.spiEnabled()) return '';
+    var p = vm.spiPins();
+    var roles = [['sck', 'SPI1_SCK'], ['miso', 'SPI1_MISO'], ['mosi', 'SPI1_MOSI']];
+    if (!(vm.spi.cr1 & 0x200)) roles.push(['nss', 'SPI1_NSS']);   /* SSM=1 时 NSS 引脚不参与 */
+    for (var i = 0; i < roles.length; i++) {
+      var at = p[roles[i][0]];
+      if (at[0] === port && at[1] === pin) return roles[i][1];
+    }
+    return '';
   }
 
   /* 引脚 → ADC 通道号（0~9），不是模拟通道就返回 -1 */
@@ -12150,6 +12167,7 @@
     armRenderPwm();
     armRenderExti();
     armRenderAdc();
+    armRenderSpi();
 
     var text = vm.board.tx.map(function (x) {
       return String.fromCharCode(x.byte);
@@ -12400,6 +12418,100 @@
     armRender();
   }
 
+  /* SPI1 卡片：主机/从机、SCK 频率、最近一帧的 MOSI 位流、收发字节与异常 */
+  function armRenderSpi() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var info = vm.spiInfo();
+    var live = !!info.enabled;
+    var card = document.querySelector('#dlg-arm .arm-spi');
+    if (card) card.classList.toggle('idle', !live);
+
+    var frames = armEl('arm-spi-frames');
+    if (frames) frames.textContent = armFmt(info.frames) + ' 帧';
+    var rate = armEl('arm-spi-rate');
+    if (rate) {
+      rate.textContent = !info.clock ? '未给时钟'
+        : (live ? 'SCK ' + armFmtHz(info.clockHz) + ' · /' + info.prescaler
+          : '未使能');
+    }
+
+    var last = info.log.length ? info.log[info.log.length - 1] : null;
+    var seen = last ? last.tx : 0;
+    var bits = armEl('arm-spi-bits');
+    if (bits) {
+      if (bits.getAttribute('data-n') !== String(info.bits)) {
+        bits.textContent = '';
+        for (var k = 0; k < info.bits; k++) {
+          var cell = document.createElement('span');
+          cell.className = 'arm-spi-bit';
+          bits.appendChild(cell);
+        }
+        bits.setAttribute('data-n', String(info.bits));
+      }
+      for (var j = 0; j < info.bits; j++) {
+        var b = bits.childNodes[j];
+        if (!b) continue;
+        var shift = info.lsbFirst ? j : info.bits - 1 - j;
+        var bit = (seen >>> shift) & 1;
+        b.textContent = last ? String(bit) : '·';
+        b.classList.toggle('hi', !!last && bit === 1);
+        b.classList.toggle('msb', j === 0);
+        b.classList.toggle('cur', false);
+      }
+    }
+
+    var tx = armEl('arm-spi-tx');
+    if (tx) tx.textContent = last ? '0x' + armHex2(last.tx, info.bits) : '—';
+    var rx = armEl('arm-spi-rx');
+    if (rx) {
+      rx.textContent = last ? '0x' + armHex2(last.rx, info.bits) + (last.ovr ? '（丢）' : '') : '—';
+    }
+    var flag = armEl('arm-spi-flag');
+    if (flag) {
+      var bad = info.ovr ? 'OVR 溢出' : (info.modf ? 'MODF 模式错' : '');
+      flag.textContent = bad || '无';
+      flag.classList.toggle('warn', !!bad);
+    }
+
+    var mode = armEl('arm-spi-mode');
+    if (mode) {
+      mode.textContent = (info.slave ? '从机' : '主机') + ' · 模式 ' + info.mode + ' · ' + info.bits + ' 位' +
+        (info.lsbFirst ? ' · LSB 先出' : '');
+    }
+    var pins = armEl('arm-spi-pins');
+    if (pins) {
+      var p = info.pins;
+      pins.textContent = 'SCK ' + armPinName(p.sck[0], p.sck[1]) +
+        ' · MISO ' + armPinName(p.miso[0], p.miso[1]) +
+        ' · MOSI ' + armPinName(p.mosi[0], p.mosi[1]);
+    }
+
+    var tip = armEl('arm-spi-tip');
+    if (tip) {
+      tip.textContent = !info.clock ? 'SPI1 未上电：APB2 没开 SPI1EN'
+        : (live
+          ? '虚拟从机把 MOSI 回环到 MISO，读回的就是刚发出去的字节；一帧 = ' + info.bits +
+            ' 位 × 1 个 SCK，共 ' + Math.round(vm.hclk() / info.clockHz * info.bits) + ' 个内核周期'
+          : 'SPI1 未使能：SPE = 0，或 MSTR = 0（从机模式未建模）');
+    }
+  }
+
+  function armFmtHz(hz) {
+    if (!hz) return '—';
+    if (hz >= 1e6) return (hz / 1e6).toFixed(hz % 1e6 ? 2 : 0) + ' MHz';
+    if (hz >= 1e3) return (hz / 1e3).toFixed(hz % 1e3 ? 1 : 0) + ' kHz';
+    return hz + ' Hz';
+  }
+
+  function armHex2(v, n) {
+    var s = (v >>> 0).toString(16).toUpperCase();
+    var width = n === 16 ? 4 : 2;
+    while (s.length < width) s = '0' + s;
+    return s;
+  }
+
   function armFrame() {
     var st = armPreview;
     if (!st) return;
@@ -12453,6 +12565,10 @@
       pkg = window.STM32DEMO.buildAdc();
       st.hint = '示例：PA4 配成模拟输入接板上电位器，ADC1 用 ADCCLK 12 MHz、55.5 周期采样、连续 + 软件触发；' +
         '主循环轮询 EOC 读 DR，值存 0x20000004、次数存 0x20000008，过半量程点亮 PC13。';
+    } else if (name === 'spi') {
+      pkg = window.STM32DEMO.buildSpi();
+      st.hint = '示例：SPI1 主机、软件管理 NSS、模式 0、8 位，SCK = 72 MHz / 128 = 562.5 kHz；' +
+        '主循环交替发 0xA5 / 0x5A，等 RXNE 读 DR（虚拟从机回环），收到的字节存 0x20000000、帧数存 0x20000004。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

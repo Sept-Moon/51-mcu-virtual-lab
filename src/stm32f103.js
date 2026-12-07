@@ -2,8 +2,8 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）。
- * 未建模：TIM1/3/4、SPI、CAN、USB、DMA、ADC 注入通道、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）。
+ * 未建模：TIM1/3/4、CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -42,6 +42,16 @@
   var VREF_MV = 3300;
   /* 内部通道：16 温度传感器（25 °C 典型 1.43 V）、17 内部参考（1.20 V），都要 TSVREFE */
   var ADC_INTERNAL_MV = { 16: 1430, 17: 1200 };
+  /* SPI1：APB2 上的主机。默认 NSS/SCK/MISO/MOSI = PA4~PA7，重映射后到 PA15/PB3/PB4/PB5 */
+  var SPI1_BASE = 0x40013000;
+  var SPI_IRQN = 35;
+  var SPI_EXCEPTION = 51;      /* 异常号 = IRQn + 16 */
+  /* BR[2:0] → SCK = PCLK2 / 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 */
+  var SPI_BR_DIV = [2, 4, 8, 16, 32, 64, 128, 256];
+  var SPI1_PINS = [
+    { nss: ['A', 4], sck: ['A', 5], miso: ['A', 6], mosi: ['A', 7] },
+    { nss: ['A', 15], sck: ['B', 3], miso: ['B', 4], mosi: ['B', 5] }
+  ];
   /* EXTI 线 → [IRQn, 异常号]：0~4 各占一根，5~9 共用 23，10~15 共用 40 */
   var EXTI_IRQ = [
     [6, 22], [7, 23], [8, 24], [9, 25], [10, 26],
@@ -138,6 +148,14 @@
       seqPos: 0, seqLen: 1, calibrated: false,
       conversions: 0, eocCount: 0, awdCount: 0, ticks: 0
     };
+    /* SPI1：CR1/CR2/SR/DR；复位时 TX 缓冲是空的（SR.TXE=1）。
+       busy 表示一帧正在移位（BSY），bitLeft 是还剩几个 SCK 位。 */
+    this.spi = {
+      cr1: 0, cr2: 0, sr: 0x02, dr: 0, crcpr: 0,
+      tx: 0, rx: 0, busy: false, bitLeft: 0, acc: 0, ovrPend: false,
+      frames: 0, txCount: 0, rxCount: 0, overruns: 0, modfCount: 0,
+      log: []
+    };
     this.tim2 = {
       cr1: 0, cr2: 0, smcr: 0, dier: 0, sr: 0, ccmr1: 0, ccmr2: 0, ccer: 0,
       cnt: 0, psc: 0, arr: 0xFFFF, ccr: [0, 0, 0, 0],
@@ -191,10 +209,11 @@
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.readAdc(addr - ADC1_BASE);
+    if (inRange(addr, SPI1_BASE, 0x400)) return this.readSpi(addr - SPI1_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -212,10 +231,11 @@
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.writeAdc(addr - ADC1_BASE, value);
+    if (inRange(addr, SPI1_BASE, 0x400)) return this.writeSpi(addr - SPI1_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1）', addr);
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -792,6 +812,233 @@
     return !!(((a.sr & 0x01) && (a.cr1 & 0x40)) || ((a.sr & 0x02) && (a.cr1 & 0x20)));
   };
 
+  /* ---------- SPI1（M2 第四步） ----------
+     语义对齐 RM0008：CR1 的 MSTR/SPE/BR/CPOL/CPHA/LSBFIRST/DFF/SSM/SSI，
+     CR2 的 SSOE/RXNEIE/TXEIE/ERRIE，SR 的 TXE/RXNE/BSY/OVR/MODF/CRCERR。
+     时序只做帧级：一帧 = 8 位（DFF=1 时 16 位）× 1 个 SCK，SCK = PCLK2 / BR 分频。
+     MISO 用「虚拟从机把 MOSI 回环」代替：读回的字节就是刚发出去的那个。
+     未建模：从机模式、半双工（BIDIMODE）、只收（RXONLY）、硬件 CRC、I2S、
+     逐位驱动 SCK/MOSI 电平 —— 写进去时记 board.faults，不静默。 */
+
+  STM32F103.prototype.spiClockOn = function () {
+    return (this.rcc.apb2enr & (1 << 12)) !== 0;
+  };
+
+  /* 默认 PA4~PA7；AFIO_MAPR bit0 = 1 时整组挪到 PA15/PB3/PB4/PB5 */
+  STM32F103.prototype.spiPins = function () {
+    return SPI1_PINS[(this.afio.mapr & 1) ? 1 : 0];
+  };
+
+  STM32F103.prototype.spiBaud = function () {
+    return this.pclk2() / SPI_BR_DIV[(this.spi.cr1 >>> 3) & 7];
+  };
+
+  STM32F103.prototype.spiBits = function () {
+    return (this.spi.cr1 & 0x0800) ? 16 : 8;
+  };
+
+  /* 模式 0~3 = CPOL×2 + CPHA；只用于显示，模型不做边沿级时序 */
+  STM32F103.prototype.spiMode = function () {
+    var s = this.spi;
+    return ((s.cr1 & 0x2) ? 2 : 0) + ((s.cr1 & 0x1) ? 1 : 0);
+  };
+
+  /* 真能收发的前提：APB2 时钟 + SPE + MSTR（从机模式不走这里） */
+  STM32F103.prototype.spiEnabled = function () {
+    var s = this.spi;
+    return this.spiClockOn() && (s.cr1 & 0x40) !== 0 && (s.cr1 & 0x4) !== 0;
+  };
+
+  STM32F103.prototype.spiFault = function (msg) {
+    if (this.board.faults.indexOf(msg) < 0) this.board.faults.push(msg);
+  };
+
+  /* 一帧走完：TXE 回来、RXNE 置起；上一次没读走就置 OVR（新数据丢、旧数据留） */
+  STM32F103.prototype.spiComplete = function () {
+    var s = this.spi;
+    s.busy = false;
+    s.bitLeft = 0;
+    s.sr &= ~0x80;                                    /* BSY */
+    s.sr |= 0x02;                                     /* TXE */
+    var ovr = (s.sr & 0x01) !== 0;
+    if (ovr) {
+      s.sr |= 0x40;
+      s.overruns++;
+    } else {
+      s.rx = s.tx;                                    /* 虚拟从机：MOSI 回环到 MISO */
+      s.sr |= 0x01;
+      s.rxCount++;
+    }
+    s.txCount++;
+    s.frames++;
+    s.log.push({ tx: s.tx, rx: s.rx, ovr: ovr, cycles: this.cycles });
+    if (s.log.length > 24) s.log.shift();
+  };
+
+  /* 一个 SCK 周期走完，位计数器减一；减到 0 就收一帧 */
+  STM32F103.prototype.spiBitStep = function () {
+    var s = this.spi;
+    if (s.bitLeft <= 0) return;
+    s.bitLeft--;
+    if (s.bitLeft === 0) this.spiComplete();
+  };
+
+  /* SCK 比内核慢，按「位」累计：累计够 PCLK2/SCK 才走一位 */
+  STM32F103.prototype.tickSpi = function (cycles) {
+    var s = this.spi;
+    if (!s.busy) { s.acc = 0; return; }
+    if (!this.spiEnabled()) {
+      s.busy = false;
+      s.bitLeft = 0;
+      s.acc = 0;
+      s.sr |= 0x02;
+      s.sr &= ~0x80;
+      return;
+    }
+    var hz = this.hclk();
+    var baud = this.spiBaud();
+    if (!hz || !baud) return;
+    s.acc += cycles * baud;
+    while (s.acc >= hz) {
+      s.acc -= hz;
+      this.spiBitStep();
+      if (!s.busy) { s.acc = 0; break; }
+    }
+  };
+
+  /* 主机模式下 NSS 被拉低（不是软件管理、也没配成 NSS 输出）→ MODF，SPE/MSTR 被硬件清 */
+  STM32F103.prototype.spiCheckModf = function () {
+    var s = this.spi;
+    if (!this.spiClockOn()) return false;
+    if (!(s.cr1 & 0x40) || !(s.cr1 & 0x4)) return false;
+    if (s.cr1 & 0x200) return false;                  /* SSM=1：NSS 由软件管 */
+    if (s.cr2 & 0x4) return false;                    /* SSOE=1：NSS 是输出 */
+    var p = this.spiPins().nss;
+    if (this.pinLevel(p[0], p[1]) !== 0) return false;
+    s.sr |= 0x20;
+    s.modfCount++;
+    s.cr1 &= ~(0x40 | 0x4);
+    s.busy = false;
+    s.bitLeft = 0;
+    s.sr |= 0x02;
+    s.sr &= ~0x80;
+    return true;
+  };
+
+  /* 写 DR：TXE=1 才能进缓冲；进缓冲后 BSY 立刻置起，一帧走完才回落 */
+  STM32F103.prototype.spiWriteDr = function (value) {
+    var s = this.spi;
+    if (!this.spiEnabled()) return;
+    if (!(s.sr & 0x02)) {
+      this.spiFault('SPI 在 TXE=0 时写 DR：模型按缓冲未空丢弃（真机会覆盖）');
+      return;
+    }
+    s.tx = (s.cr1 & 0x0800) ? (value & 0xFFFF) : (value & 0xFF);
+    s.sr &= ~0x02;
+    if (!s.busy) {
+      s.busy = true;
+      s.bitLeft = this.spiBits();
+      s.acc = 0;
+      s.sr |= 0x80;
+    }
+  };
+
+  STM32F103.prototype.readSpi = function (off) {
+    var s = this.spi;
+    switch (off) {
+      case 0x00: return s.cr1 >>> 0;
+      case 0x04: return s.cr2 >>> 0;
+      case 0x08: {
+        if (s.ovrPend) {                              /* 读 DR 之后再读 SR 才清 OVR */
+          s.sr &= ~0x40;
+          s.ovrPend = false;
+        }
+        return s.sr >>> 0;
+      }
+      case 0x0C: {
+        var data = (s.cr1 & 0x0800) ? (s.rx & 0xFFFF) : (s.rx & 0xFF);
+        s.sr &= ~0x01;                                /* 读 DR 清 RXNE */
+        s.ovrPend = true;
+        return data >>> 0;
+      }
+      case 0x10: return s.crcpr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeSpi = function (off, value) {
+    var s = this.spi;
+    value = value >>> 0;
+    switch (off) {
+      case 0x00: {
+        s.cr1 = value & 0xFFFF;                       /* bit4 是 BR[1]，不是保留位 */
+        if (!(s.cr1 & 0x40)) {                        /* SPE=0：关外设，进行中的传输作废 */
+          s.busy = false;
+          s.bitLeft = 0;
+          s.acc = 0;
+          s.sr |= 0x02;
+          s.sr &= ~0x80;
+        }
+        if (s.cr1 & 0x8000) this.spiFault('SPI 半双工未建模（BIDIMODE）');
+        if (s.cr1 & 0x0400) this.spiFault('SPI 只收模式未建模（RXONLY）');
+        if (s.cr1 & 0x2000) this.spiFault('SPI 硬件 CRC 未建模（CRCEN）');
+        if ((s.cr1 & 0x40) && !(s.cr1 & 0x4)) this.spiFault('SPI 从机模式未建模（只做主机的帧级收发）');
+        this.spiCheckModf();
+        return;
+      }
+      case 0x04: s.cr2 = value & 0x00E7; return;
+      case 0x08:
+        if (!(value & 0x10)) s.sr &= ~0x10;           /* CRCERR 是 rc_w0 */
+        return;
+      case 0x0C: this.spiWriteDr(value); return;
+      case 0x10: s.crcpr = value & 0xFFFF; return;
+      case 0x1C:
+        if (value) this.spiFault('SPI 的 I2S 模式未建模（I2SCFGR）');
+        return;
+      case 0x20:
+        if (value) this.spiFault('SPI 的 I2S 预分频未建模（I2SPR）');
+        return;
+      default: return;
+    }
+  };
+
+  /* 给界面用的只读快照 */
+  STM32F103.prototype.spiInfo = function () {
+    var s = this.spi;
+    var pins = this.spiPins();
+    return {
+      clock: this.spiClockOn(),
+      enabled: this.spiEnabled(),
+      master: (s.cr1 & 0x4) !== 0,
+      slave: (s.cr1 & 0x40) !== 0 && (s.cr1 & 0x4) === 0,
+      clockHz: this.spiBaud(),
+      prescaler: SPI_BR_DIV[(s.cr1 >>> 3) & 7],
+      mode: this.spiMode(),
+      lsbFirst: (s.cr1 & 0x80) !== 0,
+      bits: this.spiBits(),
+      remap: (this.afio.mapr & 1) !== 0,
+      pins: { sck: pins.sck, miso: pins.miso, mosi: pins.mosi, nss: pins.nss },
+      frames: s.frames,
+      tx: s.tx,
+      rx: s.rx,
+      txe: (s.sr & 0x02) !== 0,
+      rxne: (s.sr & 0x01) !== 0,
+      bsy: (s.sr & 0x80) !== 0,
+      ovr: (s.sr & 0x40) !== 0,
+      modf: (s.sr & 0x20) !== 0,
+      overruns: s.overruns,
+      log: s.log.slice(-8)
+    };
+  };
+
+  STM32F103.prototype.spiIrqPending = function () {
+    var s = this.spi;
+    if ((s.sr & 0x01) && (s.cr2 & 0x40)) return true;  /* RXNEIE */
+    if ((s.sr & 0x02) && (s.cr2 & 0x80)) return true;  /* TXEIE */
+    if ((s.sr & 0x60) && (s.cr2 & 0x20)) return true;  /* OVR/MODF + ERRIE */
+    return false;
+  };
+
   /* ---------- USART1 ---------- */
 
   STM32F103.prototype.usart1On = function () {
@@ -1324,6 +1571,7 @@
     }
     this.tickTim2(cycles);
     this.tickAdc(cycles);
+    this.tickSpi(cycles);
     this.checkInterrupt();
   };
 
@@ -1342,7 +1590,8 @@
     }
   };
 
-  /* 按异常号从小到大挑一条：15 SysTick → 22~26 EXTI0~4 → 34 ADC → 39 EXTI5~9 → 44 TIM2 → 56 EXTI15_10 */
+  /* 按异常号从小到大挑一条：
+     15 SysTick → 22~26 EXTI0~4 → 34 ADC → 39 EXTI5~9 → 44 TIM2 → 51 SPI1 → 56 EXTI15_10 */
   STM32F103.prototype.extiPending = function (from, to) {
     for (var line = from; line <= to; line++) {
       if (!(this.exti.pr & this.exti.imr & (1 << line))) continue;
@@ -1371,6 +1620,10 @@
     if (this.pendingTim2 && (this.tim2.dier & 0x1F) && this.nvicEnabled(TIM2_IRQN)) {
       this.pendingTim2 = false;
       this.enterException(TIM2_EXCEPTION);
+      return;
+    }
+    if (this.spiIrqPending() && this.nvicEnabled(SPI_IRQN)) {
+      this.enterException(SPI_EXCEPTION);
       return;
     }
     line = this.extiPending(10, 15);
@@ -1416,10 +1669,15 @@
     TIM2_BASE: TIM2_BASE,
     EXTI_BASE: EXTI_BASE,
     ADC1_BASE: ADC1_BASE,
+    SPI1_BASE: SPI1_BASE,
     TIM2_IRQN: TIM2_IRQN,
     TIM2_EXCEPTION: TIM2_EXCEPTION,
     ADC_IRQN: ADC_IRQN,
     ADC_EXCEPTION: ADC_EXCEPTION,
+    SPI_IRQN: SPI_IRQN,
+    SPI_EXCEPTION: SPI_EXCEPTION,
+    SPI_BR_DIV: SPI_BR_DIV,
+    SPI1_PINS: SPI1_PINS,
     ADC_SMP_CYCLES: ADC_SMP_CYCLES,
     VREF_MV: VREF_MV,
     EXTI_IRQ: EXTI_IRQ,

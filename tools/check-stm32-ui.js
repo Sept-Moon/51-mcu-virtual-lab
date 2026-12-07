@@ -55,6 +55,7 @@ async function armState(page) {
           lit: cells.filter(c => !c.classList.contains('off')).length,
           sel: (document.querySelector('#arm-pins .arm-pin-cell.sel') || { getAttribute: () => '' })
             .getAttribute('data-pin'),
+          spi: cells.filter(c => c.classList.contains('spi')).map(c => c.getAttribute('data-pin')),
           detail: el('arm-pin-detail').textContent
         };
       })(),
@@ -91,6 +92,19 @@ async function armState(page) {
           const c = document.querySelector('#arm-pins .arm-pin-cell.ana');
           return c ? { pin: c.getAttribute('data-pin'), w: c.lastChild.style.width } : null;
         })()
+      },
+      spi: {
+        frames: el('arm-spi-frames').textContent,
+        rate: el('arm-spi-rate').textContent,
+        tx: el('arm-spi-tx').textContent,
+        rx: el('arm-spi-rx').textContent,
+        flag: el('arm-spi-flag').textContent,
+        mode: el('arm-spi-mode').textContent,
+        pins: el('arm-spi-pins').textContent,
+        tip: el('arm-spi-tip').textContent,
+        idle: !!document.querySelector('#dlg-arm .arm-spi.idle'),
+        bits: Array.from(document.querySelectorAll('#arm-spi-bits .arm-spi-bit')).map(b => b.textContent),
+        hi: Array.from(document.querySelectorAll('#arm-spi-bits .arm-spi-bit.hi')).length
       }
     };
   });
@@ -347,6 +361,49 @@ async function armState(page) {
     ok(st.led === true, '满量程时 PC13 重新点亮');
     ok(st.log.indexOf('告警') < 0, '拧动电位器后仍无告警');
     await page.screenshot({ path: SHOT });
+
+    /* SPI1 主机示例：交替发字节、位流条、回环读回 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="spi"]').click());
+    await sleep(1500);
+    st = await armState(page);
+    ok(Number(st.spi.frames.replace(/[^\d]/g, '')) > 3, 'SPI1 已完成 ' + st.spi.frames);
+    ok(st.spi.rate.indexOf('562.5 kHz') >= 0 && st.spi.rate.indexOf('/128') >= 0,
+      '卡片标出 SCK 562.5 kHz、128 分频：' + st.spi.rate);
+    ok(st.spi.mode === '主机 · 模式 0 · 8 位', '卡片标出主机 / 模式 0 / 8 位：' + st.spi.mode);
+    ok(st.spi.pins.indexOf('SCK PA5') >= 0 && st.spi.pins.indexOf('MISO PA6') >= 0 &&
+      st.spi.pins.indexOf('MOSI PA7') >= 0, '卡片标出三根默认引脚：' + st.spi.pins);
+    ok(!st.spi.idle, 'SPI1 使能后卡片不灰化');
+    ok(st.spi.flag === '无', '没有溢出与模式错：' + st.spi.flag);
+    ok(st.spi.bits.length === 8, '位流条按 8 位帧宽画 8 格，实测 ' + st.spi.bits.length);
+    ok(/^0x[0-9A-F]{2}$/.test(st.spi.tx) && /^0x[0-9A-F]{2}$/.test(st.spi.rx),
+      '收发字节按两位十六进制显示：' + st.spi.tx + ' / ' + st.spi.rx);
+    ok(st.spi.rx === st.spi.tx, '虚拟从机回环，收到的就是发出去的：' + st.spi.tx);
+    const ones = (parseInt(st.spi.tx.slice(2), 16).toString(2).padStart(8, '0')
+      .split('').filter(c => c === '1').length);
+    ok(st.spi.hi === ones, '位流条高电平格数与字节里 1 的个数一致：' + st.spi.hi + ' / ' + ones);
+    ok(st.spi.bits.join('') === (parseInt(st.spi.tx.slice(2), 16).toString(2).padStart(8, '0')),
+      '位流条按 MSB 在前排出整字节：' + st.spi.bits.join(''));
+    ok(st.spi.tip.indexOf('回环') >= 0 && st.spi.tip.indexOf('1024') >= 0,
+      '卡片说明回环与一帧 1024 个内核周期：' + st.spi.tip);
+    ok(st.led === true, 'SPI 示例点亮 PC13 表示在跑');
+    ok(st.adc.idle, 'SPI 示例没开 ADC，ADC 卡片仍灰化');
+    ok(st.log.indexOf('告警') < 0, 'SPI 示例没有未建模告警');
+    await page.screenshot({ path: SHOT });
+
+    /* 点 PA5：详情应带 SPI1_SCK 角色 */
+    await page.evaluate(() => document.querySelector('#arm-pins [data-pin="A5"]').click());
+    await sleep(320);
+    st = await armState(page);
+    ok(st.board.detail.indexOf('SPI1_SCK') > 0, 'PA5 详情带 SPI1_SCK 角色：' + st.board.detail);
+    ok(st.board.spi.join(',') === 'A5,A6,A7', '开发板上三根 SPI 信号脚被标出来：' + st.board.spi.join(','));
+
+    /* 切回点灯：SPI 卡片应回到灰化、帧数清零 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="blink"]').click());
+    await sleep(400);
+    st = await armState(page);
+    ok(st.spi.idle, '点灯示例下 SPI1 没使能，卡片灰化');
+    ok(st.spi.frames === '0 帧', '切走后帧数清零：' + st.spi.frames);
+    ok(st.spi.tx === '—' && st.spi.rx === '—', '切走后收发字节回到占位符');
 
     /* 复位：周期归零并暂停 */
     await page.evaluate(() => document.getElementById('arm-reset').click());
