@@ -12031,6 +12031,11 @@
       cell.textContent = !info.enabled ? '关'
         : (info.duty < 0 ? '非 PWM' : (info.duty * 100).toFixed(1) + '%');
     }
+    /* 滑杆没被手动拖过就跟着模型走：载入示例那一刻内核还没跑，第一次同步会停在 0 */
+    if (st.demo === 'pwm' && !st.sliderTouched) {
+      var ch2 = vm.tim2Channel(1);
+      if (ch2.enabled && ch2.duty >= 0) armSyncSlider();
+    }
     armDrawWave();
   }
 
@@ -12149,6 +12154,7 @@
       st.hint = '示例：开 GPIOC 时钟、配 PC13 推挽输出，主循环延时翻转 BSRR。';
     }
     st.demo = name;
+    st.sliderTouched = false;
     st.vm.load(pkg.flash);
     var tabs = document.querySelectorAll('[data-arm-demo]');
     for (var i = 0; i < tabs.length; i++) {
@@ -12201,7 +12207,8 @@
       demo: 'blink',
       running: false,
       raf: 0,
-      hint: ''
+      hint: '',
+      sliderTouched: false
     };
     armPreview = st;
 
@@ -12222,8 +12229,14 @@
 
     var slider = armEl('arm-pwm-slider');
     if (slider) {
-      slider.oninput = function () { armSetDuty(Number(this.value)); };
-      slider.onchange = function () { armSetDuty(Number(this.value)); };
+      slider.oninput = function () {
+        st.sliderTouched = true;          /* 手动拖过就不再被模型回写 */
+        armSetDuty(Number(this.value));
+      };
+      slider.onchange = function () {
+        st.sliderTouched = true;
+        armSetDuty(Number(this.value));
+      };
     }
 
     var key = armEl('arm-key');

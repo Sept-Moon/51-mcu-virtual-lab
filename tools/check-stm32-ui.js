@@ -37,6 +37,7 @@ async function armState(page) {
       duty2: el('arm-pwm-duty2').textContent,
       duty3: el('arm-pwm-duty3').textContent,
       setv: el('arm-pwm-setv').textContent,
+      slider: el('arm-pwm-slider').value,
       wavePixels: (() => {
         const cv = el('arm-pwm-wave');
         const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
@@ -130,6 +131,8 @@ async function armState(page) {
     ok(st.duty1 === '25.0%' && st.duty2 === '50.0%' && st.duty3 === '75.0%',
       '三路占空比 25% / 50% / 75%：' + st.duty1 + ' ' + st.duty2 + ' ' + st.duty3);
     ok(st.wavePixels > 400, '波形画布有内容，非透明像素 ' + st.wavePixels);
+    ok(st.slider === '25' && st.setv === '25%',
+      '滑杆跟随示例初始占空比 25%：滑杆 ' + st.slider + ' / 读数 ' + st.setv);
     ok(st.pwmUpd.indexOf('更新') === 0 && Number(st.pwmUpd.replace(/[^\d]/g, '')) > 0,
       '更新事件计数在增长：' + st.pwmUpd);
     const updBefore = Number(st.pwmUpd.replace(/[^\d]/g, ''));
