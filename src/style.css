@@ -4986,6 +4986,61 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
+.arm-fw {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(63, 154, 214, .35);
+  border-radius: 7px;
+  background: var(--accent-soft);
+  font-size: 10.5px;
+  color: var(--ink);
+  min-width: 0;
+}
+.arm-fw[hidden] { display: none; }
+.arm-fw.bad { border-color: rgba(214, 90, 80, .45); background: rgba(214, 90, 80, .08); }
+.arm-fw-k {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  letter-spacing: .04em;
+  color: var(--accent-strong);
+}
+.arm-fw.bad .arm-fw-k { color: #C4554A; }
+.arm-fw b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.arm-fw span[id="arm-fw-meta"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.arm-fw-clear {
+  flex: 0 0 auto;
+  margin-left: auto;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.arm-fw-clear:hover { color: var(--ink); }
 .arm-log {
   margin: 10px 0 0;
   height: 130px;  overflow: auto;

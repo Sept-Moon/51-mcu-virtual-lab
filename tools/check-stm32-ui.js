@@ -149,7 +149,7 @@ async function armState(page) {
     let st = await armState(page);
     ok(st.open, '预览面板已打开');
     ok(st.state === '运行中', '打开后点灯示例自动运行');
-    ok(st.badge === 'M2 预览', '右上角徽标是 M2 预览，实际 ' + st.badge);
+    ok(st.badge === 'M3 预览', '右上角徽标是 M3 预览，实际 ' + st.badge);
     ok(errors.length === 0, '无脚本错误：' + errors.join(' | '));
 
     /* 等几个虚拟周期，确认周期在走、LED 至少亮过一次 */
@@ -415,22 +415,29 @@ async function armState(page) {
       const f = document.querySelector('#dlg-arm .arm-foot').getBoundingClientRect();
       return { noteH: Math.round(n.height), footH: Math.round(f.height), noteW: Math.round(n.width) };
     });
+    const noteWidth = await page.evaluate(() => {
+      const n = document.querySelector('#dlg-arm .arm-note');
+      return { client: Math.round(n.getBoundingClientRect().width), scroll: n.scrollWidth };
+    });
     await page.evaluate(() => document.getElementById('arm-export').click());
     await sleep(400);
     const btnState = await page.evaluate(() => {
       const n = document.querySelector('#dlg-arm .arm-note').getBoundingClientRect();
       const f = document.querySelector('#dlg-arm .arm-foot').getBoundingClientRect();
+      const noteEl = document.querySelector('#dlg-arm .arm-note');
       return {
         text: document.getElementById('arm-export').textContent,
         title: document.getElementById('arm-export').title || '',
         noteH: Math.round(n.height), footH: Math.round(f.height), noteW: Math.round(n.width),
+        noteSW: noteEl.scrollWidth,
       };
     });
     ok(btnState.text.indexOf('已导出') === 0, '点完按钮当场给出反馈：' + btnState.text);
     ok(btnState.title.indexOf('8 个文件') > 0, '按钮 title 补出文件数：' + btnState.title);
-    ok(btnState.noteH === footBefore.noteH && btnState.noteW === footBefore.noteW,
+    /* 说明内容是整段单行放得下：高度不变，且没溢出到需要横向滚动 */
+    ok(btnState.noteH === footBefore.noteH && btnState.noteSW <= btnState.noteW + 1,
       '导出反馈不把底部说明挤到第二行（前 ' + footBefore.noteH + 'px / 后 ' + btnState.noteH + 'px，'
-      + footBefore.noteW + ' → ' + btnState.noteW + 'px）');
+      + '文本 ' + btnState.noteSW + 'px 放进 ' + btnState.noteW + 'px）');
     ok(btnState.footH === footBefore.footH, '底部整行高度不跳：' + btnState.footH + 'px');
 
     let zipName = '';
@@ -469,9 +476,82 @@ async function armState(page) {
     ok(raw2.indexOf('SPI1->DR = tx') < 0, 'ADC 那份 main.c 不再夹带 SPI 收发代码');
     ok(errors.length === 0, '导出过程无脚本错误：' + errors.join(' | '));
 
+    /* 载入真实编译器产物：把 docs/firmware/blink.hex 塞进文件选择器 */
+    const loadBtn = await page.evaluate(() => {
+      const b = document.getElementById('arm-load');
+      return { text: b.textContent, aria: b.getAttribute('aria-label') || '', disabled: !!b.disabled };
+    });
+    ok(loadBtn.text === '载入固件' && !loadBtn.disabled, '面板上点的到「载入固件」按钮');
+    ok(/hex/i.test(loadBtn.aria), '按钮 aria 说明接收 .hex / .bin：' + loadBtn.aria);
+
+    const fwFile = path.join(ROOT, 'docs', 'firmware', 'blink.hex');
+    const fileInput = await page.$('#arm-fw-file');
+    await fileInput.uploadFile(fwFile);
+    await sleep(1500);
+    const fw = await page.evaluate(() => ({
+      hidden: document.getElementById('arm-fw').hidden,
+      bad: document.getElementById('arm-fw').classList.contains('bad'),
+      name: document.getElementById('arm-fw-name').textContent,
+      meta: document.getElementById('arm-fw-meta').textContent,
+      demoOn: Array.from(document.querySelectorAll('[data-arm-demo]')).filter(b => b.classList.contains('on')).length
+    }));
+    ok(!fw.hidden, '载入后状态条出现');
+    ok(!fw.bad && fw.name === 'blink.hex', '状态条显示文件名：' + fw.name);
+    ok(/20005000/.test(fw.meta) && /\d+ B/.test(fw.meta), '状态条写明字节数与 SP：' + fw.meta);
+    ok(fw.demoOn === 0, '外部固件下示例按钮不再高亮');
+    st = await armState(page);
+    ok(st.led, '载入的 GCC 产物真的把 PC13 点亮了');
+    ok(/72/.test(st.clock), '时钟卡片跟随固件切到 72 MHz：' + st.clock);
+
+    /* 换一份产物：串口固件真的从 USART1 打出字符 */
+    await (await page.$('#arm-fw-file')).uploadFile(path.join(ROOT, 'docs', 'firmware', 'uart.hex'));
+    await sleep(2000);
+    st = await armState(page);
+    const uartFw = await page.evaluate(() => ({
+      name: document.getElementById('arm-fw-name').textContent,
+      hidden: document.getElementById('arm-fw').hidden
+    }));
+    ok(!uartFw.hidden && uartFw.name === 'uart.hex', '换一份固件后状态条跟着换：' + uartFw.name);
+    ok(/Hello STM32/.test(st.log), '载入的串口固件真的打出了 Hello STM32');
+
+    /* 外部固件没有可导出的工程源码 */
+    await page.evaluate(() => document.getElementById('arm-export').click());
+    await sleep(300);
+    st = await armState(page);
+    ok(/外部固件/.test(st.log), '外部固件下点导出被明确拒绝');
+
+    /* 坏固件：校验不过不许装载，状态条转红 */
+    st = await armState(page);
+    const cycBeforeBad = st.cycles;
+    const badFile = path.join(dlDir, 'broken.hex');
+    fs.writeFileSync(badFile, ':020000040800F2\n:00000001FF\n');
+    await (await page.$('#arm-fw-file')).uploadFile(badFile);
+    await sleep(700);
+    const badState = await page.evaluate(() => ({
+      bad: document.getElementById('arm-fw').classList.contains('bad'),
+      meta: document.getElementById('arm-fw-meta').textContent,
+      name: document.getElementById('arm-fw-name').textContent,
+      stillFw: document.getElementById('arm-fw').hidden === false
+    }));
+    ok(badState.bad, '坏固件让状态条进入错误态');
+    ok(/向量表|校验和|缺少|记录/.test(badState.meta), '状态条写清拒绝原因：' + badState.meta);
+    st = await armState(page);
+    ok(st.cycles > cycBeforeBad, '坏固件被拒绝后上一份镜像还在跑（周期继续涨）');
+
+    /* 清除：回到点灯示例 */
+    await page.evaluate(() => document.getElementById('arm-fw-clear').click());
+    await sleep(500);
+    const cleared = await page.evaluate(() => ({
+      hidden: document.getElementById('arm-fw').hidden,
+      on: (document.querySelector('[data-arm-demo="blink"]') || {}).className || ''
+    }));
+    ok(cleared.hidden, '清除后状态条收起');
+    ok(/\bon\b/.test(cleared.on), '清除后自动回到点灯示例');
+
     /* 切回 SPI 继续后续断言 */
     await page.evaluate(() => document.querySelector('[data-arm-demo="spi"]').click());
     await sleep(900);
+
 
     /* 切回点灯：SPI 卡片应回到灰化、帧数清零 */
     await page.evaluate(() => document.querySelector('[data-arm-demo="blink"]').click());

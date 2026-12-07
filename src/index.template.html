@@ -819,7 +819,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <h3 id="arm-title">STM32F103C8T6</h3>
         <p class="arm-sub">Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM</p>
       </div>
-      <span class="arm-tag">M2 预览</span>
+      <span class="arm-tag">M3 预览</span>
     </div>
     <div class="arm-grid">
       <section class="arm-board" aria-label="开发板">
@@ -883,6 +883,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-arm-demo="exti">EXTI 按键</button>
           <button type="button" data-arm-demo="adc">ADC 采样</button>
           <button type="button" data-arm-demo="spi">SPI1 主机</button>
+        </div>
+        <div class="arm-fw" id="arm-fw" hidden>
+          <span class="arm-fw-k">外部固件</span>
+          <b id="arm-fw-name">—</b>
+          <span id="arm-fw-meta"></span>
+          <button id="arm-fw-clear" class="arm-fw-clear" type="button">清除</button>
         </div>
         <section class="arm-pwm" aria-label="TIM2 PWM">
           <div class="arm-pwm-head">
@@ -960,8 +966,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。可把当前示例导出成 MDK-ARM 工程。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。可载入 .hex / .bin 固件，示例也能导出 MDK-ARM 工程。</span>
       <div class="arm-acts">
+        <button id="arm-load" class="ghost" type="button" aria-label="载入 hex 或 bin 固件到 Flash 并运行">载入固件</button>
+        <input id="arm-fw-file" type="file" accept=".hex,.ihx,.bin" hidden>
         <button id="arm-export" class="ghost" type="button" aria-label="把当前示例导出为 MDK-ARM 工程包">导出工程</button>
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>
@@ -1055,6 +1063,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 /*__STM32__*/
 /*__STM32DEMO__*/
 /*__STM32EXPORT__*/
+/*__STM32FIRMWARE__*/
 </script>
 <script>
 /*__HW__*/

@@ -158,10 +158,81 @@ function vmWith(words, data) {
 
 /* ---------- 未实现指令给出地址 ---------- */
 {
-  const vm = vmWith([0xBF00]);   /* NOP 属于未实现编码 */
+  const vm = vmWith([0xDE00]);   /* UDF 仍然未实现 */
   vm.step();
   ok(!!vm.error && vm.error.addr === FLASH + 0x100, '未实现指令在错误里带上 PC 地址');
-  ok(/0xbf00/i.test(vm.error.message), '错误信息里带指令编码');
+  ok(/UDF/.test(vm.error.message), '错误信息说明是未定义指令');
+}
+
+/* ---------- 0xBF00 是 NOP，不是未实现 ---------- */
+{
+  const vm = vmWith([0xBF00, 0x2107]);
+  vm.step();
+  ok(!vm.error, '0xbf00 按 NOP 执行');
+  vm.step();
+  ok(vm.get(1) === 7, 'NOP 之后的下一条照常执行');
+}
+
+/* ---------- 0xAF00 是 ADD r7, SP, #0，不是 PC 相对 ADR ---------- */
+{
+  const vm = vmWith([0xAF00]);   /* 编译器给帧指针的标准开场 */
+  vm.set(13, 0x20005000);
+  vm.step();
+  ok(vm.get(7) === 0x20005000, 'ADD r7, SP, #0 取的是 SP，不是 PC');
+  const vm2 = vmWith([0xA702]);  /* ADR r7, [pc, #8] */
+  vm2.step();
+  ok(vm2.get(7) === FLASH + 0x10C, 'ADR 仍然按 PC 对齐后加偏移');
+}
+
+/* ---------- 32 位立即数展开（真实编译器产物用到的三种形状） ---------- */
+{
+  const words = [
+    0xF04F, 0x6200,   /* mov.w r2, #0x08000000 */
+    0xF04F, 0x5200,   /* mov.w r2, #0x20000000 */
+    0xF043, 0x7380,   /* orr.w r3, r3, #0x01000000 */
+    0xF043, 0x7300    /* orr.w r3, r3, #0x02000000 */
+  ];
+  const vm = vmWith(words);
+  vm.step();
+  ok(vm.get(2) === 0x08000000, 'mov.w 立即数按 imm3 旋转：0x08000000');
+  vm.r[15] = FLASH + 0x104;
+  vm.step();
+  ok(vm.get(2) === 0x20000000, 'mov.w 立即数按 imm3 旋转：0x20000000');
+  vm.r[15] = FLASH + 0x108;
+  vm.set(3, 0);
+  vm.step();
+  ok(vm.get(3) === 0x01000000, '旋转量含 imm8 最高位：0x01000000');
+  vm.r[15] = FLASH + 0x10C;
+  vm.set(3, 0);
+  vm.step();
+  ok(vm.get(3) === 0x02000000, 'imm8 最高位为 0：0x02000000');
+}
+
+/* ---------- MOVW 的 i 位不能漏 ---------- */
+{
+  const vm = vmWith([0xF646, 0x0268]);   /* movw r2, #0x6868 */
+  vm.step();
+  ok(vm.get(2) === 0x6868, 'MOVW 带上 i 位拼出 0x6868');
+}
+
+/* ---------- CMP.W 立即数（i=1 的数据处理） ---------- */
+{
+  const vm = vmWith([0xF5B3, 0x6F00, 0xBF00]);   /* cmp.w r3, #0x800 */
+  vm.set(3, 0x800);
+  vm.step();
+  ok(vm.z === true && !vm.error, 'cmp.w 立即数相等时置 Z');
+}
+
+/* ---------- UBFX / SBFX ---------- */
+{
+  const vm = vmWith([0xF3C3, 0x030B, 0xF343, 0x0303]);
+  vm.set(3, 0x12345ABC);
+  vm.step();
+  ok(vm.get(3) === 0xABC, 'ubfx 取低 12 位');
+  vm.r[15] = FLASH + 0x104;
+  vm.set(3, 0x00000008);
+  vm.step();
+  ok(vm.get(3) === 0xFFFFFFF8, 'sbfx 取 4 位并按符号扩展');
 }
 
 /* ---------- 未映射地址 ---------- */

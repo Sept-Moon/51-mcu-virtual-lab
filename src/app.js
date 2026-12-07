@@ -12545,6 +12545,105 @@
     armRender();
   }
 
+  /* 外部固件条：载入成功后显示文件名、字节数、SP 与入口；失败时显示第一条错误。 */
+  function armFwBar(file, res) {
+    var box = armEl('arm-fw');
+    if (!box) return;
+    box.hidden = false;
+    box.classList.toggle('bad', !(res && res.ok));
+    var nameEl = armEl('arm-fw-name');
+    if (nameEl) nameEl.textContent = file ? file.name : '—';
+    var meta = armEl('arm-fw-meta');
+    if (meta) {
+      if (res && res.ok) {
+        meta.textContent = res.bytes + ' B · SP 0x' + hexPad(res.sp, 8) + ' · 入口 0x' + hexPad(res.reset, 8)
+          + (res.warnings.length ? ' · ' + res.warnings[0] : '');
+      } else {
+        meta.textContent = res && res.errors && res.errors.length ? res.errors[0] : '未载入';
+      }
+    }
+  }
+
+  /* 载入 .hex / .bin：解析 → 校验 → 写 Flash → 按向量表复位 → 开跑。
+     校验不过就停在原地，把原因写进串口输出，不拿半截镜像去跑。 */
+  function armLoadFirmware(file) {
+    var st = armPreview;
+    var fw = window.STM32Firmware;
+    if (!st || !file) return;
+    if (!fw) {
+      log('固件装载模块没有加载，请重新构建页面后再试。', 'err');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var res = null;
+      try {
+        res = fw.parse(file.name, new Uint8Array(reader.result));
+      } catch (e) {
+        armFwBar(file, { ok: false, errors: ['解析失败：' + (e && e.message ? e.message : e)] });
+        log('载入 ' + file.name + ' 失败：' + (e && e.message ? e.message : e), 'err');
+        return;
+      }
+      armFwBar(file, res);
+      if (!res.ok) {
+        var why = res.errors.slice(0, 3).join('；');
+        log('载入 ' + file.name + ' 被拒绝：' + why, 'err');
+        if (res.errors.length > 3) log('还有 ' + (res.errors.length - 3) + ' 条问题没列出来。', 'dim');
+        return;
+      }
+      try {
+        fw.loadInto(st.vm, res);
+      } catch (e2) {
+        log('写入 Flash 失败：' + (e2 && e2.message ? e2.message : e2), 'err');
+        armFwBar(file, { ok: false, errors: [String(e2 && e2.message ? e2.message : e2)] });
+        return;
+      }
+      st.demo = 'external';
+      st.fw = { name: file.name, result: res };
+      st.sliderTouched = false;
+      st.adcTouched = false;
+      st.hint = '外部固件：' + file.name + '（' + res.bytes + ' 字节），入口 0x' + hexPad(res.reset, 8)
+        + '。按向量表复位后直接运行；中止后按「复位」会重载同一份镜像。';
+      var tabs = document.querySelectorAll('[data-arm-demo]');
+      for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('on');
+      armRender();
+      armSetRunning(true);
+      log('已载入 ' + file.name + '：' + res.bytes + ' 字节，' + (res.format === 'hex' ? 'Intel HEX' : '裸 bin')
+        + '，' + res.segments.length + ' 段，SP 0x' + hexPad(res.sp, 8) + '，入口 0x' + hexPad(res.reset, 8) + '。', 'ok');
+      if (res.warnings.length) log(res.warnings.join('；'), 'dim');
+    };
+    reader.onerror = function () {
+      log('读不了 ' + file.name + '：' + (reader.error && reader.error.message ? reader.error.message : '文件读取错误'), 'err');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function armClearFirmware() {
+    var st = armPreview;
+    if (!st) return;
+    var box = armEl('arm-fw');
+    if (box) box.hidden = true;
+    st.fw = null;
+    armLoadDemo('blink', true);
+  }
+
+  /* 复位外部固件：同一份镜像重写入 Flash，按向量表重来一遍，保持暂停 */
+  function armReloadFirmware() {
+    var st = armPreview;
+    var fw = window.STM32Firmware;
+    if (!st || !fw) return;
+    if (!st.fw) { armLoadDemo('blink', true); return; }
+    try {
+      fw.loadInto(st.vm, st.fw.result);
+    } catch (e) {
+      log('重载 ' + st.fw.name + ' 失败：' + (e && e.message ? e.message : e), 'err');
+      return;
+    }
+    armFwBar({ name: st.fw.name }, st.fw.result);
+    armSetRunning(false);
+    log('已复位到 ' + st.fw.name + ' 的入口 0x' + hexPad(st.fw.result.reset, 8) + '。', 'dim');
+  }
+
   function armLoadDemo(name, paused) {
     var st = armPreview;
     if (!st || !window.STM32DEMO) return;
@@ -12575,6 +12674,9 @@
       st.hint = '示例：开 GPIOC 时钟、配 PC13 推挽输出，主循环延时翻转 BSRR。';
     }
     st.demo = name;
+    st.fw = null;
+    var fwBox = armEl('arm-fw');
+    if (fwBox) fwBox.hidden = true;
     st.sliderTouched = false;
     st.adcTouched = false;
     st.vm.load(pkg.flash);
@@ -12634,6 +12736,10 @@
       return;
     }
     if (!st) return;
+    if (st.demo === 'external') {
+      log('外部固件没有对应的源码，导出不了工程；先点一个示例再导出。', 'err');
+      return;
+    }
     var btn = armEl('arm-export');
     try {
       var built = builder.build(st.demo);
@@ -12671,6 +12777,7 @@
       hint: '',
       sliderTouched: false,
       adcTouched: false,
+      fw: null,
       pinSel: ''
     };
     armPreview = st;
@@ -12680,10 +12787,24 @@
       armSetRunning(!st.running);
     };
     armEl('arm-reset').onclick = function () {
-      armLoadDemo(st.demo, true);
+      if (st.demo === 'external') armReloadFirmware();
+      else armLoadDemo(st.demo, true);
     };
     armEl('arm-export').onclick = armExportProject;
     armEl('arm-close').onclick = armPreviewClose;
+
+    var loadBtn = armEl('arm-load');
+    var fileInput = armEl('arm-fw-file');
+    if (loadBtn && fileInput) {
+      loadBtn.onclick = function () { try { fileInput.click(); } catch (e) {} };
+      fileInput.onchange = function () {
+        var f = this.files && this.files[0];
+        if (f) armLoadFirmware(f);
+        this.value = '';               /* 允许连续选同一个文件 */
+      };
+    }
+    var clearBtn = armEl('arm-fw-clear');
+    if (clearBtn) clearBtn.onclick = armClearFirmware;
 
     var tabs = document.querySelectorAll('[data-arm-demo]');
     for (var i = 0; i < tabs.length; i++) {
@@ -12754,7 +12875,8 @@
     if (!armPreview) armPreviewCreate();
     mask.classList.add('on');
     mask.setAttribute('aria-hidden', 'false');
-    armLoadDemo(armPreview.demo || 'blink', false);
+    if (armPreview.demo === 'external' && armPreview.fw) armReloadFirmware();
+    else armLoadDemo(armPreview.demo || 'blink', false);
     try { armEl('arm-close').focus({ preventScroll: true }); } catch (e) { try { armEl('arm-close').focus(); } catch (e2) {} }
     log('STM32F103C8T6 预览：独立板级，不会改动当前工程。', 'dim');
   }

@@ -55,6 +55,30 @@ function withVectors(reset, handler15) {
   ok(st.sysclk() === 8000000, '关 PLL 后自动回退 HSI');
 }
 
+/* ---------- RCC 就绪位：真实固件靠轮询 PLLRDY / SWS 才能往下走 ---------- */
+{
+  const st = new STM32F103();
+  ok((st.read32(0x40021000) & 0x02000000) === 0, '复位时 PLLRDY 未置位');
+  st.write32(0x40021000, 0x01010000);              /* HSEON | PLLON */
+  ok((st.read32(0x40021000) & 0x02000000) !== 0, '写 PLLON 后读回 PLLRDY');
+  ok((st.read32(0x40021000) & 0x01000000) !== 0, 'PLLON 本身仍然可读');
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | 2);
+  ok(((st.read32(0x40021004) >>> 2) & 3) === 2, 'CFGR.SW=PLL 时 SWS 立刻报 PLL');
+  st.write32(0x40021000, 0);                       /* 关 PLL */
+  ok((st.read32(0x40021000) & 0x02000000) === 0, '关 PLL 后 PLLRDY 跟着清掉');
+}
+
+/* ---------- FLASH 接口：开 72 MHz 前必写 ACR ---------- */
+{
+  const st = new STM32F103();
+  ok((st.read32(0x40022000) & 0x7) === 0, '复位后 ACR 的等待周期为 0');
+  st.write32(0x40022000, 0x12);                    /* PRFTBE | LATENCY=2 */
+  ok(st.read32(0x40022000) === 0x12, 'ACR 可写可读');
+  ok(st.read32(0x4002200C) === 0, 'SR 恒为不忙');
+  st.write32(0x4002200C, 0xFFFFFFFF);
+  ok(st.read32(0x4002200C) === 0, 'SR 的忙标志不会被写进去');
+}
+
 /* ---------- GPIO 时钟门控 ---------- */
 {
   const st = new STM32F103();
@@ -1210,6 +1234,129 @@ const SPI_CR1_562K = 0x374;
   const readme = spi.files[5].content;
   ok(readme.indexOf('stm32f103c8-spi.uvprojx') > 0, '说明里点明工程文件名');
   ok(readme.indexOf('不做烧写') > 0, '说明里明确本工具不烧写');
+}
+
+/* ---------- 固件装载：HEX 往返、校验、拒绝坏镜像 ---------- */
+{
+  const fw = require('./src/stm32-firmware.js');
+  const img = demo.buildBlink(4000).flash;
+  let last = img.length - 1;
+  while (last > 0 && img[last] === 0) last--;
+  const size = last + 1;
+
+  const hex = fw.toHex(FLASH_BASE, img.slice(0, size));
+  ok(/^:[0-9A-F]{10}/.test(hex), 'toHex 产出以冒号开头的记录');
+
+  const r = fw.parse('blink.hex', hex);
+  ok(r.ok, '示例固件转成 HEX 后通过校验：' + (r.errors[0] || '无错误'));
+  ok(r.format === 'hex' && r.bytes === size, '回读出 ' + r.bytes + ' 字节，与写入的 ' + size + ' 一致');
+  ok(r.sp === 0x20005000, '向量表 SP 读回 0x20005000');
+  ok(r.reset >= FLASH_BASE && r.reset < FLASH_BASE + 0x10000,
+    'Reset 落在 Flash 内：0x' + r.reset.toString(16));
+  ok(r.lo === FLASH_BASE && r.hi === FLASH_BASE + size - 1, '地址范围从 0x08000000 起连续');
+
+  /* 逐字节回读 */
+  let same = true;
+  for (let i = 0; i < size; i++) {
+    const seg = r.segments[0];
+    if (i < seg.bytes.length && seg.bytes[i] !== img[i]) { same = false; break; }
+  }
+  ok(same, 'HEX 里的代码字节与原镜像逐字节一致');
+
+  /* 扩展线性地址记录：起始地址高于 0xFFFF 时仍能还原 */
+  const high = fw.toHex(FLASH_BASE, new Uint8Array(size));
+  ok(high.indexOf(':020000040800') === 0, '首行是扩展线性地址记录 04，基址 0x0800');
+
+  /* 校验和坏掉 */
+  const lines = hex.split('\n');
+  const bad = lines.slice();
+  const body = bad[1].slice(1);
+  const lastByte = parseInt(body.slice(-2), 16);
+  bad[1] = ':' + body.slice(0, -2) + ((lastByte ^ 0xFF) & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+  const rb = fw.parse('bad.hex', bad.join('\n'));
+  ok(!rb.ok && /校验和/.test(rb.errors.join(' ')), '校验和被改动时报错：' + rb.errors[0]);
+
+  /* 缺结束记录 */
+  const noEnd = fw.parse('noend.hex', lines.filter(l => l && l.indexOf(':00000001') !== 0).join('\n'));
+  ok(!noEnd.ok && /缺少结束记录/.test(noEnd.errors.join(' ')), '缺 01 结束记录时报错');
+
+  /* SP 越界 */
+  const badSp = blank();
+  putWord(badSp, FLASH_BASE, 0x30000000);
+  putWord(badSp, FLASH_BASE + 4, (FLASH_BASE + 0x100) | 1);
+  const rSp = fw.parse('sp.hex', fw.toHex(FLASH_BASE, badSp.slice(0, 0x200)));
+  ok(!rSp.ok && /不在 SRAM/.test(rSp.errors.join(' ')), 'SP 落在 Flash 外时报错：' + rSp.errors[0]);
+
+  /* Reset 没置 Thumb 位 */
+  const noThumb = blank();
+  putWord(noThumb, FLASH_BASE, 0x20005000);
+  putWord(noThumb, FLASH_BASE + 4, FLASH_BASE + 0x100);
+  const rT = fw.parse('t.hex', fw.toHex(FLASH_BASE, noThumb.slice(0, 0x200)));
+  ok(!rT.ok && /bit0/.test(rT.errors.join(' ')), 'Reset 的 bit0 为 0 时报错');
+
+  /* 空 bin */
+  const rEmpty = fw.parse('empty.bin', new Uint8Array(0));
+  ok(!rEmpty.ok && /空的/.test(rEmpty.errors.join(' ')), '空 bin 报错');
+
+  /* bin 默认落在 Flash 基址 */
+  const rBin = fw.parse('app.bin', img.slice(0, size));
+  ok(rBin.ok && rBin.format === 'bin' && rBin.lo === FLASH_BASE, '裸 bin 从 0x08000000 起装载');
+
+  /* 装载进芯片：先埋脏数据，装载后剩余区域必须清零 */
+  const st = new STM32F103();
+  st.load(new Uint8Array(0x10000).fill(0xAA), FLASH_BASE);
+  const at = fw.loadInto(st, r);
+  ok(at.sp === 0x20005000 && at.pc === r.reset, '装载后 SP/PC 取自向量表');
+  let clean = true;
+  for (let i = size; i < 0x10000; i++) if (st.cpu.flash[i] !== 0) { clean = false; break; }
+  ok(clean, '装载前把 Flash 剩余区域清零，不残留旧固件');
+  let codeSame = true;
+  for (let i = 0; i < size; i++) if (st.cpu.flash[i] !== img[i]) { codeSame = false; break; }
+  ok(codeSame, '装载后的 Flash 与镜像逐字节一致');
+
+  let ran = 0;
+  try { ran = st.cpu.step(); } catch (e) { ran = -1; }
+  ok(ran > 0, '装载后的固件能执行第一条指令');
+  st.run(30000);
+  ok(!st.cpu.error, '装载后连续执行不报错：' + (st.cpu.error ? st.cpu.error.message : '正常'));
+
+  /* 没通过校验的镜像不许装载 */
+  let refused = null;
+  try { fw.loadInto(st, rT); } catch (e) { refused = e; }
+  ok(refused && /没有通过校验/.test(refused.message), '坏镜像被拒绝装载');
+}
+
+/* ---------- 真实编译器产物：拿 C 源码编出来的裸机固件 ---------- */
+{
+  const fw = require('./src/stm32-firmware.js');
+  const fs2 = require('fs');
+  const path2 = require('path');
+  const hexText = fs2.readFileSync(path2.join(__dirname, 'docs', 'firmware', 'blink.hex'), 'utf8');
+  const r = fw.parse('blink.hex', hexText);
+  ok(r.ok, '真实产物通过 hex 校验：' + (r.errors[0] || '无错误'));
+  ok(r.sp === 0x20005000, '真实产物的 SP 在 SRAM 顶');
+
+  const st = new STM32F103();
+  fw.loadInto(st, r);
+  st.run(20000);
+  ok(!st.cpu.error, '真实产物连续跑 2 万步不报错：' + (st.cpu.error ? st.cpu.error.message : '正常'));
+  ok((st.gpio.C.odr & 0x2000) !== 0, '真实产物把 PC13 点亮（ODR bit13 = 1）');
+  ok(st.sysclk() === 72000000, '真实产物里的 clock_72mhz 把主频切到 72 MHz');
+
+  /* 样本目录里的每一份都要能装载并跑起来，加样本即自动纳入回归 */
+  const sampleDir = path2.join(__dirname, 'docs', 'firmware');
+  const samples = fs2.readdirSync(sampleDir).filter((n) => n.endsWith('.hex')).sort();
+  const broken = [];
+  for (const name of samples) {
+    const one = fw.parse(name, fs2.readFileSync(path2.join(sampleDir, name), 'utf8'));
+    if (!one.ok) { broken.push(name + '：' + one.errors[0]); continue; }
+    const chip = new STM32F103();
+    fw.loadInto(chip, one);
+    chip.run(20000);
+    if (chip.cpu.error) broken.push(name + '：' + chip.cpu.error.message);
+  }
+  ok(samples.length >= 7, '样本目录至少 7 份固件：' + samples.join(' '));
+  ok(!broken.length, '样本目录里的固件全部能装载并跑 2 万步：' + (broken.join('；') || '无异常'));
 }
 
 /* ---------- 总线边界 ---------- */

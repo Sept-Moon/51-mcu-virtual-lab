@@ -21,6 +21,7 @@
   var USART1_BASE = 0x40013800;
   var TIM2_BASE = 0x40000000;
   var ADC1_BASE = 0x40012400;
+  var FLASH_R_BASE = 0x40022000;
   var SYSTICK_BASE = 0xE000E010;
   var NVIC_BASE = 0xE000E100;
   var SCB_BASE = 0xE000ED00;
@@ -121,6 +122,9 @@
       this.gpio[p] = { crl: 0x44444444, crh: 0x44444444, odr: 0, lckr: 0 };
     }
     this.usart1 = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
+    /* FLASH 接口：只模拟 ACR 的预取与等待周期，SR 恒为「不忙」。
+       真实固件开 72 MHz 前都会写 LATENCY_2，不认这个寄存器就跑不下去。 */
+    this.flashIf = { acr: 0x00000030, keyr: 0, sr: 0, cr: 0, ar: 0 };
     this.systick = { ctrl: 0x00000004, load: 0, val: 0, countflag: false };
     this.afio = { mapr: 0, exticr: [0, 0, 0, 0] };
     /* EXTI：IMR/EMR/RTSR/FTSR/PR 各 16 位；last 是上一次采样到的引脚电平 */
@@ -213,7 +217,8 @@
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1）', addr);
+    if (inRange(addr, FLASH_R_BASE, 0x400)) return this.readFlashIf(addr - FLASH_R_BASE);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1/FLASH 接口）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -235,7 +240,33 @@
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1）', addr);
+    if (inRange(addr, FLASH_R_BASE, 0x400)) return this.writeFlashIf(addr - FLASH_R_BASE, value);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1/FLASH 接口）', addr);
+  };
+
+  /* FLASH 接口：ACR 按位存（LATENCY 三位 + PRFTBE），SR 恒 0（不忙、无错误），
+     KEYR/CR/AR 只是寄存，不模拟真实擦写——虚拟 Flash 走装载器写入。 */
+  STM32F103.prototype.readFlashIf = function (off) {
+    switch (off) {
+      case 0x00: return this.flashIf.acr >>> 0;
+      case 0x04: return this.flashIf.keyr >>> 0;
+      case 0x0C: return 0;
+      case 0x10: return this.flashIf.cr >>> 0;
+      case 0x14: return this.flashIf.ar >>> 0;
+      case 0x1C: return 0x03FF03FF;
+      case 0x20: return 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeFlashIf = function (off, value) {
+    switch (off) {
+      case 0x00: this.flashIf.acr = value & 0x3F; return;
+      case 0x04: this.flashIf.keyr = value >>> 0; return;
+      case 0x10: this.flashIf.cr = value & 0xFFFF; return;
+      case 0x14: this.flashIf.ar = value >>> 0; return;
+      default: return;
+    }
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -298,9 +329,11 @@
   STM32F103.prototype.readRcc = function (off) {
     switch (off) {
       case 0x00:
-        return (this.rcc.cr & 0x01000000) |
+        /* cr 里只存命令位（HSION/HSIRDY/HSEON/PLLON），就绪位在读的时候合成，
+           免得把 PLLRDY 写回 cr 又把 PLLON 的判定搅乱。 */
+        return ((this.rcc.cr & 0x0101FFFF) |
           (this.pllReady() ? 0x02000000 : 0) |
-          (this.hseReady() ? 0x00020000 : 0) | 0x00000083;
+          (this.hseReady() ? 0x00020000 : 0) | 0x00000083) >>> 0;
       case 0x04: {
         var sw = this.rcc.cfgr & 3;
         var sws = (sw === 2 && this.pllReady()) ? 2 : (sw === 1 && this.hseReady() ? 1 : 0);
@@ -318,7 +351,7 @@
   STM32F103.prototype.writeRcc = function (off, value) {
     switch (off) {
       case 0x00:
-        this.rcc.cr = (value & 0x03010000) | 0x00000083;
+        this.rcc.cr = (value & 0x01010000) | 0x00000083;
         return;
       case 0x04:
         this.rcc.cfgr = value & 0x3FFFFFF3;
