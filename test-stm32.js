@@ -629,6 +629,247 @@ function cfgPin(st, port, pin, nibble) {
   ok(w.exti.pr === 0, '处理函数同样清掉软件触发的挂起');
 }
 
+/* ---------- ADC1 ---------- */
+const ADC = 0x40012400;
+const RCC = 0x40021000;
+
+/* 72 MHz + ADCPRE=10（ADCCLK = PCLK2/6 = 12 MHz）+ ADC1 时钟 */
+function adcClock(st, adcpre) {
+  st.write32(RCC + 0x00, 0x01010000);                  /* HSEON | PLLON */
+  st.write32(RCC + 0x04, (7 << 18) | (1 << 16) | ((adcpre === undefined ? 2 : adcpre) << 14) | 2);
+  st.write32(RCC + 0x18, 1 << 9);
+}
+
+/* 上电 + 复位校准 + 校准，全部走寄存器，返回时 ADC 已就绪可启动 */
+function adcReady(st) {
+  st.write32(ADC + 0x08, 1);                          /* ADON */
+  st.advance(400);                                    /* 等 tSTAB */
+  st.write32(ADC + 0x08, 0x9);                        /* ADON | RSTCAL */
+  st.write32(ADC + 0x08, 0x5);                        /* ADON | CAL */
+  st.advance(2000);                                   /* 83 个 ADC 时钟 */
+}
+
+{
+  const st = new STM32F103();
+  ok(st.read32(ADC + 0x00) === 0 && st.read32(ADC + 0x04) === 0,
+    'ADC1 复位后 SR/CR1 全 0');
+  ok(st.read32(ADC + 0x24) === 0x0FFF && st.read32(ADC + 0x28) === 0,
+    'ADC 复位后看门狗高阈值 0x0FFF、低阈值 0');
+  ok(st.analogGet('A', 4) === 1650, '板上电位器 PA4 复位后停在中点 1.65 V');
+  ok(st.adcOn() === false, '没开 APB2 的 ADC1EN 时 ADC 不算上电');
+
+  st.write32(ADC + 0x2C, 0x00100000);
+  ok(st.read32(ADC + 0x2C) === 0x00100000, 'SQR1 可读回');
+  st.write32(ADC + 0x10, 0x00FFFFFF);
+  ok(st.read32(ADC + 0x10) === 0x00FFFFFF, 'SMPR2 可读回');
+}
+
+{
+  const st = new STM32F103();
+  ok(st.adcCounts(0) === 0, '0 V 对应 0');
+  ok(st.adcCounts(1650) === 2048, '1.65 V 落在半量程 2048');
+  ok(st.adcCounts(3300) === 4095, '3.3 V 打满 4095');
+  ok(st.adcCounts(9999) === 4095, '超量程被夹到 4095');
+  st.analogSet('A', 5, -20);
+  ok(st.analogGet('A', 5) === 0, '负电压被夹到 0');
+  st.analogSet('B', 1, 4000);
+  ok(st.analogGet('B', 1) === 3300, '超量程电压被夹到 3.3 V');
+  ok(st.adcChannelPin(4).port === 'A' && st.adcChannelPin(4).pin === 4, '通道 4 对应 PA4');
+  ok(st.adcChannelPin(8).port === 'B' && st.adcChannelPin(8).pin === 0, '通道 8 对应 PB0');
+  ok(st.adcChannelPin(12) === null, '通道 12 在 48 脚封装上没有引脚');
+  ok(st.adcPinMv(16) === 0, 'TSVREFE 没开时内部温度通道读 0');
+  st.write32(ADC + 0x08, 1 | (1 << 23));
+  ok(st.adcPinMv(16) === 1430 && st.adcPinMv(17) === 1200,
+    '开 TSVREFE 后内部通道给固定读数 1.43 V / 1.20 V');
+}
+
+{
+  /* 时钟：默认 ADCPRE=00 是 PCLK2/2，改 10 就是 /6 —— 12 MHz 才不超 14 MHz 上限 */
+  const st = new STM32F103();
+  adcClock(st, 0);
+  ok(st.adcClockHz() === 36000000, 'ADCPRE=00 时 ADCCLK = 36 MHz（超手册上限，示例必须改）');
+  st.write32(RCC + 0x04, (7 << 18) | (1 << 16) | (2 << 14) | 2);
+  ok(st.adcClockHz() === 12000000, 'ADCPRE=10 时 ADCCLK = 12 MHz');
+  st.write32(RCC + 0x04, (7 << 18) | (1 << 16) | (3 << 14) | 2);
+  ok(st.adcClockHz() === 9000000, 'ADCPRE=11 时 ADCCLK = 9 MHz');
+}
+
+{
+  /* 采样时间与序列解析 */
+  const st = new STM32F103();
+  st.write32(ADC + 0x10, 5 << 12);                    /* 通道 4 采样 55.5 周期 */
+  ok(st.adcSampleCode(4) === 5 && st.adcCycles(4) === 136,
+    '55.5 周期采样 + 12.5 = 68 个 ADC 时钟（136 个半周期）');
+  ok(st.adcCycles(1) === 28, '未配置的通道 1 用 1.5 周期采样，共 14 个时钟');
+  st.write32(ADC + 0x0C, 3);                          /* 通道 10 用 SMPR1 */
+  ok(st.adcSampleCode(10) === 3, '通道 10 的采样时间取自 SMPR1');
+
+  st.write32(ADC + 0x2C, 2 << 20);                    /* L=2 → 3 个通道 */
+  st.write32(ADC + 0x34, 4 | (5 << 5) | (6 << 10));   /* SQ1..SQ3 */
+  ok(st.adcSeqLen() === 3, 'SQR1 的 L=2 表示 3 次转换');
+  ok(st.adcSeqChannel(0) === 4 && st.adcSeqChannel(1) === 5 && st.adcSeqChannel(2) === 6,
+    'SQ1~SQ3 依次读回通道 4/5/6');
+  st.write32(ADC + 0x30, 7);                          /* SQR2 最低位是 SQ7 */
+  ok(st.adcSeqChannel(6) === 7, 'SQR2 从 SQ7 开始');
+}
+
+{
+  /* 一次完整转换：上电 → 校准 → 软件触发 → EOC → 读 DR 清零 */
+  const st = new STM32F103();
+  adcClock(st);
+  st.analogSet('A', 4, 1000);
+  st.write32(ADC + 0x34, 4);
+  adcReady(st);
+  ok(st.adc.calibrated === true && (st.adc.cr2 & 0x4) === 0, '校准完成后 CAL 位由硬件自清');
+  ok(st.adc.conversions === 0, '只上电校准不会自己开始转换');
+
+  st.write32(ADC + 0x08, 0x4E0003);                   /* ADON|CONT|EXTSEL=111|SWSTART */
+  ok((st.adc.cr2 & 0x400000) === 0, 'SWSTART 是自清位，读完为 0');
+  ok((st.read32(ADC + 0x00) & 0x10) !== 0, '启动后 STRT 置起');
+  st.advance(600);
+  ok(st.adc.conversions >= 2, '连续模式下转换持续推进，已做 ' + st.adc.conversions + ' 次');
+  ok(st.read32(ADC + 0x4C) === st.adcCounts(1000), 'DR 读到 1000 mV 对应的码值');
+  ok((st.read32(ADC + 0x00) & 0x02) === 0, '读 DR 清掉 EOC');
+}
+
+{
+  /* 单次模式：一组转完就停 */
+  const st = new STM32F103();
+  adcClock(st);
+  st.write32(ADC + 0x34, 4);
+  adcReady(st);
+  st.write32(ADC + 0x08, 0x4E0001);                   /* 不带 CONT */
+  st.advance(2000);
+  ok(st.adc.conversions === 1, 'CONT=0 只转一次');
+  ok(st.adc.phase === 0 && (st.read32(ADC + 0x00) & 0x10) === 0,
+    '单次转换结束后停下并清 STRT');
+  st.write32(ADC + 0x08, 0x4E0001);                   /* 再触发一次 */
+  st.advance(2000);
+  ok(st.adc.conversions === 2, '再写 SWSTART 能再转一次');
+}
+
+{
+  /* SWSTART 只在 EXTSEL=111 时有效；校准期间启动要被忽略 */
+  const st = new STM32F103();
+  adcClock(st);
+  st.write32(ADC + 0x34, 4);
+  adcReady(st);
+  st.write32(ADC + 0x08, 0x400001);                   /* EXTSEL=000 时的 SWSTART */
+  st.advance(1200);
+  ok(st.adc.conversions === 0, 'EXTSEL≠111 时写 SWSTART 不启动转换');
+  ok(st.board.faults.some(f => /EXTSEL=111/.test(f)), '这种情况会在面板上报一条告警');
+
+  const w = new STM32F103();
+  adcClock(w);
+  w.write32(ADC + 0x34, 4);
+  w.write32(ADC + 0x08, 1);
+  w.advance(400);
+  w.write32(ADC + 0x08, 0x5);                         /* 开始校准 */
+  w.write32(ADC + 0x08, 0x4E0005);                    /* 校准还没完就 SWSTART */
+  w.advance(4000);
+  ok(w.adc.conversions === 0, '校准期间的启动请求被忽略');
+  ok(w.adc.calibrated === true, '校准本身照常完成');
+}
+
+{
+  /* SR 是 rc_w0；ALIGN 左对齐；AWD 看门狗 */
+  const st = new STM32F103();
+  adcClock(st);
+  st.analogSet('A', 4, 3300);
+  st.write32(ADC + 0x34, 4);
+  adcReady(st);
+  st.write32(ADC + 0x08, 0x4E0003 | (1 << 11));       /* ALIGN=1 */
+  st.advance(600);
+  const dr = st.read32(ADC + 0x4C);
+  ok(dr === 0xFFF0, '左对齐把 4095 推到高 12 位，实测 0x' + dr.toString(16));
+
+  st.write32(ADC + 0x24, 0x800);                      /* HTR */
+  st.write32(ADC + 0x28, 0x100);                      /* LTR */
+  st.write32(ADC + 0x04, (1 << 23) | (1 << 9) | 4);   /* AWDEN + 单通道 + 通道 4 */
+  st.advance(600);
+  ok((st.read32(ADC + 0x00) & 0x01) !== 0, '转换值超上看门狗上限时置 AWD');
+  st.write32(ADC + 0x00, 0);                          /* rc_w0：写 0 清 */
+  ok((st.read32(ADC + 0x00) & 0x01) === 0, 'SR 写 0 清掉 AWD');
+  st.write32(ADC + 0x00, 0x3);
+  ok((st.read32(ADC + 0x00) & 0x0F) === 0, 'SR 写 1 不会把标志置起来');
+}
+
+{
+  /* EOC 中断走 ADC1_2 的 IRQ 18 / 异常 34 */
+  const buf = blank();
+  putWord(buf, FLASH_BASE, 0x20005000);
+  putWord(buf, FLASH_BASE + 4, 0x08000101);
+  putCode(buf, 0x08000100, [0xE7FE]);                 /* 复位后自旋 */
+  putWord(buf, FLASH_BASE + 34 * 4, 0x08000201);
+  /* 处理函数：r0 = ADC1 基址 → 写 SR=0 清 EOC → BX LR。EOC 是电平式中断，
+     不清就会一返回又立刻重入。字面量池紧随指令，按 4 字节对齐。 */
+  putWord(buf, 0x08000200, 0x46C04800);               /* ldr r0,[pc,#0] ; nop */
+  putWord(buf, 0x08000204, 0x40012400);               /* 字面量：ADC1 基址 */
+  putWord(buf, 0x08000208, 0x60012100);               /* movs r1,#0 ; str r1,[r0] */
+  putWord(buf, 0x0800020C, 0x00004770);               /* bx lr */
+  const st = new STM32F103();
+  st.load(buf);
+  adcClock(st);
+  st.write32(ADC + 0x34, 4);
+  adcReady(st);
+  st.write32(ADC + 0x04, 1 << 5);                     /* EOCIE */
+  st.write32(ADC + 0x08, 0x4E0001);
+  st.advance(600);
+  ok(st.interrupts === 0, '只开 EOCIE、NVIC 没开时不进中断');
+  st.write32(0xE000E100, 1 << 18);                    /* ISER0：IRQ 18 */
+  ok(st.nvicEnabled(18) === true, 'ISER0 第 18 位对应 ADC1_2 中断');
+  st.advance(1);
+  ok(st.interrupts === 1 && st.activeException === 34,
+    'EOC 中断进入异常 34，实测 ' + st.activeException);
+  st.run(20);
+  ok(st.activeException === -1, '处理函数清掉 EOC 后返回线程模式');
+  ok(st.interrupts === 1, 'EOC 清干净后不会反复重入，共 ' + st.interrupts + ' 次');
+}
+
+{
+  /* 未建模能力要显式报出来，不能静默 */
+  const st = new STM32F103();
+  st.write32(ADC + 0x08, 1 | (1 << 8));
+  ok(st.board.faults.some(f => /DMA/.test(f)), '打开 ADC 的 DMA 位会记一条告警');
+  st.write32(ADC + 0x04, 1 << 11);
+  ok(st.board.faults.some(f => /间断模式/.test(f)), '打开 DISCEN 也会记一条告警');
+  st.write32(ADC + 0x38, 1);
+  ok(st.board.faults.some(f => /注入通道/.test(f)), '写注入序列寄存器同样报未建模');
+  ok(st.board.faults.length === 3, '同一类告警按文案去重，共 3 条');
+}
+
+{
+  /* 示例固件：PA4 电位器 → 规则通道 → 主循环存值 + 半量程点亮 PC13 */
+  const w = new STM32F103();
+  w.load(demo.buildAdc().flash);
+  w.run(40000);
+  ok(w.cpu.error === null, 'ADC 示例固件执行无错误');
+  const info = w.adcInfo();
+  ok(info.enabled && info.calibrated, 'ADC 示例上电并校准完成');
+  ok(info.clockHz === 12000000, 'ADC 示例把 ADCCLK 配到 12 MHz，实测 ' + (info.clockHz / 1e6) + ' MHz');
+  ok(info.channel === 4 && info.port === 'A' && info.pin === 4, '示例采的是 ADC_IN4（PA4）');
+  ok(info.sampleTime === 55.5 && info.seqLen === 1, '示例用 55.5 周期采样、单通道序列');
+  ok(info.continuous === true, '示例开的是连续转换');
+  ok(info.conversions > 50, '已经转换 ' + info.conversions + ' 次');
+  ok(w.cpu.read32(0x20000004) === 2048, '主循环把半量程码值 2048 存进 SRAM');
+  ok(w.cpu.read32(0x20000008) > 0, '主循环同时累计了转换次数');
+  ok(w.board.led === true, '半量程 2048 不算过半，灯保持点亮（低电平点亮）');
+  ok(w.board.faults.length === 0, 'ADC 示例没有未建模告警');
+
+  w.analogSet('A', 4, 300);
+  w.run(4000);
+  ok(w.cpu.read32(0x20000004) === w.adcCounts(300),
+    '把电位器拧到 0.30 V，存储值跟着变成 ' + w.adcCounts(300));
+  ok(w.board.led === false, '低于半量程时 PC13 熄灭');
+
+  w.analogSet('A', 4, 3000);
+  w.run(4000);
+  ok(w.cpu.read32(0x20000004) === w.adcCounts(3000),
+    '拧到 3.00 V，存储值变成 ' + w.adcCounts(3000));
+  ok(w.board.led === true, '高于半量程又点亮 PC13');
+  ok(w.adcInfo().mv === 3000, 'adcInfo 报出当前引脚电压');
+}
+
 /* ---------- 总线边界 ---------- */
 {
   const st = new STM32F103();

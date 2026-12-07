@@ -5126,6 +5126,70 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
 }
 .arm-exti-swi:hover { border-color: var(--accent); color: var(--ink); }
 .arm-exti-foot span { font-size: 9.5px; color: var(--faint); line-height: 1.4; }
+/* ADC 采样卡片 */
+.arm-adc {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.arm-adc-head { display: flex; align-items: baseline; gap: 8px; }
+.arm-adc-head i { font-style: normal; font-size: 9.5px; color: var(--faint); }
+.arm-adc-head b { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--ink); }
+.arm-adc-head span {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--faint);
+  word-break: keep-all;
+}
+.arm-adc-body { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.arm-adc-bar {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .03);
+  overflow: hidden;
+}
+.arm-adc-bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width .08s linear;
+}
+.arm-adc-nums { display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto; }
+.arm-adc-nums b { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink); }
+.arm-adc-nums span { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.arm-adc-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--faint);
+}
+.arm-adc-set input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.arm-adc-set b {
+  min-width: 52px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.arm-adc-foot { margin-top: 6px; }
+.arm-adc-foot span { font-size: 9.5px; color: var(--faint); line-height: 1.4; }
+/* ADC 没使能时卡片整体让位，滑杆不可拖 */
+.arm-adc.idle .arm-adc-set { opacity: .45; }
+.arm-adc.idle .arm-adc-set input { cursor: default; }
+.arm-adc.idle .arm-adc-bar span { background: var(--faint); }
+/* 被 ADC 采样的引脚：底部色条换成电压刻度，焊盘描一圈提示是模拟口 */
+.arm-pin-bar.adc { background: var(--accent); opacity: .85; }
+.arm-pin-cell.ana .arm-pin-pad { box-shadow: inset 0 0 0 1px var(--accent); }
 @media (max-width: 720px) {
   .arm-grid { grid-template-columns: 1fr; }
   .arm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -881,6 +881,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-arm-demo="systick">SysTick 计数</button>
           <button type="button" data-arm-demo="pwm">TIM2 PWM</button>
           <button type="button" data-arm-demo="exti">EXTI 按键</button>
+          <button type="button" data-arm-demo="adc">ADC 采样</button>
         </div>
         <section class="arm-pwm" aria-label="TIM2 PWM">
           <div class="arm-pwm-head">
@@ -912,11 +913,33 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <span id="arm-exti-tip">按键接 PA0，双沿都置 PR</span>
           </div>
         </section>
+        <section class="arm-adc" aria-label="ADC1 采样">
+          <div class="arm-adc-head">
+            <i>ADC1 采样</i>
+            <b id="arm-adc-count">0 次</b>
+            <span id="arm-adc-chan">未使能</span>
+          </div>
+          <div class="arm-adc-body">
+            <div class="arm-adc-bar"><span id="arm-adc-fill"></span></div>
+            <div class="arm-adc-nums">
+              <b id="arm-adc-code">—</b>
+              <span id="arm-adc-mv">—</span>
+            </div>
+          </div>
+          <label class="arm-adc-set">
+            <span>PA4 电压</span>
+            <input id="arm-adc-slider" type="range" min="0" max="3300" step="10" value="1650">
+            <b id="arm-adc-setv">1.650 V</b>
+          </label>
+          <div class="arm-adc-foot">
+            <span id="arm-adc-tip">ADCCLK 12 MHz · 55.5 周期采样</span>
+          </div>
+        </section>
         <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1。</span>
       <div class="arm-acts">
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>

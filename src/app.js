@@ -12037,6 +12037,8 @@
     if (!st || !host) return;
     var vm = st.vm;
     var map = armTim2Pins(vm);
+    var adc = vm.adcInfo();
+    var adcKey = adc.enabled && adc.port !== null ? adc.port + adc.pin : '';
     var idr = { A: vm.readGpio('A', 0x08), B: vm.readGpio('B', 0x08), C: vm.readGpio('C', 0x08) };
     var cells = host.children;
     for (var i = 0; i < cells.length; i++) {
@@ -12051,7 +12053,14 @@
       cell.classList.toggle('sel', st.pinSel === key);
       var bar = cell.lastChild;
       var pw = map[key];
-      bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+      var sampling = key === adcKey;
+      cell.classList.toggle('ana', sampling);
+      bar.className = 'arm-pin-bar' + (sampling ? ' adc' : '');
+      if (sampling) {
+        bar.style.width = (adc.mv / 33).toFixed(1) + '%';     /* 0~3.3 V 映射成满格 */
+      } else {
+        bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+      }
     }
     armPinDetail();
   }
@@ -12069,8 +12078,12 @@
     var pin = Number(st.pinSel.slice(1));
     var text = armPinName(port, pin) + ' · ' + armModeText(vm, port, pin);
     if (vm.gpioClockOn(port)) {
-      var idr = vm.readGpio(port, 0x08);
-      text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+      var md = vm.pinMode(port, pin);
+      /* 模拟输入（mode 0 / cnf 0）没有数字电平，只报电压 */
+      if (!(md.mode === 0 && md.cnf === 0)) {
+        var idr = vm.readGpio(port, 0x08);
+        text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+      }
     }
     var pw = armTim2Pins(vm)[port + pin];
     if (pw && pw.enabled) {
@@ -12086,7 +12099,21 @@
           + ' → IRQ ' + el.irq;
       }
     }
+    var adcInfo = vm.adcInfo();
+    var adcCh = armAdcChannelOf(vm, port, pin);
+    if (adcCh >= 0 && adcInfo.enabled && adcInfo.channel === adcCh) {
+      text += ' · ADC_IN' + adcCh + ' ' + (vm.analogGet(port, pin) / 1000).toFixed(3) + ' V';
+    }
     box.textContent = text;
+  }
+
+  /* 引脚 → ADC 通道号（0~9），不是模拟通道就返回 -1 */
+  function armAdcChannelOf(vm, port, pin) {
+    for (var ch = 0; ch < 10; ch++) {
+      var p = vm.adcChannelPin(ch);
+      if (p && p.port === port && p.pin === pin) return ch;
+    }
+    return -1;
   }
 
   function armRender() {
@@ -12122,6 +12149,7 @@
 
     armRenderPwm();
     armRenderExti();
+    armRenderAdc();
 
     var text = vm.board.tx.map(function (x) {
       return String.fromCharCode(x.byte);
@@ -12311,6 +12339,67 @@
     armRender();
   }
 
+  /* ADC 卡片：采哪个通道、引脚电压、最近一次转换值、转换次数 */
+  function armRenderAdc() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var info = vm.adcInfo();
+    var live = !!(info.enabled && info.port !== null);
+    var card = document.querySelector('#dlg-arm .arm-adc');
+    if (card) card.classList.toggle('idle', !live);
+
+    var count = armEl('arm-adc-count');
+    if (count) count.textContent = live ? armFmt(info.conversions) + ' 次' : '0 次';
+    var chan = armEl('arm-adc-chan');
+    if (chan) {
+      chan.textContent = live
+        ? 'ADC_IN' + info.channel + ' · ' + armPinName(info.port, info.pin) + (info.continuous ? ' · 连续' : ' · 单次')
+        : '未使能';
+    }
+    var fill = armEl('arm-adc-fill');
+    if (fill) fill.style.width = live ? (info.counts / 4095 * 100).toFixed(1) + '%' : '0';
+    var code = armEl('arm-adc-code');
+    if (code) code.textContent = live ? String(info.counts) : '—';
+    var mV = armEl('arm-adc-mv');
+    if (mV) mV.textContent = live ? (info.mv / 1000).toFixed(3) + ' V' : '—';
+
+    var slider = armEl('arm-adc-slider');
+    if (slider) slider.disabled = !live;
+    if (!live) {
+      if (armEl('arm-adc-setv')) armEl('arm-adc-setv').textContent = '—';
+    } else if (st.demo === 'adc' && !st.adcTouched) {
+      armSyncAdc();
+    }
+    var tip = armEl('arm-adc-tip');
+    if (tip) {
+      tip.textContent = live
+        ? 'VREF+ 3.3 V · 12 位 · ' + info.sampleTime + ' 周期采样 → 每次 ' +
+          (info.sampleTime + 12.5) + ' 个 ADCCLK（' + (info.clockHz / 1e6) + ' MHz）'
+        : 'ADC1 未上电：ADON = 0，或 APB2 没开 ADC1EN';
+    }
+  }
+
+  function armSyncAdc() {
+    var st = armPreview;
+    var slider = armEl('arm-adc-slider');
+    if (!st || !slider) return;
+    var mv = st.vm.analogGet('A', 4);
+    slider.value = String(mv);
+    armEl('arm-adc-setv').textContent = (mv / 1000).toFixed(3) + ' V';
+  }
+
+  function armAdcSet(mv) {
+    var st = armPreview;
+    if (!st) return;
+    var info = st.vm.adcInfo();
+    var v = Math.max(0, Math.min(3300, Number(mv) || 0));
+    if (info.port) st.vm.analogSet(info.port, info.pin, v);
+    else st.vm.analogSet('A', 4, v);
+    armEl('arm-adc-setv').textContent = (v / 1000).toFixed(3) + ' V';
+    armRender();
+  }
+
   function armFrame() {
     var st = armPreview;
     if (!st) return;
@@ -12360,6 +12449,10 @@
     } else if (name === 'exti') {
       pkg = window.STM32DEMO.buildExti();
       st.hint = '示例：PA0 上拉输入接 EXTI 线 0，双沿都置 PR；异常 22 里清 PR、翻转 PC13、给 0x20000000 计数加一。';
+    } else if (name === 'adc') {
+      pkg = window.STM32DEMO.buildAdc();
+      st.hint = '示例：PA4 配成模拟输入接板上电位器，ADC1 用 ADCCLK 12 MHz、55.5 周期采样、连续 + 软件触发；' +
+        '主循环轮询 EOC 读 DR，值存 0x20000004、次数存 0x20000008，过半量程点亮 PC13。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();
@@ -12367,12 +12460,14 @@
     }
     st.demo = name;
     st.sliderTouched = false;
+    st.adcTouched = false;
     st.vm.load(pkg.flash);
     var tabs = document.querySelectorAll('[data-arm-demo]');
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-arm-demo') === name);
     }
     if (name === 'pwm') armSyncSlider();
+    if (name === 'adc') armSyncAdc();
     st.running = false;
     armSetRunning(!paused);
   }
@@ -12421,6 +12516,7 @@
       raf: 0,
       hint: '',
       sliderTouched: false,
+      adcTouched: false,
       pinSel: ''
     };
     armPreview = st;
@@ -12479,6 +12575,18 @@
 
     var swi = armEl('arm-exti-swi');
     if (swi) swi.onclick = armExtiSwier;
+
+    var adcSlider = armEl('arm-adc-slider');
+    if (adcSlider) {
+      adcSlider.oninput = function () {
+        st.adcTouched = true;              /* 手动拖过就不再被模型回写 */
+        armAdcSet(Number(this.value));
+      };
+      adcSlider.onchange = function () {
+        st.adcTouched = true;
+        armAdcSet(Number(this.value));
+      };
+    }
   }
 
   function armPreviewOpen() {

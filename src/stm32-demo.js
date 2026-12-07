@@ -59,6 +59,15 @@
     this.raw(0x2800 | ((rd & 7) << 8) | (imm & 0xFF));
   };
 
+  /* 移位立即数（MOVS/LSL/LSR/ASR 的 T1 形式）：amount 为 1..31 */
+  Prog.prototype.lsls = function (rd, rm, amount) {
+    this.raw(0x0000 | (((amount || 0) & 0x1F) << 6) | ((rm & 7) << 3) | (rd & 7));
+  };
+
+  Prog.prototype.lsrs = function (rd, rm, amount) {
+    this.raw(0x0800 | (((amount || 0) & 0x1F) << 6) | ((rm & 7) << 3) | (rd & 7));
+  };
+
   Prog.prototype.eors = function (rd, rm) {
     this.raw(0x4040 | ((rm & 7) << 3) | (rd & 7));
   };
@@ -381,11 +390,102 @@
     };
   }
 
+  /* ADC1：PA4 模拟输入（ADC_IN4）接板上电位器，ADCCLK = 72/6 = 12 MHz。
+     规则序列 1 个通道、55.5 周期采样、连续 + 软件触发，主循环轮询 EOC 取 DR，
+     结果存 0x20000004、次数存 0x20000008；转换值过半量程就点亮 PC13。 */
+  function buildAdc() {
+    var p = new Prog();
+    p.ldr(0, 0x40021000);       /* RCC_CR */
+    p.ldr(1, 0x01010000);       /* HSEON | PLLON */
+    p.str(1, 0);
+    p.ldr(0, 0x40021004);       /* RCC_CFGR */
+    p.ldr(1, 0x001D8402);       /* 同默认时钟，但 ADCPRE=10 → ADCCLK = PCLK2/6 */
+    p.str(1, 0);
+    p.ldr(3, 200);              /* 等 PLL 锁定（模型里就绪位立即可用，留延时形态） */
+    p.label('pllwait');
+    p.subs(3, 1);
+    p.bne('pllwait');
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 4) | (1 << 9));   /* IOPAEN | IOPCEN | ADC1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0x44404444);       /* PA4 模拟输入（MODE=00 CNF=00），其余浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40012400);       /* r0 固定为 ADC1 基址 */
+    p.movs(1, 1);
+    p.str(1, 0, 8);             /* CR2 = ADON，给 ADC 上电 */
+    p.ldr(3, 60);               /* tSTAB ≈ 1 µs */
+    p.label('stabwait');
+    p.subs(3, 1);
+    p.bne('stabwait');
+
+    p.ldr(1, 0x9);              /* ADON | RSTCAL：复位校准 */
+    p.str(1, 0, 8);
+    p.ldr(1, 0x5);              /* ADON | CAL：启动校准，位由硬件自清 */
+    p.str(1, 0, 8);
+    p.label('calwait');         /* 等 CAL 自清，校准没完不能启动转换 */
+    p.ldrReg(1, 0, 8);
+    p.lsrs(1, 1, 2);            /* CAL 挪到 bit0 */
+    p.lsls(1, 1, 31);
+    p.cmp(1, 0);
+    p.bne('calwait');
+
+    p.ldr(1, 5 << 12);          /* SMPR2：通道 4 采样 55.5 周期 */
+    p.str(1, 0, 0x10);
+    p.movs(1, 0);
+    p.str(1, 0, 0x2C);          /* SQR1：L=0，规则序列 1 个通道 */
+    p.movs(1, 4);
+    p.str(1, 0, 0x34);          /* SQR3：SQ1 = 通道 4 */
+    p.ldr(1, 0x4E0003);         /* ADON | CONT | EXTSEL=111 | SWSTART */
+    p.str(1, 0, 8);
+
+    p.label('loop');
+    p.ldrReg(1, 0, 0);          /* SR */
+    p.lsrs(1, 1, 1);            /* EOC 挪到 bit0 */
+    p.lsls(1, 1, 31);           /* 再推到最高位，用 Z 标志判 EOC */
+    p.cmp(1, 0);
+    p.bne('sample');
+    p.b('loop');
+
+    p.label('sample');
+    p.ldrReg(2, 0, 0x4C);       /* DR：读走就清 EOC */
+    p.ldr(3, 0x20000004);
+    p.str(2, 3, 0);             /* 存最近一次转换值 */
+    p.ldr(3, 0x20000008);
+    p.ldrReg(4, 3, 0);
+    p.adds(4, 1);
+    p.str(4, 3, 0);             /* 转换次数加一 */
+
+    p.lsrs(2, 2, 11);           /* 取 bit11：是否过半量程（空载 1.65 V） */
+    p.lsls(2, 2, 31);
+    p.cmp(2, 0);
+    p.bne('lit');
+    p.ldr(3, 0x40011010);       /* GPIOC_BSRR */
+    p.ldr(4, 1 << 13);          /* 置位 ODR → PC13 灭 */
+    p.str(4, 3, 0);
+    p.b('loop');
+
+    p.label('lit');
+    p.ldr(3, 0x40011010);
+    p.ldr(4, 1 << 29);          /* 复位 ODR → PC13 亮 */
+    p.str(4, 3, 0);
+    p.b('loop');
+    return {
+      name: 'ADC',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
     buildSystick: buildSystick,
     buildPwm: buildPwm,
-    buildExti: buildExti
+    buildExti: buildExti,
+    buildAdc: buildAdc
   };
 });

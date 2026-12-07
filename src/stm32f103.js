@@ -2,8 +2,8 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断。
- * 未建模：TIM1/3/4、ADC、SPI、CAN、USB、DMA、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）。
+ * 未建模：TIM1/3/4、SPI、CAN、USB、DMA、ADC 注入通道、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -20,12 +20,28 @@
   var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
   var USART1_BASE = 0x40013800;
   var TIM2_BASE = 0x40000000;
+  var ADC1_BASE = 0x40012400;
   var SYSTICK_BASE = 0xE000E010;
   var NVIC_BASE = 0xE000E100;
   var SCB_BASE = 0xE000ED00;
 
   var TIM2_IRQN = 28;          /* NVIC ISER 第 28 位 */
   var TIM2_EXCEPTION = 44;     /* 异常号 = IRQn + 16 */
+  /* ADC1_2 共用一根中断线，异常 34 */
+  var ADC_IRQN = 18;
+  var ADC_EXCEPTION = 34;
+  /* ADC 时钟 = PCLK2 / ADCPRE，ADCPRE 两位在 RCC_CFGR 的 15:14 */
+  var ADCPRE = [2, 4, 6, 8];
+  /* 采样时间编码 000~111，单位 ADC 时钟周期；采样 + 12.5 就是一次转换 */
+  var ADC_SMP_CYCLES = [1.5, 7.5, 13.5, 28.5, 41.5, 55.5, 71.5, 239.5];
+  /* 通道 → 引脚：0~7 是 PA0~PA7，8/9 是 PB0/PB1；10~15 在 48 脚封装上没引出 */
+  var ADC_CH_PIN = [
+    ['A', 0], ['A', 1], ['A', 2], ['A', 3], ['A', 4], ['A', 5], ['A', 6], ['A', 7],
+    ['B', 0], ['B', 1]
+  ];
+  var VREF_MV = 3300;
+  /* 内部通道：16 温度传感器（25 °C 典型 1.43 V）、17 内部参考（1.20 V），都要 TSVREFE */
+  var ADC_INTERNAL_MV = { 16: 1430, 17: 1200 };
   /* EXTI 线 → [IRQn, 异常号]：0~4 各占一根，5~9 共用 23，10~15 共用 40 */
   var EXTI_IRQ = [
     [6, 22], [7, 23], [8, 24], [9, 25], [10, 26],
@@ -105,6 +121,23 @@
     /* 复用输出引脚：由外设（目前只有 TIM2）驱动的掩码与电平 */
     this.afMask = { A: 0, B: 0, C: 0 };
     this.afLevel = { A: 0, B: 0, C: 0 };
+    /* 引脚上的模拟电压（mV）：ADC 读这里，与 GPIO 的数字模式无关。
+       板上 PA4 接电位器，默认停在中点 1.65 V。 */
+    this.analog = {};
+    for (var ap in GPIO_BASE) {
+      if (!Object.prototype.hasOwnProperty.call(GPIO_BASE, ap)) continue;
+      this.analog[ap] = [];
+      for (var an = 0; an < 16; an++) this.analog[ap].push(0);
+    }
+    this.analog.A[4] = 1650;
+    /* ADC1：SR/CR1/CR2/SMPR/SQR/DR；时序按 ADC 半时钟累计，remain 也是半周期单位 */
+    this.adc = {
+      sr: 0, cr1: 0, cr2: 0, smpr1: 0, smpr2: 0,
+      sqr1: 0, sqr2: 0, sqr3: 0, htr: 0x0FFF, ltr: 0, dr: 0,
+      acc: 0, phase: 0, remain: 0,     /* phase：0 空闲 / 1 上电稳定 / 2 校准 / 3 转换 */
+      seqPos: 0, seqLen: 1, calibrated: false,
+      conversions: 0, eocCount: 0, awdCount: 0, ticks: 0
+    };
     this.tim2 = {
       cr1: 0, cr2: 0, smcr: 0, dier: 0, sr: 0, ccmr1: 0, ccmr2: 0, ccer: 0,
       cnt: 0, psc: 0, arr: 0xFFFF, ccr: [0, 0, 0, 0],
@@ -157,10 +190,11 @@
     if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim2(addr - TIM2_BASE);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
+    if (inRange(addr, ADC1_BASE, 0x400)) return this.readAdc(addr - ADC1_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -177,10 +211,11 @@
     if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim2(addr - TIM2_BASE, value);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
+    if (inRange(addr, ADC1_BASE, 0x400)) return this.writeAdc(addr - ADC1_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1）', addr);
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -499,6 +534,262 @@
       });
     }
     return out;
+  };
+
+  /* ---------- ADC1（M2 第三步） ----------
+     语义对齐 RM0008：CR2.ADON 上电、CAL/RSTCAL 校准、EXTSEL=111 时 SWSTART 才有效、
+     SR 的 EOC/AWD 是 rc_w0（写 0 清、读 DR 也清 EOC）、ALIGN 决定左对齐。
+     每通道采样时间取 SMPRx，转换耗时 = 采样 + 12.5 个 ADC 时钟。
+     未建模：注入通道、DMA、间断模式、扫描+DMA —— 写入时记 board.faults，不静默。 */
+
+  STM32F103.prototype.adcClockHz = function () {
+    return this.pclk2() / ADCPRE[(this.rcc.cfgr >>> 14) & 3];
+  };
+
+  STM32F103.prototype.adcOn = function () {
+    return (this.rcc.apb2enr & (1 << 9)) !== 0 && (this.adc.cr2 & 1) !== 0;
+  };
+
+  /* 采样时间：通道 0~9 在 SMPR2，10~17 在 SMPR1，每个通道 3 位 */
+  STM32F103.prototype.adcSampleCode = function (ch) {
+    var word = ch < 10 ? this.adc.smpr2 : this.adc.smpr1;
+    var shift = (ch % 10) * 3;
+    return (word >>> shift) & 7;
+  };
+
+  /* 一次转换的时长，单位「半个 ADC 时钟」（采样时间都带 .5，用半周期正好整除） */
+  STM32F103.prototype.adcCycles = function (ch) {
+    return Math.round((ADC_SMP_CYCLES[this.adcSampleCode(ch)] + 12.5) * 2);
+  };
+
+  STM32F103.prototype.adcSeqLen = function () {
+    return ((this.adc.sqr1 >>> 20) & 0xF) + 1;
+  };
+
+  /* 第 i 个（从 0 起）规则通道：SQ1~SQ6 在 SQR3，SQ7~SQ12 在 SQR2，SQ13~SQ16 在 SQR1 */
+  STM32F103.prototype.adcSeqChannel = function (i) {
+    var word, shift;
+    if (i < 6) { word = this.adc.sqr3; shift = i * 5; }
+    else if (i < 12) { word = this.adc.sqr2; shift = (i - 6) * 5; }
+    else { word = this.adc.sqr1; shift = (i - 12) * 5; }
+    return (word >>> shift) & 0x1F;
+  };
+
+  STM32F103.prototype.adcChannelPin = function (ch) {
+    if (ch < 0 || ch >= ADC_CH_PIN.length) return null;
+    return { port: ADC_CH_PIN[ch][0], pin: ADC_CH_PIN[ch][1] };
+  };
+
+  /* 引脚上现在有多少毫伏；内部通道要 TSVREFE 才通 */
+  STM32F103.prototype.adcPinMv = function (ch) {
+    if (ch <= 9) {
+      var p = ADC_CH_PIN[ch];
+      return this.analog[p[0]][p[1]];
+    }
+    if (ADC_INTERNAL_MV[ch] !== undefined) {
+      return (this.adc.cr2 & 0x00800000) ? ADC_INTERNAL_MV[ch] : 0;
+    }
+    return 0;
+  };
+
+  /* 电压 → 12 位码：VREF+ 取 3.3 V，满量程 4095 */
+  STM32F103.prototype.adcCounts = function (mv) {
+    var n = Math.round(mv * 4095 / VREF_MV);
+    return n < 0 ? 0 : (n > 4095 ? 4095 : n);
+  };
+
+  STM32F103.prototype.adcRaw = function (ch) {
+    return this.adcCounts(this.adcPinMv(ch));
+  };
+
+  STM32F103.prototype.analogSet = function (port, pin, mv) {
+    var arr = this.analog[port];
+    if (!arr || pin < 0 || pin > 15) return;
+    arr[pin] = Math.max(0, Math.min(VREF_MV, Math.round(mv)));
+  };
+
+  STM32F103.prototype.analogGet = function (port, pin) {
+    var arr = this.analog[port];
+    return arr && pin >= 0 && pin <= 15 ? arr[pin] : 0;
+  };
+
+  STM32F103.prototype.adcFault = function (msg) {
+    if (this.board.faults.indexOf(msg) < 0) this.board.faults.push(msg);
+  };
+
+  STM32F103.prototype.adcStart = function () {
+    var a = this.adc;
+    if (!this.adcOn()) return;
+    if (a.phase === 1 || a.phase === 2) return;  /* 上电稳定/校准期间忽略启动请求 */
+    a.seqLen = this.adcSeqLen();
+    a.seqPos = 0;
+    a.remain = this.adcCycles(this.adcSeqChannel(0));
+    a.phase = 3;
+    a.sr |= 0x10;                                 /* STRT：规则组开始转换 */
+  };
+
+  STM32F103.prototype.adcWatchdog = function (ch, raw) {
+    var a = this.adc;
+    if (!(a.cr1 & 0x00800000)) return;            /* AWDEN */
+    if (!(a.cr1 & 0x00000200) && ch !== (a.cr1 & 0x1F)) return;  /* 单通道模式要通道对上 */
+    if (raw < (a.ltr & 0xFFF) || raw > (a.htr & 0xFFF)) {
+      a.sr |= 0x01;
+      a.awdCount++;
+    }
+  };
+
+  /* 一次转换落地：写 DR、置 EOC、按 CONT/扫描决定下一步 */
+  STM32F103.prototype.adcConvert = function () {
+    var a = this.adc;
+    var ch = this.adcSeqChannel(a.seqPos);
+    var raw = this.adcRaw(ch);
+    a.dr = (a.cr2 & 0x800) ? ((raw << 4) & 0xFFFF) : raw;   /* ALIGN=1 左对齐 */
+    a.sr |= 0x02;
+    a.conversions++;
+    a.eocCount++;
+    this.adcWatchdog(ch, raw);
+    a.seqPos++;
+    if (a.seqPos >= a.seqLen) {
+      a.seqPos = 0;
+      if (!(a.cr2 & 0x2)) {                       /* 单次：这一组结束就停 */
+        a.phase = 0;
+        a.sr &= ~0x10;
+        return;
+      }
+    }
+    a.remain = this.adcCycles(this.adcSeqChannel(a.seqPos));
+  };
+
+  /* 半个 ADC 时钟走一步：上电稳定 → 校准 → 采样/转换 */
+  STM32F103.prototype.adcHalfStep = function () {
+    var a = this.adc;
+    a.ticks++;
+    if (a.phase === 1) {
+      if (--a.remain <= 0) a.phase = 0;           /* tSTAB 结束 */
+      return;
+    }
+    if (a.phase === 2) {
+      if (--a.remain <= 0) {
+        a.cr2 &= ~0x4;                            /* CAL 由硬件自清 */
+        a.calibrated = true;
+        a.phase = 0;
+      }
+      return;
+    }
+    if (a.phase !== 3) return;
+    if (--a.remain > 0) return;
+    this.adcConvert();
+  };
+
+  STM32F103.prototype.readAdc = function (off) {
+    var a = this.adc;
+    switch (off) {
+      case 0x00: return a.sr >>> 0;
+      case 0x04: return a.cr1 >>> 0;
+      case 0x08: return a.cr2 >>> 0;
+      case 0x0C: return a.smpr1 >>> 0;
+      case 0x10: return a.smpr2 >>> 0;
+      case 0x24: return a.htr >>> 0;
+      case 0x28: return a.ltr >>> 0;
+      case 0x2C: return a.sqr1 >>> 0;
+      case 0x30: return a.sqr2 >>> 0;
+      case 0x34: return a.sqr3 >>> 0;
+      case 0x4C:
+        a.sr &= ~0x02;                            /* 读 DR 清 EOC */
+        return a.dr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeAdc = function (off, value) {
+    var a = this.adc;
+    value = value >>> 0;
+    switch (off) {
+      case 0x00:
+        a.sr = (a.sr & value) & 0x1F;             /* rc_w0：写 0 清、写 1 保持 */
+        return;
+      case 0x04:
+        a.cr1 = value & 0x00C00B3F;
+        if (a.cr1 & 0x00000800) this.adcFault('ADC 间断模式未建模（DISCEN）');
+        if (a.cr1 & 0x00000400) this.adcFault('ADC 自动注入未建模（JAUTO）');
+        return;
+      case 0x08: {
+        var wasOn = a.cr2 & 1;
+        a.cr2 = (a.cr2 & ~0x00DE090F) | (value & 0x00DE090F);
+        if (value & 0x8) a.calibrated = false;    /* RSTCAL */
+        if (value & 0x4) {                        /* CAL：83 个 ADC 时钟后自清 */
+          a.cr2 &= ~0x8;
+          a.phase = 2;
+          a.remain = 166;
+        }
+        if ((value & 0x1) && !wasOn) {            /* ADON 0→1：上电 + tSTAB */
+          if (!(a.cr2 & 0x2)) a.phase = 1;
+          a.remain = 24;
+        } else if (!(value & 0x1)) {
+          a.phase = 0;                            /* 关 ADC 会把进行中的转换停掉 */
+          a.sr &= ~0x10;
+        } else if (!a.phase && ((a.cr2 >>> 17) & 7) === 7) {
+          this.adcStart();                        /* EXTSEL=111 时再写一次 ADON 也能启动 */
+        }
+        if (value & 0x00800000) this.adcFault('ADC 内部通道 TSVREFE 只给固定读数');
+        if (value & 0x100) this.adcFault('ADC + DMA 未建模（只有 DR，没有循环搬运）');
+        if (value & 0x400000) {                   /* SWSTART */
+          a.cr2 &= ~0x400000;
+          if (((a.cr2 >>> 17) & 7) === 7) this.adcStart();
+          else this.adcFault('ADC 软件触发要求 EXTSEL=111');
+        }
+        if ((a.cr2 & 0x100000) && ((a.cr2 >>> 17) & 7) !== 7) {
+          this.adcFault('ADC 外部触发源未建模（只有 EXTSEL=111 软件触发）');
+        }
+        return;
+      }
+      case 0x0C: a.smpr1 = value & 0x00FFFFFF; return;
+      case 0x10: a.smpr2 = value & 0x00FFFFFF; return;
+      case 0x24: a.htr = value & 0xFFF; return;
+      case 0x28: a.ltr = value & 0xFFF; return;
+      case 0x2C: a.sqr1 = value & 0x00FFFFFF; return;
+      case 0x30: a.sqr2 = value & 0x00FFFFFF; return;
+      case 0x34: a.sqr3 = value & 0x00FFFFFF; return;
+      case 0x38:
+        if (value) this.adcFault('ADC 注入通道未建模（JSQR）');
+        return;
+      default:
+        if (off >= 0x3C && off <= 0x48 && value) this.adcFault('ADC 注入通道未建模（JDR）');
+        return;
+    }
+  };
+
+  /* 给界面用的只读快照：启用的通道、引脚电压、最近一次转换值与次数 */
+  STM32F103.prototype.adcInfo = function () {
+    var a = this.adc;
+    var on = this.adcOn();
+    var ch = this.adcSeqChannel(0);
+    var pin = this.adcChannelPin(ch);
+    return {
+      enabled: on,
+      calibrated: a.calibrated,
+      channel: ch,
+      port: pin ? pin.port : null,
+      pin: pin ? pin.pin : null,
+      mv: this.adcPinMv(ch),
+      counts: this.adcRaw(ch),
+      dr: a.dr,
+      aligned: !!(a.cr2 & 0x800),
+      continuous: !!(a.cr2 & 0x2),
+      conversions: a.conversions,
+      eoc: !!(a.sr & 0x02),
+      awd: !!(a.sr & 0x01),
+      awdCount: a.awdCount,
+      seqLen: a.seqLen,
+      sampleTime: ADC_SMP_CYCLES[this.adcSampleCode(ch)],
+      clockHz: this.adcClockHz(),
+      vref: VREF_MV / 1000
+    };
+  };
+
+  STM32F103.prototype.adcIrqPending = function () {
+    var a = this.adc;
+    return !!(((a.sr & 0x01) && (a.cr1 & 0x40)) || ((a.sr & 0x02) && (a.cr1 & 0x20)));
   };
 
   /* ---------- USART1 ---------- */
@@ -1032,30 +1323,58 @@
       }
     }
     this.tickTim2(cycles);
+    this.tickAdc(cycles);
     this.checkInterrupt();
+  };
+
+  /* ADC 时钟由 PCLK2 分频而来，和内核不在同一个频率上：
+     先把 hclk 周期换算成「半个 ADC 时钟」的累计量，够一格才走一步。 */
+  STM32F103.prototype.tickAdc = function (cycles) {
+    var a = this.adc;
+    if (!this.adcOn()) { a.acc = 0; return; }
+    var hz = this.hclk();
+    var clk = this.adcClockHz();
+    if (!hz || !clk) return;
+    a.acc += cycles * clk * 2;
+    while (a.acc >= hz) {
+      a.acc -= hz;
+      this.adcHalfStep();
+    }
+  };
+
+  /* 按异常号从小到大挑一条：15 SysTick → 22~26 EXTI0~4 → 34 ADC → 39 EXTI5~9 → 44 TIM2 → 56 EXTI15_10 */
+  STM32F103.prototype.extiPending = function (from, to) {
+    for (var line = from; line <= to; line++) {
+      if (!(this.exti.pr & this.exti.imr & (1 << line))) continue;
+      if (!this.nvicEnabled(EXTI_IRQ[line][0])) continue;
+      return line;
+    }
+    return -1;
   };
 
   STM32F103.prototype.checkInterrupt = function () {
     if (this.inHandler) return;
-    /* 未建模优先级仲裁：异常号小者优先（SysTick 15 先于 TIM2 44） */
+    var line;
     if (this.pendingSysTick && (this.systick.ctrl & 2)) {
       this.pendingSysTick = false;
       this.enterException(15);
       return;
     }
-    if (this.pendingTim2 && (this.tim2.dier & 0x1F) && (this.nvic.iser & (1 << TIM2_IRQN))) {
+    line = this.extiPending(0, 4);
+    if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
+    if (this.adcIrqPending() && this.nvicEnabled(ADC_IRQN)) {
+      this.enterException(ADC_EXCEPTION);
+      return;
+    }
+    line = this.extiPending(5, 9);
+    if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
+    if (this.pendingTim2 && (this.tim2.dier & 0x1F) && this.nvicEnabled(TIM2_IRQN)) {
       this.pendingTim2 = false;
       this.enterException(TIM2_EXCEPTION);
       return;
     }
-    /* EXTI：PR 与 IMR 同时置位的线里，按线号从小到大挑一条进中断 */
-    var pend = this.exti.pr & this.exti.imr;
-    for (var line = 0; line < 16; line++) {
-      if (!(pend & (1 << line))) continue;
-      if (!this.nvicEnabled(EXTI_IRQ[line][0])) continue;
-      this.enterException(EXTI_IRQ[line][1]);
-      return;
-    }
+    line = this.extiPending(10, 15);
+    if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
   };
 
   STM32F103.prototype.run = function (maxSteps) {
@@ -1096,8 +1415,13 @@
     USART1_BASE: USART1_BASE,
     TIM2_BASE: TIM2_BASE,
     EXTI_BASE: EXTI_BASE,
+    ADC1_BASE: ADC1_BASE,
     TIM2_IRQN: TIM2_IRQN,
     TIM2_EXCEPTION: TIM2_EXCEPTION,
+    ADC_IRQN: ADC_IRQN,
+    ADC_EXCEPTION: ADC_EXCEPTION,
+    ADC_SMP_CYCLES: ADC_SMP_CYCLES,
+    VREF_MV: VREF_MV,
     EXTI_IRQ: EXTI_IRQ,
     SYSTICK_BASE: SYSTICK_BASE,
     HSE_HZ: HSE_HZ,

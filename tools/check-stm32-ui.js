@@ -75,6 +75,22 @@ async function armState(page) {
           irq: (r.querySelector('.arm-exti-irq') || {}).textContent || '',
           flag: (r.querySelector('.arm-exti-flag') || {}).textContent || ''
         }))
+      },
+      adc: {
+        count: el('arm-adc-count').textContent,
+        chan: el('arm-adc-chan').textContent,
+        code: el('arm-adc-code').textContent,
+        mv: el('arm-adc-mv').textContent,
+        setv: el('arm-adc-setv').textContent,
+        tip: el('arm-adc-tip').textContent,
+        slider: el('arm-adc-slider').value,
+        sliderDisabled: el('arm-adc-slider').disabled,
+        fill: el('arm-adc-fill').style.width,
+        idle: !!document.querySelector('#dlg-arm .arm-adc.idle'),
+        ana: (() => {
+          const c = document.querySelector('#arm-pins .arm-pin-cell.ana');
+          return c ? { pin: c.getAttribute('data-pin'), w: c.lastChild.style.width } : null;
+        })()
       }
     };
   });
@@ -219,6 +235,8 @@ async function armState(page) {
     ok(st.exti.tip.indexOf('PA0') >= 0, '提示文案指向 PA0 按键：' + st.exti.tip);
     ok(st.pwmIdle && st.sliderDisabled && st.setv === '—',
       'EXTI 示例没开 TIM2 时 PWM 滑杆禁用、读数让位给「—」');
+    ok(st.adc.idle && st.adc.sliderDisabled && st.adc.code === '—' && st.adc.setv === '—',
+      'EXTI 示例没给 ADC 上电时采样卡片灰化、滑杆禁用');
     ok(st.log.indexOf('告警') < 0, 'EXTI 示例没有未建模告警');
     await page.screenshot({ path: SHOT });
 
@@ -271,6 +289,64 @@ async function armState(page) {
     await sleep(150);
     st = await armState(page);
     ok(st.key === '未按下', '松开后状态回到「未按下」');
+
+    /* ADC 采样示例：电位器 → 规则通道 → 卡片读数 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="adc"]').click());
+    await sleep(1200);
+    st = await armState(page);
+    ok(st.adc.chan === 'ADC_IN4 · PA4 · 连续',
+      'ADC 卡片标出 ADC_IN4 / PA4 / 连续模式：' + st.adc.chan);
+    ok(Number(st.adc.count.replace(/[^\d]/g, '')) > 0, 'ADC 已在持续转换：' + st.adc.count);
+    ok(st.adc.code === '2048', '半量程电压对应码值 2048：' + st.adc.code);
+    ok(st.adc.mv === '1.650 V', '卡片报出引脚电压 1.650 V：' + st.adc.mv);
+    ok(st.adc.slider === '1650' && st.adc.setv === '1.650 V' && !st.adc.sliderDisabled,
+      '滑杆跟随引脚电压 1650 mV：' + st.adc.slider + ' / ' + st.adc.setv);
+    ok(!st.adc.idle, 'ADC 已上电时采样卡片不灰化');
+    ok(Math.abs(parseFloat(st.adc.fill) - 50) < 0.6, '电压条画到半格：' + st.adc.fill);
+    ok(st.adc.tip.indexOf('55.5 周期') > 0 && st.adc.tip.indexOf('12 MHz') > 0,
+      '卡片标出采样时间与 ADCCLK：' + st.adc.tip);
+    ok(st.adc.ana && st.adc.ana.pin === 'A4', '开发板上 PA4 标注为模拟采样口：' + JSON.stringify(st.adc.ana));
+    ok(st.adc.ana && parseFloat(st.adc.ana.w) > 40, 'PA4 引脚条显示当前电压幅度：' + (st.adc.ana || {}).w);
+    ok(st.led === true, '半量程（≥2048）时机上 PC13 点亮');
+    ok(st.pwmIdle, 'ADC 示例没开 TIM2，PWM 卡片仍灰化');
+    ok(st.log.indexOf('告警') < 0, 'ADC 示例没有未建模告警');
+    await page.screenshot({ path: SHOT });
+
+    /* 点 PA4：详情应带 ADC 通道与电压 */
+    await page.evaluate(() => document.querySelector('#arm-pins [data-pin="A4"]').click());
+    await sleep(320);
+    st = await armState(page);
+    ok(st.board.detail.indexOf('ADC_IN4 1.650 V') > 0, 'PA4 详情带 ADC_IN4 与电压：' + st.board.detail);
+    ok(st.board.detail.indexOf('模拟输入') > 0, 'PA4 详情显示模拟输入模式：' + st.board.detail);
+
+    /* 拧电位器：滑杆拖到 0.30 V */
+    await page.evaluate(() => {
+      const s = document.getElementById('arm-adc-slider');
+      s.value = '300';
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await sleep(700);
+    st = await armState(page);
+    ok(st.adc.setv === '0.300 V', '滑杆读数跟到 0.300 V：' + st.adc.setv);
+    ok(st.adc.code === '372', '0.30 V 换算成码值 372：' + st.adc.code);
+    ok(st.adc.mv === '0.300 V', '卡片电压跟着变：' + st.adc.mv);
+    ok(parseFloat(st.adc.fill) < 12, '电压条缩到一成以内：' + st.adc.fill);
+    ok(st.led === false, '低于半量程时 PC13 熄灭');
+    ok(parseFloat(st.adc.ana.w) < 12, 'PA4 引脚条同步缩到一成以内：' + st.adc.ana.w);
+
+    /* 再拧到满量程 */
+    await page.evaluate(() => {
+      const s = document.getElementById('arm-adc-slider');
+      s.value = '3300';
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await sleep(700);
+    st = await armState(page);
+    ok(st.adc.code === '4095', '3.3 V 打满 4095：' + st.adc.code);
+    ok(st.adc.fill === '100%', '电压条画满：' + st.adc.fill);
+    ok(st.led === true, '满量程时 PC13 重新点亮');
+    ok(st.log.indexOf('告警') < 0, '拧动电位器后仍无告警');
+    await page.screenshot({ path: SHOT });
 
     /* 复位：周期归零并暂停 */
     await page.evaluate(() => document.getElementById('arm-reset').click());

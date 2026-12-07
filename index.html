@@ -5149,6 +5149,70 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
 }
 .arm-exti-swi:hover { border-color: var(--accent); color: var(--ink); }
 .arm-exti-foot span { font-size: 9.5px; color: var(--faint); line-height: 1.4; }
+/* ADC 采样卡片 */
+.arm-adc {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.arm-adc-head { display: flex; align-items: baseline; gap: 8px; }
+.arm-adc-head i { font-style: normal; font-size: 9.5px; color: var(--faint); }
+.arm-adc-head b { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--ink); }
+.arm-adc-head span {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--faint);
+  word-break: keep-all;
+}
+.arm-adc-body { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.arm-adc-bar {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(var(--fg-rgb), .03);
+  overflow: hidden;
+}
+.arm-adc-bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width .08s linear;
+}
+.arm-adc-nums { display: flex; align-items: baseline; gap: 8px; flex: 0 0 auto; }
+.arm-adc-nums b { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink); }
+.arm-adc-nums span { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.arm-adc-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--faint);
+}
+.arm-adc-set input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.arm-adc-set b {
+  min-width: 52px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.arm-adc-foot { margin-top: 6px; }
+.arm-adc-foot span { font-size: 9.5px; color: var(--faint); line-height: 1.4; }
+/* ADC 没使能时卡片整体让位，滑杆不可拖 */
+.arm-adc.idle .arm-adc-set { opacity: .45; }
+.arm-adc.idle .arm-adc-set input { cursor: default; }
+.arm-adc.idle .arm-adc-bar span { background: var(--faint); }
+/* 被 ADC 采样的引脚：底部色条换成电压刻度，焊盘描一圈提示是模拟口 */
+.arm-pin-bar.adc { background: var(--accent); opacity: .85; }
+.arm-pin-cell.ana .arm-pin-pad { box-shadow: inset 0 0 0 1px var(--accent); }
 @media (max-width: 720px) {
   .arm-grid { grid-template-columns: 1fr; }
   .arm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -6015,6 +6079,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-arm-demo="systick">SysTick 计数</button>
           <button type="button" data-arm-demo="pwm">TIM2 PWM</button>
           <button type="button" data-arm-demo="exti">EXTI 按键</button>
+          <button type="button" data-arm-demo="adc">ADC 采样</button>
         </div>
         <section class="arm-pwm" aria-label="TIM2 PWM">
           <div class="arm-pwm-head">
@@ -6046,11 +6111,33 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <span id="arm-exti-tip">按键接 PA0，双沿都置 PR</span>
           </div>
         </section>
+        <section class="arm-adc" aria-label="ADC1 采样">
+          <div class="arm-adc-head">
+            <i>ADC1 采样</i>
+            <b id="arm-adc-count">0 次</b>
+            <span id="arm-adc-chan">未使能</span>
+          </div>
+          <div class="arm-adc-body">
+            <div class="arm-adc-bar"><span id="arm-adc-fill"></span></div>
+            <div class="arm-adc-nums">
+              <b id="arm-adc-code">—</b>
+              <span id="arm-adc-mv">—</span>
+            </div>
+          </div>
+          <label class="arm-adc-set">
+            <span>PA4 电压</span>
+            <input id="arm-adc-slider" type="range" min="0" max="3300" step="10" value="1650">
+            <b id="arm-adc-setv">1.650 V</b>
+          </label>
+          <div class="arm-adc-foot">
+            <span id="arm-adc-tip">ADCCLK 12 MHz · 55.5 周期采样</span>
+          </div>
+        </section>
         <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1。</span>
       <div class="arm-acts">
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>
@@ -11950,8 +12037,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断。
- * 未建模：TIM1/3/4、ADC、SPI、CAN、USB、DMA、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）。
+ * 未建模：TIM1/3/4、SPI、CAN、USB、DMA、ADC 注入通道、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -11968,12 +12055,28 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
   var USART1_BASE = 0x40013800;
   var TIM2_BASE = 0x40000000;
+  var ADC1_BASE = 0x40012400;
   var SYSTICK_BASE = 0xE000E010;
   var NVIC_BASE = 0xE000E100;
   var SCB_BASE = 0xE000ED00;
 
   var TIM2_IRQN = 28;          /* NVIC ISER 第 28 位 */
   var TIM2_EXCEPTION = 44;     /* 异常号 = IRQn + 16 */
+  /* ADC1_2 共用一根中断线，异常 34 */
+  var ADC_IRQN = 18;
+  var ADC_EXCEPTION = 34;
+  /* ADC 时钟 = PCLK2 / ADCPRE，ADCPRE 两位在 RCC_CFGR 的 15:14 */
+  var ADCPRE = [2, 4, 6, 8];
+  /* 采样时间编码 000~111，单位 ADC 时钟周期；采样 + 12.5 就是一次转换 */
+  var ADC_SMP_CYCLES = [1.5, 7.5, 13.5, 28.5, 41.5, 55.5, 71.5, 239.5];
+  /* 通道 → 引脚：0~7 是 PA0~PA7，8/9 是 PB0/PB1；10~15 在 48 脚封装上没引出 */
+  var ADC_CH_PIN = [
+    ['A', 0], ['A', 1], ['A', 2], ['A', 3], ['A', 4], ['A', 5], ['A', 6], ['A', 7],
+    ['B', 0], ['B', 1]
+  ];
+  var VREF_MV = 3300;
+  /* 内部通道：16 温度传感器（25 °C 典型 1.43 V）、17 内部参考（1.20 V），都要 TSVREFE */
+  var ADC_INTERNAL_MV = { 16: 1430, 17: 1200 };
   /* EXTI 线 → [IRQn, 异常号]：0~4 各占一根，5~9 共用 23，10~15 共用 40 */
   var EXTI_IRQ = [
     [6, 22], [7, 23], [8, 24], [9, 25], [10, 26],
@@ -12053,6 +12156,23 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     /* 复用输出引脚：由外设（目前只有 TIM2）驱动的掩码与电平 */
     this.afMask = { A: 0, B: 0, C: 0 };
     this.afLevel = { A: 0, B: 0, C: 0 };
+    /* 引脚上的模拟电压（mV）：ADC 读这里，与 GPIO 的数字模式无关。
+       板上 PA4 接电位器，默认停在中点 1.65 V。 */
+    this.analog = {};
+    for (var ap in GPIO_BASE) {
+      if (!Object.prototype.hasOwnProperty.call(GPIO_BASE, ap)) continue;
+      this.analog[ap] = [];
+      for (var an = 0; an < 16; an++) this.analog[ap].push(0);
+    }
+    this.analog.A[4] = 1650;
+    /* ADC1：SR/CR1/CR2/SMPR/SQR/DR；时序按 ADC 半时钟累计，remain 也是半周期单位 */
+    this.adc = {
+      sr: 0, cr1: 0, cr2: 0, smpr1: 0, smpr2: 0,
+      sqr1: 0, sqr2: 0, sqr3: 0, htr: 0x0FFF, ltr: 0, dr: 0,
+      acc: 0, phase: 0, remain: 0,     /* phase：0 空闲 / 1 上电稳定 / 2 校准 / 3 转换 */
+      seqPos: 0, seqLen: 1, calibrated: false,
+      conversions: 0, eocCount: 0, awdCount: 0, ticks: 0
+    };
     this.tim2 = {
       cr1: 0, cr2: 0, smcr: 0, dier: 0, sr: 0, ccmr1: 0, ccmr2: 0, ccer: 0,
       cnt: 0, psc: 0, arr: 0xFFFF, ccr: [0, 0, 0, 0],
@@ -12105,10 +12225,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim2(addr - TIM2_BASE);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
+    if (inRange(addr, ADC1_BASE, 0x400)) return this.readAdc(addr - ADC1_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -12125,10 +12246,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim2(addr - TIM2_BASE, value);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
+    if (inRange(addr, ADC1_BASE, 0x400)) return this.writeAdc(addr - ADC1_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1）', addr);
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -12447,6 +12569,262 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       });
     }
     return out;
+  };
+
+  /* ---------- ADC1（M2 第三步） ----------
+     语义对齐 RM0008：CR2.ADON 上电、CAL/RSTCAL 校准、EXTSEL=111 时 SWSTART 才有效、
+     SR 的 EOC/AWD 是 rc_w0（写 0 清、读 DR 也清 EOC）、ALIGN 决定左对齐。
+     每通道采样时间取 SMPRx，转换耗时 = 采样 + 12.5 个 ADC 时钟。
+     未建模：注入通道、DMA、间断模式、扫描+DMA —— 写入时记 board.faults，不静默。 */
+
+  STM32F103.prototype.adcClockHz = function () {
+    return this.pclk2() / ADCPRE[(this.rcc.cfgr >>> 14) & 3];
+  };
+
+  STM32F103.prototype.adcOn = function () {
+    return (this.rcc.apb2enr & (1 << 9)) !== 0 && (this.adc.cr2 & 1) !== 0;
+  };
+
+  /* 采样时间：通道 0~9 在 SMPR2，10~17 在 SMPR1，每个通道 3 位 */
+  STM32F103.prototype.adcSampleCode = function (ch) {
+    var word = ch < 10 ? this.adc.smpr2 : this.adc.smpr1;
+    var shift = (ch % 10) * 3;
+    return (word >>> shift) & 7;
+  };
+
+  /* 一次转换的时长，单位「半个 ADC 时钟」（采样时间都带 .5，用半周期正好整除） */
+  STM32F103.prototype.adcCycles = function (ch) {
+    return Math.round((ADC_SMP_CYCLES[this.adcSampleCode(ch)] + 12.5) * 2);
+  };
+
+  STM32F103.prototype.adcSeqLen = function () {
+    return ((this.adc.sqr1 >>> 20) & 0xF) + 1;
+  };
+
+  /* 第 i 个（从 0 起）规则通道：SQ1~SQ6 在 SQR3，SQ7~SQ12 在 SQR2，SQ13~SQ16 在 SQR1 */
+  STM32F103.prototype.adcSeqChannel = function (i) {
+    var word, shift;
+    if (i < 6) { word = this.adc.sqr3; shift = i * 5; }
+    else if (i < 12) { word = this.adc.sqr2; shift = (i - 6) * 5; }
+    else { word = this.adc.sqr1; shift = (i - 12) * 5; }
+    return (word >>> shift) & 0x1F;
+  };
+
+  STM32F103.prototype.adcChannelPin = function (ch) {
+    if (ch < 0 || ch >= ADC_CH_PIN.length) return null;
+    return { port: ADC_CH_PIN[ch][0], pin: ADC_CH_PIN[ch][1] };
+  };
+
+  /* 引脚上现在有多少毫伏；内部通道要 TSVREFE 才通 */
+  STM32F103.prototype.adcPinMv = function (ch) {
+    if (ch <= 9) {
+      var p = ADC_CH_PIN[ch];
+      return this.analog[p[0]][p[1]];
+    }
+    if (ADC_INTERNAL_MV[ch] !== undefined) {
+      return (this.adc.cr2 & 0x00800000) ? ADC_INTERNAL_MV[ch] : 0;
+    }
+    return 0;
+  };
+
+  /* 电压 → 12 位码：VREF+ 取 3.3 V，满量程 4095 */
+  STM32F103.prototype.adcCounts = function (mv) {
+    var n = Math.round(mv * 4095 / VREF_MV);
+    return n < 0 ? 0 : (n > 4095 ? 4095 : n);
+  };
+
+  STM32F103.prototype.adcRaw = function (ch) {
+    return this.adcCounts(this.adcPinMv(ch));
+  };
+
+  STM32F103.prototype.analogSet = function (port, pin, mv) {
+    var arr = this.analog[port];
+    if (!arr || pin < 0 || pin > 15) return;
+    arr[pin] = Math.max(0, Math.min(VREF_MV, Math.round(mv)));
+  };
+
+  STM32F103.prototype.analogGet = function (port, pin) {
+    var arr = this.analog[port];
+    return arr && pin >= 0 && pin <= 15 ? arr[pin] : 0;
+  };
+
+  STM32F103.prototype.adcFault = function (msg) {
+    if (this.board.faults.indexOf(msg) < 0) this.board.faults.push(msg);
+  };
+
+  STM32F103.prototype.adcStart = function () {
+    var a = this.adc;
+    if (!this.adcOn()) return;
+    if (a.phase === 1 || a.phase === 2) return;  /* 上电稳定/校准期间忽略启动请求 */
+    a.seqLen = this.adcSeqLen();
+    a.seqPos = 0;
+    a.remain = this.adcCycles(this.adcSeqChannel(0));
+    a.phase = 3;
+    a.sr |= 0x10;                                 /* STRT：规则组开始转换 */
+  };
+
+  STM32F103.prototype.adcWatchdog = function (ch, raw) {
+    var a = this.adc;
+    if (!(a.cr1 & 0x00800000)) return;            /* AWDEN */
+    if (!(a.cr1 & 0x00000200) && ch !== (a.cr1 & 0x1F)) return;  /* 单通道模式要通道对上 */
+    if (raw < (a.ltr & 0xFFF) || raw > (a.htr & 0xFFF)) {
+      a.sr |= 0x01;
+      a.awdCount++;
+    }
+  };
+
+  /* 一次转换落地：写 DR、置 EOC、按 CONT/扫描决定下一步 */
+  STM32F103.prototype.adcConvert = function () {
+    var a = this.adc;
+    var ch = this.adcSeqChannel(a.seqPos);
+    var raw = this.adcRaw(ch);
+    a.dr = (a.cr2 & 0x800) ? ((raw << 4) & 0xFFFF) : raw;   /* ALIGN=1 左对齐 */
+    a.sr |= 0x02;
+    a.conversions++;
+    a.eocCount++;
+    this.adcWatchdog(ch, raw);
+    a.seqPos++;
+    if (a.seqPos >= a.seqLen) {
+      a.seqPos = 0;
+      if (!(a.cr2 & 0x2)) {                       /* 单次：这一组结束就停 */
+        a.phase = 0;
+        a.sr &= ~0x10;
+        return;
+      }
+    }
+    a.remain = this.adcCycles(this.adcSeqChannel(a.seqPos));
+  };
+
+  /* 半个 ADC 时钟走一步：上电稳定 → 校准 → 采样/转换 */
+  STM32F103.prototype.adcHalfStep = function () {
+    var a = this.adc;
+    a.ticks++;
+    if (a.phase === 1) {
+      if (--a.remain <= 0) a.phase = 0;           /* tSTAB 结束 */
+      return;
+    }
+    if (a.phase === 2) {
+      if (--a.remain <= 0) {
+        a.cr2 &= ~0x4;                            /* CAL 由硬件自清 */
+        a.calibrated = true;
+        a.phase = 0;
+      }
+      return;
+    }
+    if (a.phase !== 3) return;
+    if (--a.remain > 0) return;
+    this.adcConvert();
+  };
+
+  STM32F103.prototype.readAdc = function (off) {
+    var a = this.adc;
+    switch (off) {
+      case 0x00: return a.sr >>> 0;
+      case 0x04: return a.cr1 >>> 0;
+      case 0x08: return a.cr2 >>> 0;
+      case 0x0C: return a.smpr1 >>> 0;
+      case 0x10: return a.smpr2 >>> 0;
+      case 0x24: return a.htr >>> 0;
+      case 0x28: return a.ltr >>> 0;
+      case 0x2C: return a.sqr1 >>> 0;
+      case 0x30: return a.sqr2 >>> 0;
+      case 0x34: return a.sqr3 >>> 0;
+      case 0x4C:
+        a.sr &= ~0x02;                            /* 读 DR 清 EOC */
+        return a.dr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeAdc = function (off, value) {
+    var a = this.adc;
+    value = value >>> 0;
+    switch (off) {
+      case 0x00:
+        a.sr = (a.sr & value) & 0x1F;             /* rc_w0：写 0 清、写 1 保持 */
+        return;
+      case 0x04:
+        a.cr1 = value & 0x00C00B3F;
+        if (a.cr1 & 0x00000800) this.adcFault('ADC 间断模式未建模（DISCEN）');
+        if (a.cr1 & 0x00000400) this.adcFault('ADC 自动注入未建模（JAUTO）');
+        return;
+      case 0x08: {
+        var wasOn = a.cr2 & 1;
+        a.cr2 = (a.cr2 & ~0x00DE090F) | (value & 0x00DE090F);
+        if (value & 0x8) a.calibrated = false;    /* RSTCAL */
+        if (value & 0x4) {                        /* CAL：83 个 ADC 时钟后自清 */
+          a.cr2 &= ~0x8;
+          a.phase = 2;
+          a.remain = 166;
+        }
+        if ((value & 0x1) && !wasOn) {            /* ADON 0→1：上电 + tSTAB */
+          if (!(a.cr2 & 0x2)) a.phase = 1;
+          a.remain = 24;
+        } else if (!(value & 0x1)) {
+          a.phase = 0;                            /* 关 ADC 会把进行中的转换停掉 */
+          a.sr &= ~0x10;
+        } else if (!a.phase && ((a.cr2 >>> 17) & 7) === 7) {
+          this.adcStart();                        /* EXTSEL=111 时再写一次 ADON 也能启动 */
+        }
+        if (value & 0x00800000) this.adcFault('ADC 内部通道 TSVREFE 只给固定读数');
+        if (value & 0x100) this.adcFault('ADC + DMA 未建模（只有 DR，没有循环搬运）');
+        if (value & 0x400000) {                   /* SWSTART */
+          a.cr2 &= ~0x400000;
+          if (((a.cr2 >>> 17) & 7) === 7) this.adcStart();
+          else this.adcFault('ADC 软件触发要求 EXTSEL=111');
+        }
+        if ((a.cr2 & 0x100000) && ((a.cr2 >>> 17) & 7) !== 7) {
+          this.adcFault('ADC 外部触发源未建模（只有 EXTSEL=111 软件触发）');
+        }
+        return;
+      }
+      case 0x0C: a.smpr1 = value & 0x00FFFFFF; return;
+      case 0x10: a.smpr2 = value & 0x00FFFFFF; return;
+      case 0x24: a.htr = value & 0xFFF; return;
+      case 0x28: a.ltr = value & 0xFFF; return;
+      case 0x2C: a.sqr1 = value & 0x00FFFFFF; return;
+      case 0x30: a.sqr2 = value & 0x00FFFFFF; return;
+      case 0x34: a.sqr3 = value & 0x00FFFFFF; return;
+      case 0x38:
+        if (value) this.adcFault('ADC 注入通道未建模（JSQR）');
+        return;
+      default:
+        if (off >= 0x3C && off <= 0x48 && value) this.adcFault('ADC 注入通道未建模（JDR）');
+        return;
+    }
+  };
+
+  /* 给界面用的只读快照：启用的通道、引脚电压、最近一次转换值与次数 */
+  STM32F103.prototype.adcInfo = function () {
+    var a = this.adc;
+    var on = this.adcOn();
+    var ch = this.adcSeqChannel(0);
+    var pin = this.adcChannelPin(ch);
+    return {
+      enabled: on,
+      calibrated: a.calibrated,
+      channel: ch,
+      port: pin ? pin.port : null,
+      pin: pin ? pin.pin : null,
+      mv: this.adcPinMv(ch),
+      counts: this.adcRaw(ch),
+      dr: a.dr,
+      aligned: !!(a.cr2 & 0x800),
+      continuous: !!(a.cr2 & 0x2),
+      conversions: a.conversions,
+      eoc: !!(a.sr & 0x02),
+      awd: !!(a.sr & 0x01),
+      awdCount: a.awdCount,
+      seqLen: a.seqLen,
+      sampleTime: ADC_SMP_CYCLES[this.adcSampleCode(ch)],
+      clockHz: this.adcClockHz(),
+      vref: VREF_MV / 1000
+    };
+  };
+
+  STM32F103.prototype.adcIrqPending = function () {
+    var a = this.adc;
+    return !!(((a.sr & 0x01) && (a.cr1 & 0x40)) || ((a.sr & 0x02) && (a.cr1 & 0x20)));
   };
 
   /* ---------- USART1 ---------- */
@@ -12980,30 +13358,58 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       }
     }
     this.tickTim2(cycles);
+    this.tickAdc(cycles);
     this.checkInterrupt();
+  };
+
+  /* ADC 时钟由 PCLK2 分频而来，和内核不在同一个频率上：
+     先把 hclk 周期换算成「半个 ADC 时钟」的累计量，够一格才走一步。 */
+  STM32F103.prototype.tickAdc = function (cycles) {
+    var a = this.adc;
+    if (!this.adcOn()) { a.acc = 0; return; }
+    var hz = this.hclk();
+    var clk = this.adcClockHz();
+    if (!hz || !clk) return;
+    a.acc += cycles * clk * 2;
+    while (a.acc >= hz) {
+      a.acc -= hz;
+      this.adcHalfStep();
+    }
+  };
+
+  /* 按异常号从小到大挑一条：15 SysTick → 22~26 EXTI0~4 → 34 ADC → 39 EXTI5~9 → 44 TIM2 → 56 EXTI15_10 */
+  STM32F103.prototype.extiPending = function (from, to) {
+    for (var line = from; line <= to; line++) {
+      if (!(this.exti.pr & this.exti.imr & (1 << line))) continue;
+      if (!this.nvicEnabled(EXTI_IRQ[line][0])) continue;
+      return line;
+    }
+    return -1;
   };
 
   STM32F103.prototype.checkInterrupt = function () {
     if (this.inHandler) return;
-    /* 未建模优先级仲裁：异常号小者优先（SysTick 15 先于 TIM2 44） */
+    var line;
     if (this.pendingSysTick && (this.systick.ctrl & 2)) {
       this.pendingSysTick = false;
       this.enterException(15);
       return;
     }
-    if (this.pendingTim2 && (this.tim2.dier & 0x1F) && (this.nvic.iser & (1 << TIM2_IRQN))) {
+    line = this.extiPending(0, 4);
+    if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
+    if (this.adcIrqPending() && this.nvicEnabled(ADC_IRQN)) {
+      this.enterException(ADC_EXCEPTION);
+      return;
+    }
+    line = this.extiPending(5, 9);
+    if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
+    if (this.pendingTim2 && (this.tim2.dier & 0x1F) && this.nvicEnabled(TIM2_IRQN)) {
       this.pendingTim2 = false;
       this.enterException(TIM2_EXCEPTION);
       return;
     }
-    /* EXTI：PR 与 IMR 同时置位的线里，按线号从小到大挑一条进中断 */
-    var pend = this.exti.pr & this.exti.imr;
-    for (var line = 0; line < 16; line++) {
-      if (!(pend & (1 << line))) continue;
-      if (!this.nvicEnabled(EXTI_IRQ[line][0])) continue;
-      this.enterException(EXTI_IRQ[line][1]);
-      return;
-    }
+    line = this.extiPending(10, 15);
+    if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
   };
 
   STM32F103.prototype.run = function (maxSteps) {
@@ -13044,8 +13450,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     USART1_BASE: USART1_BASE,
     TIM2_BASE: TIM2_BASE,
     EXTI_BASE: EXTI_BASE,
+    ADC1_BASE: ADC1_BASE,
     TIM2_IRQN: TIM2_IRQN,
     TIM2_EXCEPTION: TIM2_EXCEPTION,
+    ADC_IRQN: ADC_IRQN,
+    ADC_EXCEPTION: ADC_EXCEPTION,
+    ADC_SMP_CYCLES: ADC_SMP_CYCLES,
+    VREF_MV: VREF_MV,
     EXTI_IRQ: EXTI_IRQ,
     SYSTICK_BASE: SYSTICK_BASE,
     HSE_HZ: HSE_HZ,
@@ -13111,6 +13522,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
   Prog.prototype.cmp = function (rd, imm) {
     this.raw(0x2800 | ((rd & 7) << 8) | (imm & 0xFF));
+  };
+
+  /* 移位立即数（MOVS/LSL/LSR/ASR 的 T1 形式）：amount 为 1..31 */
+  Prog.prototype.lsls = function (rd, rm, amount) {
+    this.raw(0x0000 | (((amount || 0) & 0x1F) << 6) | ((rm & 7) << 3) | (rd & 7));
+  };
+
+  Prog.prototype.lsrs = function (rd, rm, amount) {
+    this.raw(0x0800 | (((amount || 0) & 0x1F) << 6) | ((rm & 7) << 3) | (rd & 7));
   };
 
   Prog.prototype.eors = function (rd, rm) {
@@ -13435,12 +13855,103 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     };
   }
 
+  /* ADC1：PA4 模拟输入（ADC_IN4）接板上电位器，ADCCLK = 72/6 = 12 MHz。
+     规则序列 1 个通道、55.5 周期采样、连续 + 软件触发，主循环轮询 EOC 取 DR，
+     结果存 0x20000004、次数存 0x20000008；转换值过半量程就点亮 PC13。 */
+  function buildAdc() {
+    var p = new Prog();
+    p.ldr(0, 0x40021000);       /* RCC_CR */
+    p.ldr(1, 0x01010000);       /* HSEON | PLLON */
+    p.str(1, 0);
+    p.ldr(0, 0x40021004);       /* RCC_CFGR */
+    p.ldr(1, 0x001D8402);       /* 同默认时钟，但 ADCPRE=10 → ADCCLK = PCLK2/6 */
+    p.str(1, 0);
+    p.ldr(3, 200);              /* 等 PLL 锁定（模型里就绪位立即可用，留延时形态） */
+    p.label('pllwait');
+    p.subs(3, 1);
+    p.bne('pllwait');
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 4) | (1 << 9));   /* IOPAEN | IOPCEN | ADC1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0x44404444);       /* PA4 模拟输入（MODE=00 CNF=00），其余浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40012400);       /* r0 固定为 ADC1 基址 */
+    p.movs(1, 1);
+    p.str(1, 0, 8);             /* CR2 = ADON，给 ADC 上电 */
+    p.ldr(3, 60);               /* tSTAB ≈ 1 µs */
+    p.label('stabwait');
+    p.subs(3, 1);
+    p.bne('stabwait');
+
+    p.ldr(1, 0x9);              /* ADON | RSTCAL：复位校准 */
+    p.str(1, 0, 8);
+    p.ldr(1, 0x5);              /* ADON | CAL：启动校准，位由硬件自清 */
+    p.str(1, 0, 8);
+    p.label('calwait');         /* 等 CAL 自清，校准没完不能启动转换 */
+    p.ldrReg(1, 0, 8);
+    p.lsrs(1, 1, 2);            /* CAL 挪到 bit0 */
+    p.lsls(1, 1, 31);
+    p.cmp(1, 0);
+    p.bne('calwait');
+
+    p.ldr(1, 5 << 12);          /* SMPR2：通道 4 采样 55.5 周期 */
+    p.str(1, 0, 0x10);
+    p.movs(1, 0);
+    p.str(1, 0, 0x2C);          /* SQR1：L=0，规则序列 1 个通道 */
+    p.movs(1, 4);
+    p.str(1, 0, 0x34);          /* SQR3：SQ1 = 通道 4 */
+    p.ldr(1, 0x4E0003);         /* ADON | CONT | EXTSEL=111 | SWSTART */
+    p.str(1, 0, 8);
+
+    p.label('loop');
+    p.ldrReg(1, 0, 0);          /* SR */
+    p.lsrs(1, 1, 1);            /* EOC 挪到 bit0 */
+    p.lsls(1, 1, 31);           /* 再推到最高位，用 Z 标志判 EOC */
+    p.cmp(1, 0);
+    p.bne('sample');
+    p.b('loop');
+
+    p.label('sample');
+    p.ldrReg(2, 0, 0x4C);       /* DR：读走就清 EOC */
+    p.ldr(3, 0x20000004);
+    p.str(2, 3, 0);             /* 存最近一次转换值 */
+    p.ldr(3, 0x20000008);
+    p.ldrReg(4, 3, 0);
+    p.adds(4, 1);
+    p.str(4, 3, 0);             /* 转换次数加一 */
+
+    p.lsrs(2, 2, 11);           /* 取 bit11：是否过半量程（空载 1.65 V） */
+    p.lsls(2, 2, 31);
+    p.cmp(2, 0);
+    p.bne('lit');
+    p.ldr(3, 0x40011010);       /* GPIOC_BSRR */
+    p.ldr(4, 1 << 13);          /* 置位 ODR → PC13 灭 */
+    p.str(4, 3, 0);
+    p.b('loop');
+
+    p.label('lit');
+    p.ldr(3, 0x40011010);
+    p.ldr(4, 1 << 29);          /* 复位 ODR → PC13 亮 */
+    p.str(4, 3, 0);
+    p.b('loop');
+    return {
+      name: 'ADC',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
     buildSystick: buildSystick,
     buildPwm: buildPwm,
-    buildExti: buildExti
+    buildExti: buildExti,
+    buildAdc: buildAdc
   };
 });
 </script>
@@ -30937,6 +31448,8 @@ void main(void)
     if (!st || !host) return;
     var vm = st.vm;
     var map = armTim2Pins(vm);
+    var adc = vm.adcInfo();
+    var adcKey = adc.enabled && adc.port !== null ? adc.port + adc.pin : '';
     var idr = { A: vm.readGpio('A', 0x08), B: vm.readGpio('B', 0x08), C: vm.readGpio('C', 0x08) };
     var cells = host.children;
     for (var i = 0; i < cells.length; i++) {
@@ -30951,7 +31464,14 @@ void main(void)
       cell.classList.toggle('sel', st.pinSel === key);
       var bar = cell.lastChild;
       var pw = map[key];
-      bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+      var sampling = key === adcKey;
+      cell.classList.toggle('ana', sampling);
+      bar.className = 'arm-pin-bar' + (sampling ? ' adc' : '');
+      if (sampling) {
+        bar.style.width = (adc.mv / 33).toFixed(1) + '%';     /* 0~3.3 V 映射成满格 */
+      } else {
+        bar.style.width = pw && pw.enabled && pw.duty >= 0 ? (pw.duty * 100).toFixed(1) + '%' : '0';
+      }
     }
     armPinDetail();
   }
@@ -30969,8 +31489,12 @@ void main(void)
     var pin = Number(st.pinSel.slice(1));
     var text = armPinName(port, pin) + ' · ' + armModeText(vm, port, pin);
     if (vm.gpioClockOn(port)) {
-      var idr = vm.readGpio(port, 0x08);
-      text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+      var md = vm.pinMode(port, pin);
+      /* 模拟输入（mode 0 / cnf 0）没有数字电平，只报电压 */
+      if (!(md.mode === 0 && md.cnf === 0)) {
+        var idr = vm.readGpio(port, 0x08);
+        text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
+      }
     }
     var pw = armTim2Pins(vm)[port + pin];
     if (pw && pw.enabled) {
@@ -30986,7 +31510,21 @@ void main(void)
           + ' → IRQ ' + el.irq;
       }
     }
+    var adcInfo = vm.adcInfo();
+    var adcCh = armAdcChannelOf(vm, port, pin);
+    if (adcCh >= 0 && adcInfo.enabled && adcInfo.channel === adcCh) {
+      text += ' · ADC_IN' + adcCh + ' ' + (vm.analogGet(port, pin) / 1000).toFixed(3) + ' V';
+    }
     box.textContent = text;
+  }
+
+  /* 引脚 → ADC 通道号（0~9），不是模拟通道就返回 -1 */
+  function armAdcChannelOf(vm, port, pin) {
+    for (var ch = 0; ch < 10; ch++) {
+      var p = vm.adcChannelPin(ch);
+      if (p && p.port === port && p.pin === pin) return ch;
+    }
+    return -1;
   }
 
   function armRender() {
@@ -31022,6 +31560,7 @@ void main(void)
 
     armRenderPwm();
     armRenderExti();
+    armRenderAdc();
 
     var text = vm.board.tx.map(function (x) {
       return String.fromCharCode(x.byte);
@@ -31211,6 +31750,67 @@ void main(void)
     armRender();
   }
 
+  /* ADC 卡片：采哪个通道、引脚电压、最近一次转换值、转换次数 */
+  function armRenderAdc() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var info = vm.adcInfo();
+    var live = !!(info.enabled && info.port !== null);
+    var card = document.querySelector('#dlg-arm .arm-adc');
+    if (card) card.classList.toggle('idle', !live);
+
+    var count = armEl('arm-adc-count');
+    if (count) count.textContent = live ? armFmt(info.conversions) + ' 次' : '0 次';
+    var chan = armEl('arm-adc-chan');
+    if (chan) {
+      chan.textContent = live
+        ? 'ADC_IN' + info.channel + ' · ' + armPinName(info.port, info.pin) + (info.continuous ? ' · 连续' : ' · 单次')
+        : '未使能';
+    }
+    var fill = armEl('arm-adc-fill');
+    if (fill) fill.style.width = live ? (info.counts / 4095 * 100).toFixed(1) + '%' : '0';
+    var code = armEl('arm-adc-code');
+    if (code) code.textContent = live ? String(info.counts) : '—';
+    var mV = armEl('arm-adc-mv');
+    if (mV) mV.textContent = live ? (info.mv / 1000).toFixed(3) + ' V' : '—';
+
+    var slider = armEl('arm-adc-slider');
+    if (slider) slider.disabled = !live;
+    if (!live) {
+      if (armEl('arm-adc-setv')) armEl('arm-adc-setv').textContent = '—';
+    } else if (st.demo === 'adc' && !st.adcTouched) {
+      armSyncAdc();
+    }
+    var tip = armEl('arm-adc-tip');
+    if (tip) {
+      tip.textContent = live
+        ? 'VREF+ 3.3 V · 12 位 · ' + info.sampleTime + ' 周期采样 → 每次 ' +
+          (info.sampleTime + 12.5) + ' 个 ADCCLK（' + (info.clockHz / 1e6) + ' MHz）'
+        : 'ADC1 未上电：ADON = 0，或 APB2 没开 ADC1EN';
+    }
+  }
+
+  function armSyncAdc() {
+    var st = armPreview;
+    var slider = armEl('arm-adc-slider');
+    if (!st || !slider) return;
+    var mv = st.vm.analogGet('A', 4);
+    slider.value = String(mv);
+    armEl('arm-adc-setv').textContent = (mv / 1000).toFixed(3) + ' V';
+  }
+
+  function armAdcSet(mv) {
+    var st = armPreview;
+    if (!st) return;
+    var info = st.vm.adcInfo();
+    var v = Math.max(0, Math.min(3300, Number(mv) || 0));
+    if (info.port) st.vm.analogSet(info.port, info.pin, v);
+    else st.vm.analogSet('A', 4, v);
+    armEl('arm-adc-setv').textContent = (v / 1000).toFixed(3) + ' V';
+    armRender();
+  }
+
   function armFrame() {
     var st = armPreview;
     if (!st) return;
@@ -31260,6 +31860,10 @@ void main(void)
     } else if (name === 'exti') {
       pkg = window.STM32DEMO.buildExti();
       st.hint = '示例：PA0 上拉输入接 EXTI 线 0，双沿都置 PR；异常 22 里清 PR、翻转 PC13、给 0x20000000 计数加一。';
+    } else if (name === 'adc') {
+      pkg = window.STM32DEMO.buildAdc();
+      st.hint = '示例：PA4 配成模拟输入接板上电位器，ADC1 用 ADCCLK 12 MHz、55.5 周期采样、连续 + 软件触发；' +
+        '主循环轮询 EOC 读 DR，值存 0x20000004、次数存 0x20000008，过半量程点亮 PC13。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();
@@ -31267,12 +31871,14 @@ void main(void)
     }
     st.demo = name;
     st.sliderTouched = false;
+    st.adcTouched = false;
     st.vm.load(pkg.flash);
     var tabs = document.querySelectorAll('[data-arm-demo]');
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-arm-demo') === name);
     }
     if (name === 'pwm') armSyncSlider();
+    if (name === 'adc') armSyncAdc();
     st.running = false;
     armSetRunning(!paused);
   }
@@ -31321,6 +31927,7 @@ void main(void)
       raf: 0,
       hint: '',
       sliderTouched: false,
+      adcTouched: false,
       pinSel: ''
     };
     armPreview = st;
@@ -31379,6 +31986,18 @@ void main(void)
 
     var swi = armEl('arm-exti-swi');
     if (swi) swi.onclick = armExtiSwier;
+
+    var adcSlider = armEl('arm-adc-slider');
+    if (adcSlider) {
+      adcSlider.oninput = function () {
+        st.adcTouched = true;              /* 手动拖过就不再被模型回写 */
+        armAdcSet(Number(this.value));
+      };
+      adcSlider.onchange = function () {
+        st.adcTouched = true;
+        armAdcSet(Number(this.value));
+      };
+    }
   }
 
   function armPreviewOpen() {
