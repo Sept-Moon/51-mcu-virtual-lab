@@ -876,9 +876,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       <button id="chip-copy" class="ghost" type="button">复制源码并新建</button>
       <button id="chip-new" class="play sm" type="button">新建空白工程</button>
     </div>
-    <p class="chip-preview-entry">
-      <button id="chip-preview-link" type="button">先只读试用这颗芯片，不改工程</button>
-    </p>
   </div>
 </div>
 
@@ -895,173 +892,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   </div>
 </div>
 
-<div class="dlg-mask" id="dlg-arm" aria-hidden="true">
-  <div class="dlg dlg-arm" role="dialog" aria-modal="true" aria-labelledby="arm-title">
-    <div class="arm-head">
-      <div class="arm-id">
-        <h3 id="arm-title">STM32F103C8T6</h3>
-        <p class="arm-sub">Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM</p>
-      </div>
-      <span class="arm-tag">M3 预览</span>
-    </div>
-    <div class="arm-grid">
-      <section class="arm-board" aria-label="开发板">
-        <i class="arm-hole h1" aria-hidden="true"></i>
-        <i class="arm-hole h2" aria-hidden="true"></i>
-        <i class="arm-hole h3" aria-hidden="true"></i>
-        <i class="arm-hole h4" aria-hidden="true"></i>
-        <div class="arm-board-top">
-          <span class="arm-port">USB</span>
-          <b>最小系统板</b>
-          <span class="arm-port">3V3 / 5V</span>
-        </div>
-        <div class="arm-chip">
-          <i class="arm-chip-dot" aria-hidden="true"></i>
-          <b>STM32F103C8T6</b>
-          <span>LQFP48 · Cortex-M3</span>
-        </div>
-        <div class="arm-hdr">
-          <i class="arm-hdr-tag">排针 · 按端口列出</i>
-          <div class="arm-pins" id="arm-pins" role="group" aria-label="引脚状态"></div>
-        </div>
-        <p class="arm-pin-detail" id="arm-pin-detail">点引脚看配置与电平。</p>
-        <div class="arm-parts">
-          <div class="arm-part">
-            <span class="arm-pin">PC13</span>
-            <i id="arm-led" class="arm-led" aria-hidden="true"></i>
-            <b id="arm-led-state">熄灭</b>
-          </div>
-          <div class="arm-part">
-            <span class="arm-pin">PA0</span>
-            <button id="arm-key" class="arm-key" type="button">按键</button>
-            <b id="arm-key-state">未按下</b>
-          </div>
-          <div class="arm-part">
-            <span class="arm-pin">PA9·10</span>
-            <span class="arm-uart">USART1</span>
-            <b id="arm-baud">—</b>
-          </div>
-        </div>
-        <p class="arm-hint">按键接 PA0 上拉输入，LED 接 PC13 低电平点亮。</p>
-        <div class="arm-tree">
-          <i>时钟树</i>
-          <b id="arm-tree">HSI 8 MHz（复位默认）</b>
-          <span id="arm-bus">APB1 8 MHz · APB2 8 MHz</span>
-        </div>
-      </section>
-      <section class="arm-read" aria-label="运行状态">
-        <div class="arm-stats">
-          <div><i>系统时钟</i><b id="arm-clk">8 MHz</b></div>
-          <div><i>内核周期</i><b id="arm-cycles">0</b></div>
-          <div><i>虚拟时间</i><b id="arm-time">0.00 ms</b></div>
-          <div><i>中断次数</i><b id="arm-irq">0</b></div>
-          <div><i>USART1 发送</i><b id="arm-txlen">0 B</b></div>
-          <div><i>运行状态</i><b id="arm-state">已暂停</b></div>
-        </div>
-        <div class="arm-demos" role="group" aria-label="示例固件">
-          <button type="button" data-arm-demo="blink" class="on">点灯</button>
-          <button type="button" data-arm-demo="hello">串口 Hello</button>
-          <button type="button" data-arm-demo="systick">SysTick 计数</button>
-          <button type="button" data-arm-demo="pwm">TIM2 PWM</button>
-          <button type="button" data-arm-demo="exti">EXTI 按键</button>
-          <button type="button" data-arm-demo="adc">ADC 采样</button>
-          <button type="button" data-arm-demo="spi">SPI1 主机</button>
-        </div>
-        <div class="arm-fw" id="arm-fw" hidden>
-          <span class="arm-fw-k">外部固件</span>
-          <b id="arm-fw-name">—</b>
-          <span id="arm-fw-meta"></span>
-          <button id="arm-fw-clear" class="arm-fw-clear" type="button">清除</button>
-        </div>
-        <section class="arm-pwm" aria-label="TIM2 PWM">
-          <div class="arm-pwm-head">
-            <i>TIM2 PWM</i>
-            <b id="arm-pwm-freq">未运行</b>
-            <span id="arm-pwm-upd">更新 0 次</span>
-          </div>
-          <canvas id="arm-pwm-wave" width="560" height="104"></canvas>
-          <div class="arm-pwm-rows">
-            <div class="arm-pwm-row"><span>PA1</span><b id="arm-pwm-duty1">—</b></div>
-            <div class="arm-pwm-row"><span>PA2</span><b id="arm-pwm-duty2">—</b></div>
-            <div class="arm-pwm-row"><span>PA3</span><b id="arm-pwm-duty3">—</b></div>
-          </div>
-          <label class="arm-pwm-set">
-            <span>PA1 占空比</span>
-            <input id="arm-pwm-slider" type="range" min="0" max="100" step="1" value="25">
-            <b id="arm-pwm-setv">25%</b>
-          </label>
-        </section>
-        <section class="arm-exti" aria-label="EXTI 外部中断">
-          <div class="arm-exti-head">
-            <i>EXTI 外部中断</i>
-            <b id="arm-exti-count">0 次</b>
-            <span id="arm-exti-sum">未配置</span>
-          </div>
-          <div class="arm-exti-lines" id="arm-exti-lines"></div>
-          <div class="arm-exti-foot">
-            <button id="arm-exti-swi" class="arm-exti-swi" type="button">软件触发</button>
-            <span id="arm-exti-tip">按键接 PA0，双沿都置 PR</span>
-          </div>
-        </section>
-        <section class="arm-adc" aria-label="ADC1 采样">
-          <div class="arm-adc-head">
-            <i>ADC1 采样</i>
-            <b id="arm-adc-count">0 次</b>
-            <span id="arm-adc-chan">未使能</span>
-          </div>
-          <div class="arm-adc-body">
-            <div class="arm-adc-bar"><span id="arm-adc-fill"></span></div>
-            <div class="arm-adc-nums">
-              <b id="arm-adc-code">—</b>
-              <span id="arm-adc-mv">—</span>
-            </div>
-          </div>
-          <label class="arm-adc-set">
-            <span>PA4 电压</span>
-            <input id="arm-adc-slider" type="range" min="0" max="3300" step="10" value="1650">
-            <b id="arm-adc-setv">1.650 V</b>
-          </label>
-          <div class="arm-adc-foot">
-            <span id="arm-adc-tip">ADCCLK 12 MHz · 55.5 周期采样</span>
-          </div>
-        </section>
-        <section class="arm-spi" aria-label="SPI1 主机">
-          <div class="arm-spi-head">
-            <i>SPI1 主机</i>
-            <b id="arm-spi-frames">0 帧</b>
-            <span id="arm-spi-rate">未使能</span>
-          </div>
-          <div class="arm-spi-bits" id="arm-spi-bits" aria-label="最近一帧 MOSI 位流"></div>
-          <div class="arm-spi-rows">
-            <div class="arm-spi-row"><span>发送</span><b id="arm-spi-tx">—</b></div>
-            <div class="arm-spi-row"><span>接收</span><b id="arm-spi-rx">—</b></div>
-            <div class="arm-spi-row"><span>异常</span><b id="arm-spi-flag">无</b></div>
-          </div>
-          <div class="arm-spi-chips">
-            <span id="arm-spi-mode">模式 0 · 8 位</span>
-            <span id="arm-spi-pins">SCK PA5 · MISO PA6 · MOSI PA7</span>
-          </div>
-          <div class="arm-spi-foot">
-            <span id="arm-spi-tip">虚拟从机把 MOSI 回环到 MISO，读回的就是刚发出去的字节</span>
-          </div>
-        </section>
-        <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
-      </section>
-    </div>
-    <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。可载入 .hex / .bin 固件，示例也能导出 MDK-ARM 工程。</span>
-      <div class="arm-acts">
-        <button id="arm-load" class="ghost" type="button" aria-label="载入 hex 或 bin 固件到 Flash 并运行">载入固件</button>
-        <input id="arm-fw-file" type="file" accept=".hex,.ihx,.bin" hidden>
-        <button id="arm-export" class="ghost" type="button" aria-label="把当前示例导出为 MDK-ARM 工程包">导出工程</button>
-        <button id="arm-run" class="play sm" type="button">运行</button>
-        <button id="arm-reset" class="ghost" type="button">复位</button>
-        <button id="arm-close" class="ghost" type="button">关闭</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <div class="dlg-mask" id="dlg-slots" aria-hidden="true">
   <div class="dlg dlg-slots" role="dialog" aria-modal="true" aria-labelledby="slots-title">
     <h3 id="slots-title">工程槽位</h3>
@@ -1073,21 +903,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       <button id="slot-close" class="ghost" type="button">关闭</button>
     </div>
   </div>
-</div>
-
-<div class="chip-preview" id="chip-preview" role="dialog" aria-modal="true" aria-labelledby="chip-preview-name" hidden aria-hidden="true">
-  <div class="chip-preview-head">
-    <div class="chip-preview-title">
-      <b id="chip-preview-name">STC15F2K60S2</b>
-      <span>只读试用 · 当前工程仍是 <i id="chip-preview-cur">STC89C52RC</i>，这里不会保存任何修改</span>
-    </div>
-    <div class="chip-preview-acts">
-      <button id="chip-preview-run" class="play sm" type="button">运行</button>
-      <button id="chip-preview-stop" class="ghost" type="button" disabled>停止</button>
-      <button id="chip-preview-exit" class="ghost" type="button">退出试用</button>
-    </div>
-  </div>
-  <iframe id="chip-preview-frame" title="只读试用引脚板"></iframe>
 </div>
 
 <div class="dlg-mask" id="dlg-new" aria-hidden="true">

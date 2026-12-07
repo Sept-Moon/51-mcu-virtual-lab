@@ -1,0 +1,180 @@
+/* 主界面 STM32 板浏览器验收（2.3.22 起替代旧的「试玩面板」验收）：
+   切芯 → 开发板整块换掉 → IDE 跟着换 → 跑示例 → 引脚板降级 → 编译提示 → 切回 8051；
+   同时断言「试玩 / M3 预览」那套入口和面板已经不存在，切芯后不会弹任何浮层。 */
+const puppeteer = require('puppeteer');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const ROOT = path.join(__dirname, '..');
+const PAGE_URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let pass = 0;
+const fails = [];
+function ok(cond, name, extra) {
+  if (cond) { pass++; console.log('PASS  ' + name); return; }
+  fails.push(name);
+  console.log('FAIL  ' + name + (extra ? '  → ' + extra : ''));
+}
+
+/* 下拉换芯 → 对话框选「新建空白工程」 */
+async function switchChipBySelect(page, id) {
+  await page.evaluate((chip) => {
+    const sel = document.getElementById('chip-select');
+    sel.value = chip;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }, id);
+  await sleep(350);
+  await page.evaluate(() => document.getElementById('chip-new').click());
+  await sleep(700);
+}
+
+/* 自绘菜单换芯：点菜单项 → 同样走对话框 */
+async function switchChipByMenu(page, id) {
+  await page.evaluate(() => document.getElementById('chip-btn').click());
+  await sleep(200);
+  await page.evaluate((chip) => {
+    document.querySelector('#chip-menu [data-chip-id="' + chip + '"]').click();
+  }, id);
+  await sleep(350);
+  await page.evaluate(() => document.getElementById('chip-new').click());
+  await sleep(700);
+}
+
+async function overlays(page) {
+  return page.evaluate(() => Array.prototype.slice.call(document.querySelectorAll('.dlg-mask.on, #chip-preview:not([hidden])'))
+    .map(el => el.id || el.className));
+}
+
+(async () => {
+  const browser = await puppeteer.launch({ headless: 'new' });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    const t = m.text();
+    /* file:// 打开时浏览器自带的 manifest 抓取报错，与本项目无关 */
+    if (/webmanifest|ERR_FAILED|manifest/i.test(t)) return;
+    errors.push('console: ' + t);
+  });
+  await page.goto(PAGE_URL, { waitUntil: 'load' });
+  await sleep(700);
+
+  /* 1. 初始：8051 板 */
+  let s = await page.evaluate(() => ({
+    legacy: !document.getElementById('board').hidden,
+    arm: !document.getElementById('board-arm').hidden,
+    label: document.getElementById('chip-btn-label').textContent,
+    menuItems: document.querySelectorAll('#chip-menu .chip-opt').length,
+    playEntry: !!document.querySelector('#chip-menu [data-arm-preview]'),
+    dlgArm: !!document.getElementById('dlg-arm'),
+    previewBox: !!document.getElementById('chip-preview'),
+    previewLink: !!document.getElementById('chip-preview-link'),
+    menuText: document.getElementById('chip-menu').textContent
+  }));
+  ok(s.legacy && !s.arm, '初始显示 8051 板，STM32 板隐藏', JSON.stringify(s));
+  ok(s.menuItems === 5, '切芯菜单 5 项，全是正式芯片', String(s.menuItems));
+  ok(!s.playEntry && !/试玩/.test(s.menuText), '菜单里没有「试玩 STM32 板」入口', s.menuText.slice(0, 80));
+  ok(!s.dlgArm && !s.previewBox && !s.previewLink, '「M3 预览」面板与只读试用盒都不在页面里');
+
+  /* 2. 下拉切到 STM32：整块板换掉，IDE 跟着换 */
+  await switchChipBySelect(page, 'stm32f103c8');
+  s = await page.evaluate(() => ({
+    legacyHidden: document.getElementById('board').hidden,
+    armVisible: !document.getElementById('board-arm').hidden,
+    pins: document.getElementById('ba-pins').children.length,
+    bounce: document.getElementById('btn-bounce').hidden,
+    run: !document.getElementById('ba-run').hidden,
+    load: !document.getElementById('ba-load').hidden,
+    exp: !document.getElementById('ba-export').hidden,
+    note: getComputedStyle(document.getElementById('board-arm-note')).display !== 'none',
+    devGroup: getComputedStyle(document.querySelector('.dev-body .dev-group')).display,
+    label: document.getElementById('chip-btn-label').textContent,
+    h2: document.querySelector('#board-card .panel-h h2').textContent,
+    code: document.getElementById('code').value.slice(0, 80),
+    overlays: Array.prototype.slice.call(document.querySelectorAll('.dlg-mask.on')).map(el => el.id)
+  }));
+  ok(s.legacyHidden && s.armVisible, '开发板整块换成 STM32 最小系统板', JSON.stringify(s).slice(0, 120));
+  ok(s.pins === 35, '排针 35 格', String(s.pins));
+  ok(s.bounce && s.run && s.load && s.exp, '标题栏动作换成 STM32 的四个', JSON.stringify(s).slice(0, 120));
+  ok(s.note && s.devGroup === 'none', '侧栏器件换成 STM32 说明', JSON.stringify({ note: s.note, devGroup: s.devGroup }));
+  ok(s.label === 'STM32F103C8T6', '芯片按钮显示 STM32F103C8T6', s.label);
+  ok(/STM32F103C8T6/.test(s.code), '新建工程带 STM32 骨架 main.c', s.code);
+  ok(/STM32/.test(s.h2), '卡片标题标明 STM32', s.h2);
+  ok(s.overlays.length === 0, '切芯后没有留下任何弹层', JSON.stringify(s.overlays));
+
+  /* 3. 点灯示例：PC13 亮、读数在走 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="blink"]').click());
+  let lit = false;
+  for (let i = 0; i < 60; i++) {
+    lit = await page.evaluate(() => document.getElementById('ba-led').classList.contains('on'));
+    if (lit) break;
+    await sleep(50);
+  }
+  ok(lit, '点灯示例能把 PC13 点亮');
+  const st = await page.evaluate(() => ({
+    cycles: document.getElementById('ba-cycles').textContent,
+    clk: document.getElementById('ba-clk').textContent
+  }));
+  ok(/[1-9]/.test(st.cycles) && /MHz/.test(st.clk), '六格读数在走', JSON.stringify(st));
+
+  /* 4. PWM 示例 + 选中 PA1 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="pwm"]').click());
+  await sleep(1200);
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="A1"]').click());
+  await sleep(300);
+  s = await page.evaluate(() => ({ detail: document.getElementById('ba-detail').textContent }));
+  ok(/TIM2_CH2/.test(s.detail) && /占空比/.test(s.detail), 'PA1 详情读出 TIM2_CH2 占空比', s.detail);
+
+  /* 5. 引脚板 tab 降级 */
+  const pinTab = await page.evaluate(() => {
+    const b = document.querySelector('#board-view-tabs button[data-view="pin"]');
+    return { disabled: !!b.disabled, title: b.getAttribute('title') || '' };
+  });
+  ok(pinTab.disabled, 'STM32 下引脚板按钮置灰', JSON.stringify(pinTab));
+  await page.evaluate(() => document.querySelector('#board-view-tabs button[data-view="pin"]').click());
+  await sleep(300);
+  s = await page.evaluate(() => ({
+    hwMode: document.getElementById('page-board').classList.contains('hw-mode'),
+    armVisible: !document.getElementById('board-arm').hidden
+  }));
+  ok(!s.hwMode && s.armVisible, '点引脚板不会切走，仍停在 STM32 板', JSON.stringify(s));
+
+  /* 6. 编译：给明确提示，不报错 */
+  await page.evaluate(() => document.getElementById('btn-build').click());
+  await sleep(400);
+  const build = await page.evaluate(() => ({
+    sum: (document.getElementById('build-sum') || {}).textContent || '',
+    lines: Array.prototype.slice.call(document.querySelectorAll('#build-out .ln, #problem-list .pl-item')).map(x => x.textContent).join(' | ')
+  }));
+  ok(/ARM/.test(build.sum || '') || /不在网页里编译/.test(build.lines), '编译给出 ARM 未编译提示', JSON.stringify(build).slice(0, 140));
+
+  /* 7. 讲义页提示 */
+  const lessonNote = await page.evaluate(() => {
+    document.getElementById('page-notes').classList.add('active');
+    return document.getElementById('lesson-arm-note').offsetHeight > 0;
+  });
+  ok(lessonNote, '讲义页出现「只覆盖 8051」提示');
+  await page.evaluate(() => document.getElementById('page-board').classList.add('active'));
+
+  /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
+  await switchChipByMenu(page, 'stc15f2k60s2');
+  s = await page.evaluate(() => ({
+    legacy: !document.getElementById('board').hidden,
+    arm: document.getElementById('board-arm').hidden,
+    bounce: !document.getElementById('btn-bounce').hidden,
+    label: document.getElementById('chip-btn-label').textContent,
+    armChip: document.body.classList.contains('arm-chip'),
+    overlays: Array.prototype.slice.call(document.querySelectorAll('.dlg-mask.on')).map(el => el.id)
+  }));
+  ok(s.legacy && s.arm && s.bounce && !s.armChip, '切回 8051 后板子整块还原', JSON.stringify(s));
+  ok(s.label === 'STC15F2K60S2', '芯片按钮回到 STC15', s.label);
+  ok(s.overlays.length === 0, '切回后也没有弹层残留', JSON.stringify(s.overlays));
+
+  ok(errors.length === 0, '控制台没有报错', errors.slice(0, 3).join(' | '));
+  console.log(fails.length ? ('--- 失败 ' + fails.length + ' 项 / 通过 ' + pass + ' 项 ---') : ('--- 全部通过（' + pass + ' 项）---'));
+  await browser.close();
+  process.exit(fails.length ? 1 : 0);
+})();

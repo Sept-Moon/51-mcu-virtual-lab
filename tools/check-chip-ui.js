@@ -64,7 +64,7 @@ async function chooseChip(page, id) {
       menuHidden: document.getElementById('chip-menu').hidden
     };
   });
-  assert(initial.options.length === 4, '芯片下拉有 4 个选项：' + initial.options.map(o => o[1]).join(' / '));
+  assert(initial.options.length === 5, '芯片下拉有 5 个选项：' + initial.options.map(o => o[1]).join(' / '));
   assert(initial.value === 'stc89c52rc', '默认芯片是 stc89c52rc');
   assert(initial.label === 'STC89C52RC' && initial.menuHidden, '自绘按钮显示 STC89C52RC，菜单初始收起');
 
@@ -73,9 +73,9 @@ async function chooseChip(page, id) {
   const menu = await openChipMenu(page);
   assert(menu.open && menu.expanded === 'true', '点击芯片按钮展开自绘菜单');
   assert(menu.items.length === 5 && menu.items[1][0] === 'stc15f2k60s2'
-    && menu.items[2][0] === 'stc12c5a60s2' && menu.items[3][0] === 'stc8a8k64s4a12',
-    '自绘菜单列出四颗可切芯片 + 末尾 STM32 预览入口');
-  assert((menu.items[4][1] || '').indexOf('STM32F103C8T6') >= 0, '末尾一项是 STM32F103C8T6 预览');
+    && menu.items[2][0] === 'stc12c5a60s2' && menu.items[3][0] === 'stc8a8k64s4a12' && menu.items[4][0] === 'stm32f103c8',
+    '自绘菜单列出五颗芯片，末尾是 STM32F103C8T6');
+  assert((menu.items[4][1] || '').indexOf('STM32F103C8T6') >= 0, '末尾一项是正式的 STM32F103C8T6');
   assert(menu.dark, '自绘菜单使用深色底而不是原生白底：' + menu.bg);
   await page.screenshot({ path: path.join(OUT, 'chip-menu-open.png') });
 
@@ -123,7 +123,7 @@ async function chooseChip(page, id) {
   assert(dlg.open, '切换弹窗已打开');
   assert(dlg.dialogWidth === '470px', '切芯弹窗在 1440 宽下为 470px，实际 ' + dlg.dialogWidth);
   assert(dlg.title === '切换到 STC15F2K60S2', '弹窗标题是自然短句：' + dlg.title);
-  assert(dlg.msg === '当前工程：STC89C52RC。原工程会保留在「快照」里，可以恢复；只读试用不改工程。', '快照说明并入正文，并标明只读试用不改工程');
+  assert(dlg.msg === '当前工程：STC89C52RC。原工程会保留在「快照」里，可以恢复。', '快照说明并入正文');
   assert(dlg.copyText === '复制源码并新建' && dlg.newText === '新建空白工程', '两个按钮改成明确动作');
   assert(dlg.switchSubCount === 0 && dlg.noteCount === 0, '芯片下方和底部都不再有注释级小字');
   assert(dlg.switchText.indexOf('12MHz') < 0 && dlg.switchText.indexOf('12T') < 0, '对照框只留芯片名，不带规格小字');
