@@ -102,6 +102,7 @@
 - 面板左侧是开发板视图：板卡外框（四角安装孔 + `USB` / 最小系统板 / `3V3 / 5V` 标签）、芯片块（`STM32F103C8T6` / `LQFP48 · Cortex-M3` / pin-1 圆点）、35 格排针引脚图、板载器件行（PC13 LED、PA0 按键、PA9/PA10 USART1）、时钟树
 - 引脚格交互：点一下选中并读「模式 · 速度 · 电平」，带 TIM2 通道的引脚额外读「TIM2_CHn 占空比」；引脚下方 2 px 色条按该通道真实占空比伸缩；正在被 ADC 采样的引脚换成蓝色电压条（0~3.3 V 映射满格）并在焊盘描一圈模拟口标记；SPI1 使能后 SCK/MISO/MOSI 三根脚在焊盘描一圈亮边（不逐位画电平），点开详情补 `SPI1_SCK` / `SPI1_MISO` / `SPI1_MOSI` 角色，软件管理 NSS 时 NSS 脚不标角色
 - 引脚格颜色语义：高电平 → 蓝色焊盘 + 亮字；端口时钟未使能 → 整格压暗；选中 → 描边加粗；不靠悬停传达信息
+- 板级全貌见 [stm32-preview.png](screenshots/stm32-preview.png)，PWM 态（三路占空比条 + PA1 详情）见 [stm32-board-pwm.png](screenshots/stm32-board-pwm.png)
 - 引脚数据全部读内核：`gpioClockOn`、`pinMode`（CRL/CRH 的 MODEy/CNFy）、`readGpio`（IDR，含复用输出与上/下拉/按键语义）、`tim2Channel`（重映射后的真实 port/pin）、`extiInfo`（使能的 EXTI 线与 IRQ）
 - 右侧六格状态：系统时钟、内核周期、虚拟时间、中断次数、USART1 发送字节、运行状态
 - 七个内置示例固件（`src/stm32-demo.js` 手写 Thumb 机器码）：点灯、串口 `Hello STM32`、SysTick 1 ms 计数、TIM2 PWM、EXTI 按键中断、ADC 采样、SPI1 主机交替发字节
