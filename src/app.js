@@ -12078,6 +12078,14 @@
         ? ' · TIM2_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
         : ' · TIM2_CH' + (pw.ch + 1) + ' 非 PWM';
     }
+    var extiLines = vm.extiInfo();
+    for (var i = 0; i < extiLines.length; i++) {
+      var el = extiLines[i];
+      if (el.port === port && el.pin === pin) {
+        text += ' · EXTI' + el.line + ' ' + (el.rising && el.falling ? '双边沿' : (el.rising ? '上升沿' : '下降沿'))
+          + ' → IRQ ' + el.irq;
+      }
+    }
     box.textContent = text;
   }
 
@@ -12113,6 +12121,7 @@
     armEl('arm-baud').textContent = baud ? Math.round(baud) + ' · 8N1' : '—';
 
     armRenderPwm();
+    armRenderExti();
 
     var text = vm.board.tx.map(function (x) {
       return String.fromCharCode(x.byte);
@@ -12148,9 +12157,16 @@
         : (info.duty < 0 ? '非 PWM' : (info.duty * 100).toFixed(1) + '%');
     }
     /* 滑杆没被手动拖过就跟着模型走：载入示例那一刻内核还没跑，第一次同步会停在 0 */
-    if (st.demo === 'pwm' && !st.sliderTouched) {
-      var ch2 = vm.tim2Channel(1);
-      if (ch2.enabled && ch2.duty >= 0) armSyncSlider();
+    var ch2 = vm.tim2Channel(1);
+    var live = !!(ch2.enabled && ch2.duty >= 0);
+    var sliderEl = armEl('arm-pwm-slider');
+    if (sliderEl) sliderEl.disabled = !live;
+    var card = document.querySelector('#dlg-arm .arm-pwm');
+    if (card) card.classList.toggle('idle', !live);
+    if (!live) {
+      if (armEl('arm-pwm-setv')) armEl('arm-pwm-setv').textContent = '—';
+    } else if (st.demo === 'pwm' && !st.sliderTouched) {
+      armSyncSlider();
     }
     armDrawWave();
   }
@@ -12218,6 +12234,83 @@
     }
   }
 
+  /* EXTI 卡片：哪些线被使能、走哪条引脚、哪个边沿、PR 是否挂着 */
+  function armRenderExti() {
+    var st = armPreview;
+    if (!st) return;
+    var vm = st.vm;
+    var lines = vm.extiInfo();
+    var ex = vm.exti;
+    var count = armEl('arm-exti-count');
+    if (count) count.textContent = armFmt(ex.count) + ' 次';
+    var sum = armEl('arm-exti-sum');
+    if (sum) {
+      sum.textContent = lines.length
+        ? lines.length + ' 条线 · 上 ' + ex.rises + ' / 下 ' + ex.falls + ' · NVIC 进 ' + armFmt(vm.interrupts || 0)
+        : '未配置（IMR = 0）';
+    }
+    var host = armEl('arm-exti-lines');
+    if (!host) return;
+    var sig = lines.map(function (l) { return l.line; }).join(',');
+    if (host.getAttribute('data-sig') !== sig) {
+      host.setAttribute('data-sig', sig);
+      host.innerHTML = '';
+      if (!lines.length) {
+        var empty = document.createElement('div');
+        empty.className = 'arm-exti-line empty';
+        empty.textContent = '没有使能的线：EXTI_IMR 还是 0。';
+        host.appendChild(empty);
+      }
+      for (var i = 0; i < lines.length; i++) {
+        var l = lines[i];
+        var row = document.createElement('div');
+        row.className = 'arm-exti-line';
+        row.setAttribute('data-line', String(l.line));
+        var pinBox = document.createElement('span');
+        pinBox.className = 'arm-exti-pin';
+        pinBox.textContent = l.port ? armPinName(l.port, l.pin) : '线 ' + l.line;
+        var edge = document.createElement('b');
+        edge.className = 'arm-exti-edge';
+        edge.textContent = l.rising && l.falling ? '双边沿' : (l.rising ? '上升沿' : (l.falling ? '下降沿' : '无边沿'));
+        var irq = document.createElement('em');
+        irq.className = 'arm-exti-irq';
+        irq.textContent = 'IRQ ' + l.irq + ' · 异常 ' + l.exception;
+        var flag = document.createElement('i');
+        flag.className = 'arm-exti-flag';
+        row.appendChild(pinBox);
+        row.appendChild(edge);
+        row.appendChild(irq);
+        row.appendChild(flag);
+        host.appendChild(row);
+      }
+    }
+    var rows = host.children;
+    for (var j = 0; j < rows.length; j++) {
+      var r = rows[j];
+      var ln = Number(r.getAttribute('data-line'));
+      if (isNaN(ln)) continue;
+      var info = lines[j];
+      if (!info) continue;
+      var f = r.lastChild;
+      f.textContent = info.pending ? 'PR 挂起' : (info.enabled ? '已开' : 'NVIC 未使能');
+      f.className = 'arm-exti-flag' + (info.pending ? ' pend' : (info.enabled ? ' on' : ''));
+    }
+    var tip = armEl('arm-exti-tip');
+    if (tip) {
+      var keyed = lines.some(function (l) { return l.port === 'A' && l.pin === 0; });
+      tip.textContent = keyed ? '按住 PA0 按键：内核真的走异常 22' : '点「软件触发」置 PR，运行中才会进中断';
+    }
+  }
+
+  function armExtiSwier() {
+    var st = armPreview;
+    if (!st) return;
+    var lines = st.vm.extiInfo();
+    if (!lines.length) return;
+    st.vm.extiTrigger(lines[0].line);
+    armRender();
+  }
+
   function armFrame() {
     var st = armPreview;
     if (!st) return;
@@ -12264,6 +12357,9 @@
     } else if (name === 'pwm') {
       pkg = window.STM32DEMO.buildPwm();
       st.hint = '示例：TIM2 1 kHz，PA1/PA2/PA3 分别输出 25% / 50% / 75%，并开更新中断（异常 44）。';
+    } else if (name === 'exti') {
+      pkg = window.STM32DEMO.buildExti();
+      st.hint = '示例：PA0 上拉输入接 EXTI 线 0，双沿都置 PR；异常 22 里清 PR、翻转 PC13、给 0x20000000 计数加一。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();
@@ -12380,6 +12476,9 @@
     if (mask) mask.addEventListener('click', function (e) {
       if (e.target === mask) armPreviewClose();
     });
+
+    var swi = armEl('arm-exti-swi');
+    if (swi) swi.onclick = armExtiSwier;
   }
 
   function armPreviewOpen() {

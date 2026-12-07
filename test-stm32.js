@@ -3,6 +3,7 @@
 
 const { STM32F103, FLASH_BASE } = require('./src/stm32f103.js');
 const { ArmError } = require('./src/arm.js');
+const demo = require('./src/stm32-demo.js');
 
 let pass = 0;
 let fail = 0;
@@ -425,6 +426,207 @@ function withVectors(reset, handler15) {
   ok(st.interrupts === 1, 'NVIC 使能后进入 TIM2 中断（异常 44）');
   ok(st.activeException === 44, '当前异常号是 44');
   ok(st.inHandler === true, '处于处理模式');
+}
+
+/* ---------- EXTI（M2 第二步） ---------- */
+const EXTI = 0x40010400;
+
+/* 把某个引脚的四位配置写进 CRL/CRH（mode: 0 输入 / 1 10MHz / 2 2MHz / 3 50MHz） */
+function cfgPin(st, port, pin, nibble) {
+  const base = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 }[port];
+  const off = pin < 8 ? 0x00 : 0x04;
+  const shift = (pin & 7) * 4;
+  const word = st.read32(base + off);
+  st.write32(base + off, ((word & ~(0xF << shift)) | ((nibble & 0xF) << shift)) >>> 0);
+}
+
+{
+  const st = new STM32F103();
+  ok(st.read32(EXTI + 0x00) === 0 && st.read32(EXTI + 0x08) === 0 &&
+    st.read32(EXTI + 0x14) === 0, '复位后 EXTI 的 IMR/RTSR/PR 都是 0');
+  ok(st.read32(0x40010008) === 0, '复位后 AFIO_EXTICR1 读回 0（默认都选端口 A）');
+  st.write32(EXTI + 0x00, 0xFFFF);
+  st.write32(EXTI + 0x04, 0x0003);
+  st.write32(EXTI + 0x08, 0x0005);
+  st.write32(EXTI + 0x0C, 0x000A);
+  ok(st.read32(EXTI + 0x00) === 0xFFFF, 'IMR 16 位可读回');
+  ok(st.read32(EXTI + 0x04) === 0x0003, 'EMR 可读回');
+  ok(st.read32(EXTI + 0x08) === 0x0005 && st.read32(EXTI + 0x0C) === 0x000A,
+    'RTSR / FTSR 可读回');
+  ok(st.read32(EXTI + 0x10) === 0, 'SWIER 读回固定为 0（只写）');
+}
+
+{
+  /* 边沿筛选：PA3 推挽输出，EXTI3 选端口 A，只开下降沿 */
+  const st = new STM32F103();
+  st.write32(0x40021018, 1 << 2);                    /* IOPAEN */
+  cfgPin(st, 'A', 3, 0x2);                           /* PA3 推挽输出 2 MHz */
+  st.write32(EXTI + 0x0C, 1 << 3);                   /* FTSR：下降沿 */
+  st.write32(EXTI + 0x00, 1 << 3);                   /* IMR：开线 3 */
+  const c0 = st.exti.count;
+  st.write32(0x4001080C, 1 << 3);                    /* PA3 拉高 */
+  ok(st.exti.pr === 0, '上升沿未开 RTSR，不置挂起');
+  ok(st.exti.count === c0, '无匹配边沿时触发计数不变');
+  st.write32(0x4001080C, 0);                         /* PA3 拉低 */
+  ok(st.exti.pr === (1 << 3), '下降沿置 PR 的第 3 位');
+  ok(st.exti.count === c0 + 1, '触发计数加一，实测 ' + st.exti.count);
+  ok(st.exti.falls === 1 && st.exti.rises === 0, '记录到 1 个下降沿、0 个上升沿');
+  ok(st.exti.edges.length === 1 && st.exti.edges[0].line === 3 &&
+    st.exti.edges[0].rising === false, '边沿记录带线号与方向');
+
+  st.write32(EXTI + 0x14, 1 << 3);                   /* 写 1 清 PR */
+  ok(st.read32(EXTI + 0x14) === 0, 'PR 写 1 能清掉挂起位');
+  st.write32(EXTI + 0x14, 0);
+  ok(st.read32(EXTI + 0x14) === 0, 'PR 写 0 不影响挂起位');
+
+  st.write32(EXTI + 0x08, 1 << 3);                   /* 再开上升沿 */
+  st.write32(0x4001080C, 1 << 3);
+  ok(st.exti.pr === (1 << 3) && st.exti.rises === 1, '开 RTSR 后上升沿也能置位');
+
+  st.write32(EXTI + 0x14, 1 << 3);
+  st.write32(EXTI + 0x00, 0);                        /* 关 IMR */
+  st.write32(0x4001080C, 0);                         /* 再来一个下降沿，此时被屏蔽 */
+  ok(st.exti.pr === (1 << 3), 'IMR 关闭时边沿仍置 PR：挂起与屏蔽是两件事');
+  ok(st.exti.count === c0 + 3, '被屏蔽的边沿同样计入置挂起次数，实测 ' + st.exti.count);
+}
+
+{
+  /* 换源：线 3 从端口 A 换到端口 C，PA3 不再触发、PC3 才触发 */
+  const st = new STM32F103();
+  st.write32(0x40021018, (1 << 2) | (1 << 4));       /* IOPAEN | IOPCEN */
+  cfgPin(st, 'A', 3, 0x2);
+  cfgPin(st, 'C', 3, 0x2);
+  st.write32(EXTI + 0x0C, 1 << 3);
+  st.write32(EXTI + 0x00, 1 << 3);
+  st.write32(0x40010008, 2 << 12);                   /* EXTICR1 第 3 位组 = 2（端口 C） */
+  ok(st.extiSource(3).port === 'C', 'EXTICR 改到 2 后线 3 的源是端口 C');
+  st.write32(0x4001080C, 0);                         /* PA3 变低，不关线 3 的事 */
+  ok(st.exti.pr === 0, '换源后 PA3 的变化不再触发线 3');
+  st.write32(0x4001100C, 0);                         /* PC3（本来就是低，无变化） */
+  st.write32(0x4001100C, 1 << 3);
+  ok(st.exti.pr === 0, 'PC3 上升沿但只开了下降沿，不置位');
+  st.write32(0x4001100C, 0);
+  ok(st.exti.pr === (1 << 3), 'PC3 下降沿置位线 3');
+  st.write32(0x40010008, 0xF << 12);
+  ok(st.extiSource(3) === null, 'EXTICR 选到保留组合（3）时没有信号源');
+}
+
+{
+  /* 软件触发：SWIER 写 1 直接置 PR，IMR 只决定要不要送 NVIC */
+  const st = new STM32F103();
+  st.write32(EXTI + 0x00, 0);
+  st.write32(EXTI + 0x10, 1 << 2);
+  ok(st.exti.pr === (1 << 2), 'IMR 关闭时 SWIER 也置 PR');
+  ok(st.exti.count === 1, '软件触发计入置挂起次数');
+  st.write32(0xE000E100, 1 << 8);                    /* NVIC 打开线 2 的 IRQ 8 */
+  st.advance(1);
+  ok(st.interrupts === 0 && st.inHandler === false, 'IMR 屏蔽时即使 NVIC 使能也不进中断');
+  st.write32(EXTI + 0x14, 1 << 2);
+  ok(st.exti.pr === 0, 'SWIER 产生的挂起同样由 PR 写 1 清除');
+  st.write32(EXTI + 0x00, 1 << 2);
+  st.write32(EXTI + 0x10, 1 << 2);
+  ok(st.exti.pr === (1 << 2) && st.exti.count === 2, 'IMR 打开后再触发一次，累计 2 次');
+}
+
+{
+  /* 进入异常：线 3 走 IRQ 9 / 异常 25 */
+  const buf = blank();
+  putWord(buf, FLASH_BASE, 0x20005000);
+  putWord(buf, FLASH_BASE + 4, 0x08000201);
+  putWord(buf, FLASH_BASE + 25 * 4, 0x08000201);
+  putCode(buf, 0x08000200, [0x4770]);                /* BX LR */
+  const st = new STM32F103();
+  st.load(buf);
+  st.write32(0x40021018, 1 << 2);
+  cfgPin(st, 'A', 3, 0x2);
+  st.write32(EXTI + 0x0C, 1 << 3);
+  st.write32(EXTI + 0x00, 1 << 3);
+  st.write32(0x4001080C, 1 << 3);                    /* 先拉高 */
+  st.write32(0x4001080C, 0);                         /* 再拉低：下降沿，NVIC 还没开 */
+  ok(st.interrupts === 0, 'NVIC 未使能时只挂起不进中断');
+  ok(st.exti.pr === (1 << 3), '挂起位保持，等 NVIC 使能');
+  st.write32(0xE000E100, 1 << 9);                    /* ISER0：线 3 对应 IRQ 9 */
+  st.advance(1);
+  ok(st.interrupts === 1 && st.activeException === 25, 'NVIC 使能后进入异常 25');
+  st.write32(0xE000E180, 1 << 9);                    /* ICER0 关掉 */
+  ok(st.nvicEnabled(9) === false, 'ICER0 能关掉 IRQ 9');
+  st.write32(0xE000E100, 0xFFFFFFFF);
+  ok(st.nvicEnabled(9) === true, 'ISER0 重新打开 IRQ 9');
+}
+
+{
+  /* EXTI15_10 走 IRQ 40 / 异常 56，需要 NVIC 的 ISER1 */
+  const buf = blank();
+  putWord(buf, FLASH_BASE, 0x20005000);
+  putWord(buf, FLASH_BASE + 4, 0x08000201);
+  putWord(buf, FLASH_BASE + 56 * 4, 0x08000201);
+  putCode(buf, 0x08000200, [0x4770]);
+  const st = new STM32F103();
+  st.load(buf);
+  st.write32(0x40021018, 1 << 2);
+  cfgPin(st, 'A', 10, 0x2);
+  st.write32(0x40010010, 0);                         /* EXTICR3：线 10 选端口 A */
+  st.write32(EXTI + 0x0C, 1 << 10);
+  st.write32(EXTI + 0x00, 1 << 10);
+  st.write32(0x4001080C, 1 << 10);                   /* PA10 先拉高 */
+  st.write32(0x4001080C, 0);                         /* 再拉低：下降沿 */
+  st.advance(1);
+  ok(st.interrupts === 0, '只有 PR 没有 NVIC 使能时不进中断');
+  st.write32(0xE000E104, 1 << 8);                    /* ISER1：IRQ 40 = 32 + 8 */
+  ok(st.nvicEnabled(40) === true, 'ISER1 第 8 位对应 IRQ 40');
+  st.advance(1);
+  ok(st.interrupts === 1 && st.activeException === 56,
+    'EXTI15_10 进入异常 56，实测 ' + st.activeException);
+  ok(st.read32(0xE000E104) === (1 << 8), 'ISER1 可读回');
+}
+
+{
+  /* 示例固件：PA0 按键走 EXTI0，按一下、松一下各进一次中断 */
+  const w = new STM32F103();
+  w.load(demo.buildExti().flash);
+  w.run(4000);
+  ok(w.cpu.error === null, 'EXTI 示例固件执行无错误');
+  const info = w.extiInfo();
+  ok(info.length === 1 && info[0].line === 0 && info[0].port === 'A',
+    'EXTI 示例只启用线 0，源是端口 A');
+  ok(info[0].rising && info[0].falling, '示例同时开上升沿与下降沿');
+  ok(info[0].irq === 6 && info[0].exception === 22 && info[0].enabled,
+    '线 0 走 IRQ 6 / 异常 22，NVIC 已使能');
+  ok(w.board.led === true, 'PC13 初始低电平点亮');
+  ok(w.read32(0x40010400) === 1 && w.read32(0x40010008) === 0,
+    'EXTI 示例把 IMR 置 1、EXTICR1 选端口 A');
+  const ledBefore = w.board.led;
+
+  w.setKey(true);
+  ok(w.exti.pr === 1, '按下 PA0 立刻置挂起位');
+  w.run(3000);
+  ok(w.interrupts >= 1 && w.activeException === -1, '按下后进了一次中断并已返回');
+  ok(w.exti.pr === 0, '处理函数清掉了挂起位');
+  ok(w.cpu.read32(0x20000000) === 1, '中断计数寄存器读到 1');
+  ok(w.board.led !== ledBefore, 'PC13 在中断里翻转');
+
+  w.setKey(false);
+  w.run(3000);
+  ok(w.interrupts >= 2, '松开 PA0 又进了一次中断，累计 ' + w.interrupts);
+  ok(w.cpu.read32(0x20000000) === 2, '中断计数寄存器读到 2');
+  ok(w.board.led === ledBefore, '再翻转一次回到初始状态');
+  ok(w.exti.rises === 1 && w.exti.falls === 1, '上升沿与下降沿各记一次');
+  ok(w.activeException === -1 && w.inHandler === false, '全部中断都返回线程模式');
+  ok(w.board.faults.length === 0, 'EXTI 示例没有告警');
+}
+
+{
+  /* 软件触发在示例里也能走完整条链：SWIER → PR → 异常 22 → 清 PR */
+  const w = new STM32F103();
+  w.load(demo.buildExti().flash);
+  w.run(4000);
+  const irq0 = w.interrupts;
+  w.write32(EXTI + 0x10, 1);
+  ok(w.exti.pr === 1, 'SWIER 写 1 置起线 0');
+  w.run(3000);
+  ok(w.interrupts === irq0 + 1, '软件触发进了一次中断');
+  ok(w.cpu.read32(0x20000000) === 1, '软件触发也走到处理函数里计数');
+  ok(w.exti.pr === 0, '处理函数同样清掉软件触发的挂起');
 }
 
 /* ---------- 总线边界 ---------- */

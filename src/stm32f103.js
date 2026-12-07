@@ -2,7 +2,7 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断。
  * 未建模：TIM1/3/4、ADC、SPI、CAN、USB、DMA、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
@@ -16,6 +16,7 @@
   var SRAM_BASE = 0x20000000;
   var RCC_BASE = 0x40021000;
   var AFIO_BASE = 0x40010000;
+  var EXTI_BASE = 0x40010400;
   var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
   var USART1_BASE = 0x40013800;
   var TIM2_BASE = 0x40000000;
@@ -25,6 +26,12 @@
 
   var TIM2_IRQN = 28;          /* NVIC ISER 第 28 位 */
   var TIM2_EXCEPTION = 44;     /* 异常号 = IRQn + 16 */
+  /* EXTI 线 → [IRQn, 异常号]：0~4 各占一根，5~9 共用 23，10~15 共用 40 */
+  var EXTI_IRQ = [
+    [6, 22], [7, 23], [8, 24], [9, 25], [10, 26],
+    [23, 39], [23, 39], [23, 39], [23, 39], [23, 39],
+    [40, 56], [40, 56], [40, 56], [40, 56], [40, 56], [40, 56]
+  ];
   /* TIM2_REMAP（AFIO_MAPR bit9:8）：00 不重映射 / 01 部分 / 10 完全 / 11 保留 */
   var TIM2_REMAP_PINS = [
     [['A', 0], ['A', 1], ['A', 2], ['A', 3]],
@@ -89,7 +96,12 @@
     }
     this.usart1 = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
     this.systick = { ctrl: 0x00000004, load: 0, val: 0, countflag: false };
-    this.afio = { mapr: 0 };
+    this.afio = { mapr: 0, exticr: [0, 0, 0, 0] };
+    /* EXTI：IMR/EMR/RTSR/FTSR/PR 各 16 位；last 是上一次采样到的引脚电平 */
+    this.exti = {
+      imr: 0, emr: 0, rtsr: 0, ftsr: 0, pr: 0,
+      last: [], count: 0, rises: 0, falls: 0, edges: []
+    };
     /* 复用输出引脚：由外设（目前只有 TIM2）驱动的掩码与电平 */
     this.afMask = { A: 0, B: 0, C: 0 };
     this.afLevel = { A: 0, B: 0, C: 0 };
@@ -113,7 +125,7 @@
         ch: ch + 1, port: 'A', pin: ch, level: 0, driven: false, base: 0, edges: []
       });
     }
-    this.nvic = { iser: 0, ispr: 0, ipr: {} };
+    this.nvic = { iser: 0, iser1: 0, ispr: 0, ispr1: 0, ipr: {} };
     this.vtor = FLASH_BASE;
     this.pendingSysTick = false;
     this.interrupts = 0;
@@ -144,10 +156,11 @@
     if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart1(addr - USART1_BASE);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim2(addr - TIM2_BASE);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
+    if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -163,10 +176,11 @@
     if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart1(addr - USART1_BASE, value);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim2(addr - TIM2_BASE, value);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
+    if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2）', addr);
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -256,6 +270,8 @@
         return;
       case 0x18:
         this.rcc.apb2enr = value & 0x007FFFFF;
+        /* 开关 GPIO 时钟会让引脚电平口径变化，只校准基准、不报边沿 */
+        this.extiSample(true);
         return;
       case 0x1C:
         this.rcc.apb1enr = value & 0x1FFFFFFF;
@@ -287,6 +303,21 @@
     };
   };
 
+  /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
+  STM32F103.prototype.pinLevel = function (port, pin) {
+    var g = this.gpio[port];
+    if (!g || !this.gpioClockOn(port)) return 0;
+    var m = this.pinMode(port, pin);
+    if (m.mode === 0) {
+      if (port === this.keyPort && pin === this.keyPin) return this.board.key ? 0 : 1;
+      if (m.cnf === 2) return 1;                 /* 上拉 */
+      if (m.cnf === 1) return 0;                 /* 下拉 */
+      return 0;
+    }
+    if (this.afMask[port] & (1 << pin)) return (this.afLevel[port] & (1 << pin)) ? 1 : 0;
+    return (g.odr & (1 << pin)) ? 1 : 0;
+  };
+
   STM32F103.prototype.readGpio = function (port, off) {
     var g = this.gpio[port];
     if (!this.gpioClockOn(port)) return 0;
@@ -296,19 +327,7 @@
       case 0x08: {
         var idr = 0;
         for (var pin = 0; pin < 16; pin++) {
-          var m = this.pinMode(port, pin);
-          if (m.mode === 0) {
-            var level = 0;
-            if (port === this.keyPort && pin === this.keyPin) level = this.board.key ? 0 : 1;
-            else if (m.cnf === 2) level = 1;   /* 上拉 */
-            else if (m.cnf === 1) level = 0;   /* 下拉 */
-            if (level) idr |= 1 << pin;
-          } else if (this.afMask[port] & (1 << pin)) {
-            /* 复用输出：电平由外设决定，ODR 不参与 */
-            if (this.afLevel[port] & (1 << pin)) idr |= 1 << pin;
-          } else if (g.odr & (1 << pin)) {
-            idr |= 1 << pin;
-          }
+          if (this.pinLevel(port, pin)) idr |= 1 << pin;
         }
         return idr >>> 0;
       }
@@ -338,6 +357,7 @@
     }
     g.odr &= 0xFFFF;
     this.updateLed();
+    this.extiSample();
   };
 
   STM32F103.prototype.updateLed = function () {
@@ -364,6 +384,9 @@
 
   STM32F103.prototype.readAfio = function (off) {
     if (off === 0x04) return this.afio.mapr >>> 0;
+    if (off >= 0x08 && off <= 0x14 && (off & 3) === 0) {
+      return this.afio.exticr[(off - 0x08) >>> 2] >>> 0;
+    }
     return 0;
   };
 
@@ -371,7 +394,111 @@
     if (off === 0x04) {
       this.afio.mapr = value & 0x00007FFF;
       this.tim2Drive();
+      return;
     }
+    if (off >= 0x08 && off <= 0x14 && (off & 3) === 0) {
+      this.afio.exticr[(off - 0x08) >>> 2] = value & 0xFFFF;
+      /* 换源后 EXTI 的输入电平可能就变了，按新源重新采样 */
+      this.extiSample();
+    }
+  };
+
+  /* ---------- EXTI（M2 第二步） ----------
+     语义对齐手册：IMR/EMR/RTSR/FTSR 位 0~15 有效；PR 写 1 清；
+     SWIER 写 1 相当于软件产生一次请求。EEP 类事件（EMR）只置事件不置中断。 */
+
+  STM32F103.prototype.readExti = function (off) {
+    var ex = this.exti;
+    switch (off) {
+      case 0x00: return ex.imr >>> 0;
+      case 0x04: return ex.emr >>> 0;
+      case 0x08: return ex.rtsr >>> 0;
+      case 0x0C: return ex.ftsr >>> 0;
+      case 0x10: return 0;                       /* SWIER 只写不读 */
+      case 0x14: return ex.pr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeExti = function (off, value) {
+    var ex = this.exti;
+    value = value & 0xFFFF;
+    switch (off) {
+      case 0x00: ex.imr = value; break;
+      case 0x04: ex.emr = value; break;
+      case 0x08: ex.rtsr = value; break;
+      case 0x0C: ex.ftsr = value; break;
+      case 0x10:
+        ex.pr |= value;
+        ex.count += popCount(value);
+        break;
+      case 0x14: ex.pr &= ~value; break;
+      default: break;
+    }
+  };
+
+  function popCount(v) {
+    var n = 0;
+    while (v) { v &= v - 1; n++; }
+    return n;
+  }
+
+  /* EXTI 线的信号源：EXTICR 每 4 位选端口，线号就是引脚号 */
+  STM32F103.prototype.extiSource = function (line) {
+    var nibble = (this.afio.exticr[line >>> 2] >>> ((line & 3) * 4)) & 0xF;
+    if (nibble > 2) return null;               /* 3 起保留 */
+    return { port: 'ABC'.charAt(nibble), pin: line };
+  };
+
+  /* 采样 16 条线；出现符合条件的边沿就置 PR。last 为空时只记基准，不报边沿。 */
+  STM32F103.prototype.extiSample = function (silent) {
+    var ex = this.exti;
+    for (var line = 0; line < 16; line++) {
+      var src = this.extiSource(line);
+      var level = src ? this.pinLevel(src.port, src.pin) : 0;
+      var prev = ex.last[line];
+      if (prev === undefined) { ex.last[line] = level; continue; }
+      if (level === prev) continue;
+      ex.last[line] = level;
+      if (silent) continue;
+      var rising = level === 1;
+      /* PR 只由边沿置位；IMR 决定要不要送 NVIC（手册里挂起与屏蔽是两件事） */
+      if (rising ? !(ex.rtsr & (1 << line)) : !(ex.ftsr & (1 << line))) continue;
+      ex.pr |= 1 << line;
+      ex.count++;
+      if (rising) ex.rises++; else ex.falls++;
+      ex.edges.push({ line: line, rising: rising, cycles: this.cycles });
+      if (ex.edges.length > 64) ex.edges.shift();
+    }
+  };
+
+  /* 界面「软件触发」：等价于往 SWIER 写 1，只置 PR，能不能进中断仍看 IMR/NVIC */
+  STM32F103.prototype.extiTrigger = function (line) {
+    if (!(this.exti.imr & (1 << line))) return false;
+    this.writeExti(0x10, 1 << line);
+    return true;
+  };
+
+  /* 给界面用的只读快照：哪几条线被启用、上/下沿、走哪根引脚、进哪个异常 */
+  STM32F103.prototype.extiInfo = function () {
+    var ex = this.exti;
+    var out = [];
+    for (var line = 0; line < 16; line++) {
+      if (!(ex.imr & (1 << line))) continue;
+      var src = this.extiSource(line);
+      out.push({
+        line: line,
+        port: src ? src.port : null,
+        pin: line,
+        rising: !!(ex.rtsr & (1 << line)),
+        falling: !!(ex.ftsr & (1 << line)),
+        irq: EXTI_IRQ[line][0],
+        exception: EXTI_IRQ[line][1],
+        pending: !!(ex.pr & (1 << line)),
+        enabled: this.nvicEnabled(EXTI_IRQ[line][0])
+      });
+    }
+    return out;
   };
 
   /* ---------- USART1 ---------- */
@@ -682,6 +809,7 @@
         this.afMask[p[0]] &= ~bit;
         this.afLevel[p[0]] &= ~bit;
         this.updateLed();
+        this.extiSample();
       }
       w.driven = false;
       return;
@@ -698,6 +826,7 @@
       }
     }
     this.updateLed();
+    this.extiSample();
   };
 
   /* 寄存器写入后重算连续型输出模式（强制电平、PWM）的电平 */
@@ -772,18 +901,49 @@
 
   /* ---------- NVIC / SCB ---------- */
 
+  /* ISER 两组共 64 根线，够 EXTI15_10（IRQ 40）用 */
+  STM32F103.prototype.nvicEnabled = function (irqn) {
+    if (irqn < 32) return ((this.nvic.iser >>> irqn) & 1) === 1;
+    if (irqn < 64) return ((this.nvic.iser1 >>> (irqn - 32)) & 1) === 1;
+    return false;
+  };
+
   STM32F103.prototype.readNvic = function (off) {
-    if (off < 0x100) return this.nvic.iser >>> 0;
+    if (off < 0x100) {
+      if (off === 0x00) return this.nvic.iser >>> 0;
+      if (off === 0x04) return this.nvic.iser1 >>> 0;
+      return 0;
+    }
     if (off < 0x200) return 0;
-    if (off < 0x300) return this.nvic.ispr >>> 0;
+    if (off < 0x300) {
+      if (off === 0x100) return this.nvic.ispr >>> 0;
+      if (off === 0x104) return this.nvic.ispr1 >>> 0;
+      return 0;
+    }
     return this.nvic.ipr[off] || 0;
   };
 
   STM32F103.prototype.writeNvic = function (off, value) {
-    if (off < 0x100) { this.nvic.iser |= value; return; }
-    if (off < 0x180) { this.nvic.iser &= ~value; return; }
-    if (off < 0x200) { this.nvic.ispr |= value; return; }
-    if (off < 0x280) { this.nvic.ispr &= ~value; return; }
+    if (off < 0x80) {                            /* ISER0/ISER1 */
+      if (off === 0x00) this.nvic.iser |= value;
+      else if (off === 0x04) this.nvic.iser1 |= value;
+      return;
+    }
+    if (off < 0x100) {                           /* ICER0/ICER1 */
+      if (off === 0x80) this.nvic.iser &= ~value;
+      else if (off === 0x84) this.nvic.iser1 &= ~value;
+      return;
+    }
+    if (off < 0x180) {                           /* ISPR0/ISPR1 */
+      if (off === 0x100) this.nvic.ispr |= value;
+      else if (off === 0x104) this.nvic.ispr1 |= value;
+      return;
+    }
+    if (off < 0x200) {                           /* ICPR0/ICPR1 */
+      if (off === 0x180) this.nvic.ispr &= ~value;
+      else if (off === 0x184) this.nvic.ispr1 &= ~value;
+      return;
+    }
     if (off < 0x300) return;
     this.nvic.ipr[off] = value & 0xFF;
   };
@@ -886,6 +1046,15 @@
     if (this.pendingTim2 && (this.tim2.dier & 0x1F) && (this.nvic.iser & (1 << TIM2_IRQN))) {
       this.pendingTim2 = false;
       this.enterException(TIM2_EXCEPTION);
+      return;
+    }
+    /* EXTI：PR 与 IMR 同时置位的线里，按线号从小到大挑一条进中断 */
+    var pend = this.exti.pr & this.exti.imr;
+    for (var line = 0; line < 16; line++) {
+      if (!(pend & (1 << line))) continue;
+      if (!this.nvicEnabled(EXTI_IRQ[line][0])) continue;
+      this.enterException(EXTI_IRQ[line][1]);
+      return;
     }
   };
 
@@ -915,6 +1084,7 @@
 
   STM32F103.prototype.setKey = function (pressed) {
     this.board.key = !!pressed;
+    this.extiSample();
   };
 
   return {
@@ -925,8 +1095,10 @@
     GPIO_BASE: GPIO_BASE,
     USART1_BASE: USART1_BASE,
     TIM2_BASE: TIM2_BASE,
+    EXTI_BASE: EXTI_BASE,
     TIM2_IRQN: TIM2_IRQN,
     TIM2_EXCEPTION: TIM2_EXCEPTION,
+    EXTI_IRQ: EXTI_IRQ,
     SYSTICK_BASE: SYSTICK_BASE,
     HSE_HZ: HSE_HZ,
     HSI_HZ: HSI_HZ

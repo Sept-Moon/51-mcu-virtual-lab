@@ -1,6 +1,6 @@
 # STM32F103C8T6 接入设计（预览版）
 
-> 状态：M0 已完成（ARM Thumb 最小核 + 26 项指令级回归）；M1 已完成（`src/stm32f103.js` 内核 + `src/stm32-demo.js` 示例固件 + 切芯菜单里的独立预览面板）；M2 第一步 TIM2 PWM 已完成（102 项内核回归 + 41 项浏览器验收），面板左侧已换成带 35 格排针的开发板视图。预览面板不进 `coreList`、不写工程、不参与编译。
+> 状态：M0 已完成（ARM Thumb 最小核 + 26 项指令级回归）；M1 已完成（`src/stm32f103.js` 内核 + `src/stm32-demo.js` 示例固件 + 切芯菜单里的独立预览面板）；M2 第一步 TIM2 PWM 已完成、M2 第二步 EXTI 已完成（159 项内核回归 + 61 项浏览器验收），面板左侧是带 35 格排针的开发板视图，右侧多出 TIM2 PWM 与 EXTI 两张卡片。预览面板不进 `coreList`、不写工程、不参与编译。
 > 目标芯片：STM32F103C8T6（Cortex-M3，72 MHz，64 KB Flash，20 KB SRAM）。
 > 本文只描述接入方案与验收口径，不代表当前版本已支持 STM32。
 
@@ -75,6 +75,8 @@
 | SysTick | LOAD/VAL/CTRL，递减到 0 置 COUNTFLAG 并触发异常 | 1 ms 节拍驱动延时 |
 | NVIC | 使能/挂起/优先级，SysTick 与 USART1 向量 | 中断能进、能返回 |
 | TIM2 | 向上计数、影子寄存器、输出比较 8 种 OCxM、PWM1/PWM2、CCxP 极性、更新中断（异常 44）、引脚复用输出、`TIM2_REMAP` 三组引脚 | 占空比、周期、边沿时间戳与计算值一致；向量 44 能进能返回 |
+| EXTI | 16 条线（IMR/EMR/RTSR/FTSR/PR/SWIER），`AFIO_EXTICR1–4` 选端口，上升/下降/双沿采样，线 0–4 → IRQ 6–10、5–9 → IRQ 23、10–15 → IRQ 40 | PR 写 1 清、与 IMR 解耦；按键真的进异常 22 并在处理函数里清 PR；`SWIER` 软件触发同路 |
+| NVIC（扩到 64 根） | ISER0/ISER1、ISPR0/ISPR1、ICER0、ICPR0，跨两组使能与挂起 | IRQ 40（EXTI15_10）经 ISER1 进异常 56；ICER 写 1 是真关而不是被当 OR |
 
 ### 2.3 板级描述（M1）
 
@@ -90,17 +92,19 @@
 
 > 引脚图刻意不按 LQFP48 的 1–48 脚物理顺序排，只按端口分组。物理顺序依赖数据手册，记错就是硬伤；按端口分组与寄存器视角一致，标注也诚实。
 
-### 2.4 界面接入（M1 已完成，M2 第一步已落地）
+### 2.4 界面接入（M1 已完成，M2 前两步已落地）
 
 - 切芯菜单末尾新增「STM32F103C8T6 · Cortex-M3 · 72 MHz · 独立预览」入口，不加入 `C51.coreList`
 - 打开的是独立面板（`#dlg-arm`），当前工程、芯片选择、编辑器和 localStorage 都不变
 - 面板左侧是开发板视图：板卡外框（四角安装孔 + `USB` / 最小系统板 / `3V3 / 5V` 标签）、芯片块（`STM32F103C8T6` / `LQFP48 · Cortex-M3` / pin-1 圆点）、35 格排针引脚图、板载器件行（PC13 LED、PA0 按键、PA9/PA10 USART1）、时钟树
 - 引脚格交互：点一下选中并读「模式 · 速度 · 电平」，带 TIM2 通道的引脚额外读「TIM2_CHn 占空比」；引脚下方 2 px 色条按该通道真实占空比伸缩
 - 引脚格颜色语义：高电平 → 蓝色焊盘 + 亮字；端口时钟未使能 → 整格压暗；选中 → 描边加粗；不靠悬停传达信息
-- 引脚数据全部读内核：`gpioClockOn`、`pinMode`（CRL/CRH 的 MODEy/CNFy）、`readGpio`（IDR，含复用输出与上/下拉/按键语义）、`tim2Channel`（重映射后的真实 port/pin）
+- 引脚数据全部读内核：`gpioClockOn`、`pinMode`（CRL/CRH 的 MODEy/CNFy）、`readGpio`（IDR，含复用输出与上/下拉/按键语义）、`tim2Channel`（重映射后的真实 port/pin）、`extiInfo`（使能的 EXTI 线与 IRQ）
 - 右侧六格状态：系统时钟、内核周期、虚拟时间、中断次数、USART1 发送字节、运行状态
-- 四个内置示例固件（`src/stm32-demo.js` 手写 Thumb 机器码）：点灯、串口 `Hello STM32`、SysTick 1 ms 计数、TIM2 PWM
-- TIM2 PWM 卡片：频率读数、更新事件计数、三路波形 canvas、PA1/PA2/PA3 占空比、PA1 占空比滑杆（直接写 `TIM2_CCR2`，影子寄存器下个周期生效）
+- 五个内置示例固件（`src/stm32-demo.js` 手写 Thumb 机器码）：点灯、串口 `Hello STM32`、SysTick 1 ms 计数、TIM2 PWM、EXTI 按键中断
+- TIM2 PWM 卡片：频率读数、更新事件计数、三路波形 canvas、PA1/PA2/PA3 占空比、PA1 占空比滑杆（直接写 `TIM2_CCR2`，影子寄存器下个周期生效）；TIM2 没使能时滑杆禁用、读数让位给「—」
+- EXTI 卡片：按 `extiInfo()` 列出使能的线（引脚、单/双沿、IRQ 与异常号、PR 或「已开」），头部给置挂起次数与上/下沿计数、NVIC 已进的中断次数；「软件触发」按钮走 `extiTrigger()`（等价 SWIER 写 1），按住 PA0 按键则真的进异常 22
+- 引脚详情在 EXTI 源引脚上补「EXTI0 双边沿 → IRQ 6」，避免只看到上拉输入猜不到中断归属
 - 用 `requestAnimationFrame` 每帧推进 2 ms 虚拟时间，不追真实 72 MHz，保证不同机器上节奏一致
 - 关闭面板即停帧、置暂停；重新打开会复位并自动运行当前示例
 
@@ -119,7 +123,8 @@
 | M0（已完成） | ARM Thumb 核、存储器、复位、26 项回归 | `node test-arm.js` 全过；未实现指令必须报错 |
 | M1（已完成） | 芯片模型 RCC/GPIO/USART1/SysTick/NVIC + 独立板级面板 + 三个示例固件 | `node test-stm32.js` 48 项、`node tools/check-stm32-ui.js` 21 项全过：LED 翻转、`Hello STM32`、SysTick 1 ms、按键、复位、关闭后工程不变 |
 | M2 第一步（已完成） | TIM2：影子寄存器、输出比较/PWM1/PWM2、CCxP 极性、更新中断（异常 44）、引脚复用输出与重映射、边沿记录；面板 PWM 卡片与 PA1 滑杆、`pwm` 示例固件；开发板视图（35 格排针、引脚读数、占空比条） | `node test-stm32.js` 102 项、`node tools/check-stm32-ui.js` 41 项全过：1 kHz、占空比 25/50/75%、滑杆改占空比后读数跟随、向量 44 进出、未建模模式写 `board.faults`；引脚图 35 格顺序正确、占空比条对齐三路 PWM、点 PA1 读 `TIM2_CH2` |
-| M2（进行中） | EXTI、ADC1、SPI1 + MDK 导出 | 示波器卡片周期/占空比与寄存器一致；导出工程能编译 |
+| M2 第二步（已完成） | EXTI：16 条线、EXTICR 选端口、双沿采样、PR/IMR 解耦、SWIER 软件触发；NVIC 扩到 ISER1/ISPR1（IRQ 40 → 异常 56）；面板 EXTI 卡片（线列表、上/下沿计数、软件触发按钮）、`exti` 示例固件（按键翻转 PC13 + SRAM 计数） | `node test-stm32.js` 159 项、`node tools/check-stm32-ui.js` 61 项全过：PR 写 1 清、IMR 关闭仍置 PR、ICER 真关、IRQ 9 进异常 25、IRQ 40 经 ISER1 进异常 56、按键按下/松开各一次、软件触发一次；面板卡片读到 `PA0 双边沿 IRQ 6 · 异常 22`、PA0 详情带 `EXTI0` |
+| M2（进行中） | ADC1、SPI1 + MDK 导出 | 示波器卡片周期/占空比与寄存器一致；导出工程能编译 |
 | M3 | 讲义与例程（按约定只维护、不主动加讲）、性能与边界 | 全量回归通过，STM32 相关用例独立成组 |
 
 ## 4. 风险与边界
@@ -132,7 +137,7 @@
 
 ## 5. 下一步（M2 剩余顺序）
 
-1. EXTI：外部中断线与引脚复用、挂起/屏蔽位，接按键做「按下即中断」
+1. ~~EXTI：外部中断线与引脚复用、挂起/屏蔽位，接按键做「按下即中断」~~（已完成，见 §3 M2 第二步）
 2. ADC1：规则通道 + 滑杆输入，接现有波形卡片
 3. SPI1 主机：只做发送与状态位，不接 Flash 模型也能验收
 4. MDK-ARM 工程导出：`.uvprojx` + `main.c` + 启动文件，只含已建模外设

@@ -38,6 +38,8 @@ async function armState(page) {
       duty3: el('arm-pwm-duty3').textContent,
       setv: el('arm-pwm-setv').textContent,
       slider: el('arm-pwm-slider').value,
+      sliderDisabled: el('arm-pwm-slider').disabled,
+      pwmIdle: !!document.querySelector('#dlg-arm .arm-pwm.idle'),
       badge: (document.querySelector('#dlg-arm .arm-tag') || {}).textContent || '',
       board: (() => {
         const cells = Array.from(document.querySelectorAll('#arm-pins .arm-pin-cell'));
@@ -62,7 +64,18 @@ async function armState(page) {
         let n = 0;
         for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++;
         return n;
-      })()
+      })(),
+      exti: {
+        count: el('arm-exti-count').textContent,
+        sum: el('arm-exti-sum').textContent,
+        tip: el('arm-exti-tip').textContent,
+        lines: Array.from(document.querySelectorAll('#arm-exti-lines .arm-exti-line')).map(r => ({
+          pin: (r.querySelector('.arm-exti-pin') || {}).textContent || '',
+          edge: (r.querySelector('.arm-exti-edge') || {}).textContent || '',
+          irq: (r.querySelector('.arm-exti-irq') || {}).textContent || '',
+          flag: (r.querySelector('.arm-exti-flag') || {}).textContent || ''
+        }))
+      }
     };
   });
 }
@@ -191,6 +204,58 @@ async function armState(page) {
     ok(st.duty2 === '50.0%', 'PA2 不受影响：' + st.duty2);
     ok(Number(st.pwmUpd.replace(/[^\d]/g, '')) > updBefore, '改占空比后定时器继续跑');
     ok(st.log.indexOf('告警') < 0, 'PWM 示例没有未建模告警');
+    await page.screenshot({ path: SHOT });
+
+    /* EXTI 外部中断示例 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="exti"]').click());
+    await sleep(1000);
+    st = await armState(page);
+    ok(st.exti.lines.length === 1 && st.exti.lines[0].pin === 'PA0',
+      'EXTI 卡片列出 1 条线并落在 PA0：' + JSON.stringify(st.exti.lines));
+    ok(st.exti.lines[0].edge === '双边沿', 'PA0 线配置为双边沿：' + st.exti.lines[0].edge);
+    ok(st.exti.lines[0].irq === 'IRQ 6 · 异常 22', 'PA0 线映射 IRQ 6 / 异常 22：' + st.exti.lines[0].irq);
+    ok(st.exti.lines[0].flag === '已开', 'NVIC 已使能时标记「已开」：' + st.exti.lines[0].flag);
+    ok(st.exti.sum.indexOf('1 条线') === 0, '卡片汇总显示 1 条线：' + st.exti.sum);
+    ok(st.exti.tip.indexOf('PA0') >= 0, '提示文案指向 PA0 按键：' + st.exti.tip);
+    ok(st.pwmIdle && st.sliderDisabled && st.setv === '—',
+      'EXTI 示例没开 TIM2 时 PWM 滑杆禁用、读数让位给「—」');
+    ok(st.log.indexOf('告警') < 0, 'EXTI 示例没有未建模告警');
+    await page.screenshot({ path: SHOT });
+
+    /* 点 PA0 引脚：详情应标出 EXTI 归属 */
+    await page.evaluate(() => document.querySelector('#arm-pins [data-pin="A0"]').click());
+    await sleep(320);
+    st = await armState(page);
+    ok(st.board.detail.indexOf('EXTI0 双边沿') > 0, 'PA0 详情带 EXTI0 双边沿：' + st.board.detail);
+
+    /* 真实按键：按下走一次中断，松开再走一次 */
+    const irqBefore = st.irq;
+    const ledBefore = st.led;
+    const keyBtn = await page.$('#arm-key');
+    const keyBox = await keyBtn.boundingBox();
+    await page.mouse.move(keyBox.x + keyBox.width / 2, keyBox.y + keyBox.height / 2);
+    await page.mouse.down();
+    await sleep(400);
+    st = await armState(page);
+    ok(st.key === '按下', 'EXTI 示例下 PA0 按键按下时状态为「按下」');
+    ok(st.irq === irqBefore + 1, '按下进了一次异常 22，中断计数 ' + st.irq);
+    ok(st.exti.count === '1 次', '边沿计数 1 次：' + st.exti.count);
+    ok(st.exti.lines[0].flag === '已开', '处理函数清掉 PR 后回到「已开」：' + st.exti.lines[0].flag);
+    ok(st.led !== ledBefore, '中断里翻转了 PC13，LED 状态由 ' + ledBefore + ' 变 ' + st.led);
+    await page.mouse.up();
+    await sleep(400);
+    st = await armState(page);
+    ok(st.key === '未按下', '松开后状态回到「未按下」');
+    ok(st.irq === irqBefore + 2, '松开又一次异常 22，中断计数 ' + st.irq);
+    ok(st.exti.count === '2 次', '上、下沿各记一次：' + st.exti.count);
+    ok(st.exti.sum.indexOf('上 1 / 下 1') > 0, '汇总区分上沿与下沿：' + st.exti.sum);
+
+    /* 软件触发：SWIER 置 PR，同样进中断 */
+    await page.evaluate(() => document.getElementById('arm-exti-swi').click());
+    await sleep(400);
+    st = await armState(page);
+    ok(st.irq === irqBefore + 3, '软件触发也走了一次异常 22，中断计数 ' + st.irq);
+    ok(st.exti.count === '3 次', '软件触发计入边沿次数：' + st.exti.count);
     await page.screenshot({ path: SHOT });
     console.log('截图：' + SHOT);
 

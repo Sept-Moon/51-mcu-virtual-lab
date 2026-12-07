@@ -880,6 +880,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-arm-demo="hello">串口 Hello</button>
           <button type="button" data-arm-demo="systick">SysTick 计数</button>
           <button type="button" data-arm-demo="pwm">TIM2 PWM</button>
+          <button type="button" data-arm-demo="exti">EXTI 按键</button>
         </div>
         <section class="arm-pwm" aria-label="TIM2 PWM">
           <div class="arm-pwm-head">
@@ -899,11 +900,23 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <b id="arm-pwm-setv">25%</b>
           </label>
         </section>
+        <section class="arm-exti" aria-label="EXTI 外部中断">
+          <div class="arm-exti-head">
+            <i>EXTI 外部中断</i>
+            <b id="arm-exti-count">0 次</b>
+            <span id="arm-exti-sum">未配置</span>
+          </div>
+          <div class="arm-exti-lines" id="arm-exti-lines"></div>
+          <div class="arm-exti-foot">
+            <button id="arm-exti-swi" class="arm-exti-swi" type="button">软件触发</button>
+            <span id="arm-exti-tip">按键接 PA0，双沿都置 PR</span>
+          </div>
+        </section>
         <pre class="arm-log" id="arm-log" aria-label="串口输出">串口输出会显示在这里</pre>
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI。</span>
       <div class="arm-acts">
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>

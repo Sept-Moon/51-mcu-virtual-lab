@@ -5072,6 +5072,60 @@ html.ios .dlg.dlg-arm { width: min(880px, calc(100vw - 40px)); }
   font-weight: 500;
   color: var(--muted);
 }
+/* TIM2 没使能时滑杆不装可拖：占空比读数让位给「—」 */
+.arm-pwm.idle .arm-pwm-set { opacity: .45; }
+.arm-pwm.idle .arm-pwm-set input { cursor: default; }
+/* EXTI 外部中断卡片 */
+.arm-exti {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--fg-rgb), .02);
+}
+.arm-exti-head { display: flex; align-items: baseline; gap: 8px; }
+.arm-exti-head i { font-style: normal; font-size: 9.5px; color: var(--faint); }
+.arm-exti-head b { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--ink); }
+.arm-exti-head span {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--faint);
+  word-break: keep-all;
+}
+.arm-exti-lines { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.arm-exti-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+.arm-exti-line.empty { color: var(--faint); opacity: .72; }
+.arm-exti-pin { min-width: 34px; font-size: 10.5px; color: var(--muted); word-break: keep-all; }
+.arm-exti-edge { font-weight: 500; color: var(--ink); word-break: keep-all; }
+.arm-exti-irq { font-style: normal; color: var(--faint); word-break: keep-all; }
+.arm-exti-flag { margin-left: auto; font-style: normal; color: var(--faint); word-break: keep-all; }
+.arm-exti-flag.pend { color: var(--accent); }
+.arm-exti-flag.on { color: var(--ok, #3f9ad6); }
+.arm-exti-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.arm-exti-swi {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.arm-exti-swi:hover { border-color: var(--accent); color: var(--ink); }
+.arm-exti-foot span { font-size: 9.5px; color: var(--faint); line-height: 1.4; }
 @media (max-width: 720px) {
   .arm-grid { grid-template-columns: 1fr; }
   .arm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

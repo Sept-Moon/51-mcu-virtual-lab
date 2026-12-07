@@ -332,10 +332,60 @@
     };
   }
 
+  /* EXTI：PA0 上拉输入走 EXTI0（下降沿＝按下、上升沿＝松开），开 AFIO 时钟、
+     配 EXTICR1，两沿都置位，NVIC 使能 IRQ 6。处理函数清 PR、翻转 PC13、计数加一。 */
+  function buildExti() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 2) | (1 << 4));   /* AFIOEN | IOPAEN | IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0x44444448);       /* PA0 上拉输入，其余浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz */
+    p.str(1, 0);
+    p.ldr(0, 0x40010008);       /* AFIO_EXTICR1 */
+    p.movs(1, 0);               /* EXTI0 选端口 A */
+    p.str(1, 0);
+    p.ldr(0, 0x40010400);       /* EXTI_IMR */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x14);          /* 先清一次残留挂起（配引脚时产生的边沿） */
+    p.str(1, 0);                /* 开线 0 中断 */
+    p.str(1, 0, 0x08);          /* RTSR：上升沿 */
+    p.str(1, 0, 0x0C);          /* FTSR：下降沿 */
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER0 */
+    p.ldr(1, 1 << 6);           /* EXTI0_IRQn = 6 */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40010414);       /* EXTI_PR：写 1 清挂起 */
+    h.ldr(1, 1);
+    h.str(1, 0);
+    h.ldr(0, 0x4001100C);       /* GPIOC_ODR */
+    h.ldrReg(1, 0, 0);
+    h.ldr(2, 1 << 13);          /* PC13 翻转 */
+    h.eors(1, 2);
+    h.str(1, 0);
+    h.ldr(0, 0x20000000);       /* 中断计数 */
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0);
+    h.bx(14);
+    return {
+      name: 'EXTI',
+      flash: image(CODE_BASE, { 22: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
     buildSystick: buildSystick,
-    buildPwm: buildPwm
+    buildPwm: buildPwm,
+    buildExti: buildExti
   };
 });
