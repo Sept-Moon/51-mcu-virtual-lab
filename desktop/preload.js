@@ -28,6 +28,9 @@ contextBridge.exposeInMainWorld('c51Desktop', {
   mkdir: (p) => ipcRenderer.invoke('c51-mkdir', p),
   /* 用本机装的 C51 编译器真编译一遍工程源码，只报错、不产出可执行文件 */
   compile: (payload) => ipcRenderer.invoke('c51-compile', payload),
+  /* 用本机 ARM 编译器真编 STM32 工程，产出 hex 给虚拟 Flash */
+  compileArm: (payload) => ipcRenderer.invoke('c51-arm-compile', payload),
+  armStatus: () => ipcRenderer.invoke('c51-arm-status'),
   onWindowState: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, state) => callback(state);

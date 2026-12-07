@@ -4,6 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 const { compileFiles } = require('./c51-toolchain');
+const { findArm, compile: armCompile, version: armVersion } = require('./arm-toolchain');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, Menu, shell, session, screen, ipcMain, dialog } = require('electron');
 
@@ -167,6 +168,19 @@ function registerWindowIpc() {
   ipcMain.handle('c51-compile', (_event, payload) => {
     const files = Array.isArray(payload && payload.files) ? payload.files : [];
     return compileFiles(files);
+  });
+
+  /* ---------- 本机 ARM 编译器（STM32 工程） ----------
+     和 C51 通道并列：找到 arm-none-eabi-gcc 就真编，产出 hex 直接给虚拟 Flash。 */
+  ipcMain.handle('c51-arm-status', async () => {
+    const tool = findArm();
+    if (!tool) return { ok: false, found: false, hint: '本机没有找到 arm-none-eabi-gcc。' };
+    return { ok: true, found: true, gcc: tool.gcc, version: await armVersion(tool) };
+  });
+  ipcMain.handle('c51-arm-compile', (_event, payload) => {
+    const files = Array.isArray(payload && payload.files) ? payload.files : [];
+    const opt = payload && /^-O[0-3s]$/.test(String(payload.opt || '')) ? payload.opt : null;
+    return armCompile(files, opt ? { opt: opt } : undefined);
   });
 
 

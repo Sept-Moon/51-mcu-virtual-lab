@@ -1,6 +1,6 @@
 {
   "name": "51-mcu-virtual-lab",
-  "version": "2.3.20",
+  "version": "2.3.21",
   "private": true,
   "main": "desktop/main.js",
   "description": "51 单片机虚拟实验台：纯前端、零依赖、可离线的单页 IDE",
@@ -17,7 +17,7 @@
   "author": "邵宇豪",
   "scripts": {
     "build": "python build.py",
-    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-chip8.js && node test-arm.js && node test-stm32.js && node test-timing.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js && node test-c51-toolchain.js",
+    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-chip8.js && node test-arm.js && node test-stm32.js && node test-timing.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js && node test-c51-toolchain.js && node test-arm-toolchain.js",
     "test:arm": "node test-arm.js",
     "test:stm32": "node test-stm32.js",
     "test:desktop": "node test-desktop.js",
