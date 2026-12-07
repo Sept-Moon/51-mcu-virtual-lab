@@ -52,9 +52,10 @@
     "dist:portable": "electron-builder --win portable --x64 --publish never",
     "dist:installer": "electron-builder --win nsis --x64 --publish never",
     "dist:win": "electron-builder --win --x64 --publish never",
+    "arm:slim": "node tools/make-arm-slim.js",
     "shots": "node tools/shots.js",
     "shots:desktop": "node tools/shots-desktop.js",
-    "release:local": "npm run build && npm run lint && npm test && npm run test:desktop && npm run dist:win",
+    "release:local": "npm run build && npm run lint && npm test && npm run test:desktop && npm run arm:slim && npm run dist:win",
     "verify": "node tools/verify.js",
     "test:stm32-ui": "node tools/check-stm32-ui.js"
   },
@@ -73,7 +74,14 @@
       "icon.svg",
       "manifest.webmanifest",
       "sw.js",
-      "desktop/**/*"
+      "desktop/**/*",
+      "!desktop/vendor/**"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop/vendor/arm-gcc-slim",
+        "to": "vendor/arm-gcc-slim"
+      }
     ],
     "win": {
       "icon": "build/icon.ico",

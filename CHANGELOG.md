@@ -9,12 +9,23 @@
 按顺序找，第一个找到的用起来：
 
 1. 环境变量 `ARM_GCC_DIR` / `ARM_TOOLCHAIN_DIR`（指根目录或 bin 都行）
-2. `%LOCALAPPDATA%\51Lab\toolchains\arm-gcc`（本程序自己的安装位置）
-3. `~/.xpack`（用 xpm 装过的）
-4. `Program Files` 下所有 `Arm GNU Toolchain *` 目录（官方安装包的命名）
-5. `PATH` 里任何一个带 `arm-none-eabi-gcc` 的目录
+2. 随安装包分发的精简工具链：装好的程序在 `resources/vendor/arm-gcc-slim`，从源码跑时在 `desktop/vendor/arm-gcc-slim`
+3. `%LOCALAPPDATA%\51Lab\toolchains\arm-gcc`（本程序自己的安装位置）
+4. `~/.xpack`（用 xpm 装过的）
+5. `Program Files` 下所有 `Arm GNU Toolchain *` 目录（官方安装包的命名）
+6. `PATH` 里任何一个带 `arm-none-eabi-gcc` 的目录
 
-找到后 `arm-none-eabi-gcc --version` 的第一行会显示在设置里，便于确认版本。
+找到后 `arm-none-eabi-gcc --version` 的第一行会显示在设置里，便于确认版本。编译子进程的 `PATH` 会把这套工具链自己的 `bin` 与 `arm-none-eabi/bin` 顶到最前，不会被机器上别的 `as` / `ld` 截胡。
+
+### 精简工具链随安装包分发（`tools/make-arm-slim.js`）
+
+完整工具链 1.42 GB，但 IDE 这条编译路径只用得到其中 60 个文件。脚本把它们挑出来，连同许可证原文一起放进 `desktop/vendor/arm-gcc-slim/`（约 60 MB，压缩后约 29 MB），electron-builder 再整体拷到安装目录的 `resources/vendor/` 下——**别的机器装完就能编 STM32，不用联网、不用手动装工具链**。
+
+- 砍掉的：调试器、C++/Fortran 前端、newlib 全套库、libgcc 与 23 个 multilib 变体。保留的刚好覆盖 `-mcpu=cortex-m3 -mthumb -O0 -nostdlib` 纯 C 编译。
+- 许可证：`distro-info/licenses/` 整份带上（GPL 分发要求），并在 `SOURCE.txt` 里写明来源、版本、文件数。
+- 自检：抽完把 `PATH` 清到只剩系统目录，用精简集真编一套示例并校验 hex，确认它不依赖本机另外装的工具链；不过就报错退出。
+- 仓库不带这 60 MB 二进制（`desktop/vendor/` 在 `.gitignore` 里）。本地 `npm run arm:slim` 从已装工具链抽；CI 出包时 `node tools/make-arm-slim.js --download` 自己下官方包再抽。
+- 想扩到 C++ 或标准库，得往 `tools/make-arm-slim.js` 的清单里补文件——这是精简集的边界，不是 bug。
 
 ### 编译与装载
 
@@ -27,7 +38,7 @@
 
 ### 回归
 
-- 新增 `test-arm-toolchain.js`：7 套导出工程逐个真编译 → hex 校验（0x0800 段、SP 0x20005000）→ 装载 → 跑满 2 万步零错，32 条断言；机器上没有 gcc 时整体跳过，不算失败。
+- 新增 `test-arm-toolchain.js`：7 套导出工程逐个真编译 → hex 校验（0x0800 段、SP 0x20005000）→ 装载 → 跑满 2 万步零错；机器上没有 gcc 时整体跳过，不算失败。仓库里有精简集时再加两条：优先用随包那份、清空 `PATH` 也能真编（共 38 条断言）。
 - 新增桌面端 11 项验收：能识别工具链、切芯后点编译成功并自动装载、固件条出现产物名、板子进入运行态、周期数真的在涨、改坏代码后 gcc 报错带文件名行号、结论 1 Error、控制台无异常。
 - 网页版 18 项验收照旧全过。
 

@@ -21,7 +21,6 @@
   })();
 
   var cells = null;
-  var host = null;
   var selected = '';
   var hooks = { onPick: null };
 
@@ -74,7 +73,6 @@
   }
 
   function build(hostEl, options) {
-    host = hostEl;
     hooks = options || hooks;
     var pins = $('ba-pins');
     if (!pins || pins.childElementCount) return;

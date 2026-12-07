@@ -175,7 +175,7 @@ function registerWindowIpc() {
   ipcMain.handle('c51-arm-status', async () => {
     const tool = findArm();
     if (!tool) return { ok: false, found: false, hint: '本机没有找到 arm-none-eabi-gcc。' };
-    return { ok: true, found: true, gcc: tool.gcc, version: await armVersion(tool) };
+    return { ok: true, found: true, bundled: !!tool.bundled, gcc: tool.gcc, version: await armVersion(tool) };
   });
   ipcMain.handle('c51-arm-compile', (_event, payload) => {
     const files = Array.isArray(payload && payload.files) ? payload.files : [];

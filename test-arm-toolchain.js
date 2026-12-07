@@ -3,6 +3,7 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const { findArm, compile, version } = require('./desktop/arm-toolchain.js');
 const { build } = require('./src/stm32-export.js');
 const { STM32F103 } = require('./src/stm32f103.js');
@@ -15,6 +16,10 @@ function ok(cond, msg) {
   else { fail++; console.log('FAIL  ' + msg); }
 }
 
+/* 随安装包分发的精简工具链（tools/make-arm-slim.js 生成，不进仓库） */
+const BUNDLED = path.join(__dirname, 'desktop', 'vendor', 'arm-gcc-slim');
+const hasBundled = fs.existsSync(path.join(BUNDLED, 'bin', 'arm-none-eabi-gcc.exe'));
+
 (async function main() {
   const tool = findArm(process.env);
   if (!tool) {
@@ -25,6 +30,24 @@ function ok(cond, msg) {
   console.log('工具链：' + tool.gcc);
   const ver = await version(tool);
   ok(!!ver && /arm-none-eabi/i.test(ver), '版本号可读：' + ver);
+
+  if (hasBundled) {
+    ok(tool.bundled && path.resolve(tool.root) === path.resolve(BUNDLED),
+      '优先用随安装包分发的精简工具链');
+    /* 精简集必须自给自足：把 PATH 清到只剩系统目录再编一遍，
+       证明它不依赖本机另外装的完整工具链。 */
+    const pack = build('blink');
+    const files = pack.files.filter((f) => f && typeof f.content === 'string' && !/readme\.md$/i.test(f.name))
+      .map((f) => ({ path: f.name, content: f.content }));
+    const oldPath = process.env.PATH;
+    process.env.PATH = process.platform === 'win32' ? 'C:\\Windows\\System32' : '/usr/bin:/bin';
+    try {
+      const r = await compile(files, { tool: tool });
+      ok(r.ok, '精简工具链清空 PATH 也能真编' + (r.ok ? '' : '：' + String(r.log || '').split('\n').slice(-2).join(' | ')));
+    } finally {
+      process.env.PATH = oldPath;
+    }
+  }
 
   const ids = ['blink', 'uart', 'systick', 'pwm', 'exti', 'adc', 'spi'];
   for (const id of ids) {

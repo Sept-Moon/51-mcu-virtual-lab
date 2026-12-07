@@ -7,6 +7,9 @@ dist/
 .DS_Store
 Thumbs.db
 
+# 随安装包分发的精简 ARM 工具链（由 tools/make-arm-slim.js 生成，不进仓库）
+desktop/vendor/
+
 # 本地验收脚本、截图和一次性审计产物
 _audit/
 _*_audit/

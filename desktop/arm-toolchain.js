@@ -15,13 +15,20 @@ function localAppData(env) {
   return path.join(home, 'AppData', 'Local');
 }
 
-/* 工具链根目录：既接受「带 bin 的根」，也接受「bin 本身」。 */
-function armRoots(env) {
+/* 工具链根目录：既接受「带 bin 的根」，也接受「bin 本身」。
+   顺序：环境变量 → 随安装包分发的精简集 → 本机装过的完整工具链。 */
+function armRoots(env, opts) {
   const e = env || process.env;
+  const o = opts || {};
   const roots = [];
   const push = (p) => { if (p && roots.indexOf(p) < 0) roots.push(p); };
   if (e.ARM_GCC_DIR) push(e.ARM_GCC_DIR);
   if (e.ARM_TOOLCHAIN_DIR) push(e.ARM_TOOLCHAIN_DIR);
+  /* 随安装包分发的精简工具链：装好的程序在 resources/vendor 下，
+     从源码跑（electron .）时在 desktop/vendor 下。 */
+  const res = o.resourcesPath !== undefined ? o.resourcesPath : process.resourcesPath;
+  if (res) push(path.join(res, 'vendor', 'arm-gcc-slim'));
+  push(path.join(__dirname, 'vendor', 'arm-gcc-slim'));
   /* 本程序自己的安装位置（「工具链」按钮装到这里） */
   push(path.join(localAppData(e), '51Lab', 'toolchains', 'arm-gcc'));
   /* xpm / xpack 装过的 */
@@ -61,10 +68,13 @@ function gccIn(root) {
   };
 }
 
-function findArm(env) {
-  for (const root of armRoots(env)) {
+function findArm(env, opts) {
+  for (const root of armRoots(env, opts)) {
     const tool = gccIn(root);
-    if (tool) return tool;
+    if (tool) {
+      tool.bundled = /[\\/]arm-gcc-slim[\\/]?$/i.test(tool.root);
+      return tool;
+    }
   }
   return null;
 }
@@ -73,7 +83,7 @@ function run(exe, args, opts) {
   return new Promise((resolve) => {
     let out = '', settled = false, child;
     try {
-      child = spawn(exe, args, { cwd: opts.cwd, windowsHide: true });
+      child = spawn(exe, args, { cwd: opts.cwd, windowsHide: true, env: opts.env || process.env });
     } catch (err) {
       resolve({ ok: false, code: -1, out: '启动编译器失败：' + (err && err.message ? err.message : err) });
       return;
@@ -105,7 +115,7 @@ async function version(tool) {
    返回 { ok, hex?, log, size?, tool?, missing? } */
 async function compile(files, opts) {
   const options = opts || {};
-  const tool = options.tool || findArm(options.env);
+  const tool = options.tool || findArm(options.env, options);
   if (!tool) {
     return {
       ok: false,
@@ -113,6 +123,11 @@ async function compile(files, opts) {
       log: '本机没有找到 ARM 编译器（arm-none-eabi-gcc）。'
     };
   }
+  /* 子进程优先用这套工具链自己的 binutils，别被 PATH 里别的 as / ld 截胡 */
+  const childEnv = Object.assign({}, process.env, {
+    PATH: [path.dirname(tool.gcc), path.join(tool.root, 'arm-none-eabi', 'bin'), process.env.PATH || '']
+      .filter(Boolean).join(path.delimiter)
+  });
   const safe = [];
   for (const f of files || []) {
     const rel = path.normalize(String(f && f.path || '')).replace(/^([\\/])+/, '');
@@ -155,15 +170,15 @@ async function compile(files, opts) {
       '-ffreestanding', '-fno-common', '-Wall', '-nostdlib',
       '-T', 'link.ld', '-Wl,--gc-sections',
       '-o', 'firmware.elf'].concat(includeFlags, cs, asm);
-    const gcc = await run(tool.gcc, args, { cwd: dir, timeoutMs: options.timeoutMs || 60000 });
+    const gcc = await run(tool.gcc, args, { cwd: dir, timeoutMs: options.timeoutMs || 60000, env: childEnv });
     let log = String(gcc.out || '').replace(new RegExp(dir.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') + '[\\\\/]', 'g'), '');
     if (!gcc.ok) return { ok: false, log: (log || 'gcc 编译失败').trim(), tool: tool.gcc };
 
-    const cp = await run(tool.objcopy, ['-O', 'ihex', 'firmware.elf', 'firmware.hex'], { cwd: dir, timeoutMs: 20000 });
+    const cp = await run(tool.objcopy, ['-O', 'ihex', 'firmware.elf', 'firmware.hex'], { cwd: dir, timeoutMs: 20000, env: childEnv });
     if (!cp.ok || !fs.existsSync(hex)) {
       return { ok: false, log: (log + '\n' + String(cp.out || 'objcopy 失败')).trim(), tool: tool.gcc };
     }
-    const sz = await run(tool.size, ['firmware.elf'], { cwd: dir, timeoutMs: 10000 });
+    const sz = await run(tool.size, ['firmware.elf'], { cwd: dir, timeoutMs: 10000, env: childEnv });
     const numbers = String(sz.out || '').trim().split(/\r?\n/).pop().trim().split(/\s+/).map(Number);
     return {
       ok: true,
@@ -179,4 +194,4 @@ async function compile(files, opts) {
   }
 }
 
-module.exports = { findArm, compile, version, armRoots };
+module.exports = { findArm, compile, version, armRoots, gccIn };

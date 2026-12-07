@@ -16549,7 +16549,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   })();
 
   var cells = null;
-  var host = null;
   var selected = '';
   var hooks = { onPick: null };
 
@@ -16602,7 +16601,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   }
 
   function build(hostEl, options) {
-    host = hostEl;
     hooks = options || hooks;
     var pins = $('ba-pins');
     if (!pins || pins.childElementCount) return;

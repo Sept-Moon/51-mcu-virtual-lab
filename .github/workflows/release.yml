@@ -31,6 +31,12 @@ jobs:
       - name: 安装依赖（含 Electron 运行时）
         run: npm ci
 
+      # 精简 ARM 工具链随安装包一起走，别的机器装完就能编 STM32。
+      # 仓库里不带这 58 MB 二进制，CI 现下官方包再抽，抽完脚本会自检一遍。
+      - name: 准备随包 ARM 工具链（精简集）
+        shell: pwsh
+        run: node tools/make-arm-slim.js --download
+
       - name: 构建免安装版 + 安装版
         run: npm run dist:win
 
