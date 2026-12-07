@@ -1077,6 +1077,141 @@ const SPI_CR1_562K = 0x374;
   ok(w.board.faults.length === 0, 'SPI 示例没有未建模告警');
 }
 
+/* ---------- MDK-ARM 工程导出 ---------- */
+{
+  const exp = require('./src/stm32-export.js');
+
+  /* 极简 XML 闭合检查：只认标签，不处理属性值里的尖括号 */
+  function xmlBalanced(text) {
+    const stack = [];
+    const re = /<(\/?)([A-Za-z_][\w.:-]*)[^>]*?(\/?)>/g;
+    let m;
+    while ((m = re.exec(text))) {
+      if (m[3] === '/') continue;
+      if (m[1] === '/') {
+        if (stack.pop() !== m[2]) return false;
+      } else {
+        stack.push(m[2]);
+      }
+    }
+    return stack.length === 0;
+  }
+
+  const ids = exp.demoIds;
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi', '七个示例都能导出：' + ids.join(','));
+
+  const spi = exp.build('spi');
+  ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
+  ok(spi.files.length === 8, '导出包 8 个条目（含两个空目录占位）');
+  ok(spi.files.map(f => f.name).join(',') === 'stm32f103c8-spi.uvprojx,main.c,system_stm32f103.c,stm32f103_regs.h,startup_stm32f103c8.s,readme.md,Objects/.keep,Listings/.keep',
+    '文件清单固定且顺序稳定');
+  ok(spi.sources.join(',') === 'main.c,system_stm32f103.c,stm32f103_regs.h,startup_stm32f103c8.s', '参与编译的四个文件单独列出');
+
+  const uv = spi.files[0].content;
+  ok(uv.indexOf('<?xml') === 0, 'uvprojx 以 XML 声明开头');
+  ok(xmlBalanced(uv), 'uvprojx 标签全部配对');
+  ok(uv.indexOf('<Device>STM32F103C8</Device>') > 0, '器件写成 STM32F103C8');
+  ok(uv.indexOf('<Vendor>STMicroelectronics</Vendor>') > 0, '器件厂商是工程格式必填字段');
+  ok(uv.indexOf('IRAM(0x20000000,0x00005000)') > 0 && uv.indexOf('IROM(0x08000000,0x00010000)') > 0,
+    '存储区按 20 KB SRAM / 64 KB Flash 写');
+  ok(uv.indexOf('CPUTYPE("Cortex-M3")') > 0, '内核写 Cortex-M3');
+  ok(uv.indexOf('<FileName>startup_stm32f103c8.s</FileName>') > 0, '工程里挂上启动文件');
+  ok(uv.indexOf('<FileType>2</FileType>') > 0, '启动文件按汇编类型登记');
+  ok(uv.indexOf('<FileName>main.c</FileName>') > 0, '工程里挂上 main.c');
+  ok(uv.indexOf('<IncludePath>.\\</IncludePath>') > 0, '头文件搜索路径是工程根目录');
+  ok(uv.indexOf(exp.regsHeader.split('\n')[0].slice(2, 20)) === -1, 'uvprojx 里不嵌源码');
+
+  const hdr = spi.files[3].content;
+  ok(hdr.indexOf('#ifndef STM32F103_REGS_H') > 0, '寄存器头有包含保护');
+  ok(hdr.indexOf('#define SPI1     ((SPI_TypeDef *)   0x40013000UL)') > 0, 'SPI1 基址 0x40013000');
+  ok(hdr.indexOf('#define GPIOA    ((GPIO_TypeDef *)  0x40010800UL)') > 0, 'GPIOA 基址 0x40010800');
+  ok(hdr.indexOf('#define SYSTICK  ((SysTick_TypeDef *) 0xE000E010UL)') > 0, 'SysTick 基址 0xE000E010');
+  ok(hdr.indexOf('#define NVIC_ISER1 (*(volatile uint32_t *)0xE000E104UL)') > 0, 'NVIC 扩到 ISER1（IRQ 35 在 bit3）');
+
+  /* 头文件里的基址要和内核模型导出的常量一致，避免导出代码和仿真对不上 */
+  const kern = require('./src/stm32f103.js');
+  [['RCC', 'RCC_BASE'], ['GPIOA', 'GPIOA_BASE'], ['ADC1', 'ADC1_BASE'],
+   ['TIM2', 'TIM2_BASE'], ['EXTI', 'EXTI_BASE'], ['SPI1', 'SPI1_BASE']].forEach(function (pair) {
+    const addr = kern[pair[1]];
+    if (typeof addr !== 'number') return;
+    const hex = '0x' + addr.toString(16).toUpperCase() + 'UL';
+    ok(hdr.indexOf(hex) > 0, pair[0] + ' 基址与内核一致：' + hex);
+  });
+
+  const st = spi.files[4].content;
+  ok((st.match(/\bDCD\b/g) || []).length === 59, '启动文件向量表 59 项（16 系统 + 43 外设）');
+  ok(st.indexOf('__initial_sp') > 0 && st.indexOf('Reset_Handler') > 0, '向量表首两项是栈顶和复位入口');
+  ok(st.indexOf('DCD     TIM2_IRQHandler') > 0 && st.indexOf('DCD     SPI1_IRQHandler') > 0,
+    'TIM2 / SPI1 向量就位');
+  ok(st.indexOf('DCD     EXTI0_IRQHandler') > 0, 'EXTI0 向量就位');
+  ok(st.indexOf('IMPORT  SystemInit') > 0 && st.indexOf('IMPORT  __main') > 0, '复位后先 SystemInit 再 __main');
+  ok(st.indexOf('DCD     SysTick_Handler') > 0, 'SysTick 向量就位');
+
+  /* main.c：每个示例都要能自洽 —— 用到的大写标识符必须在头文件里有定义 */
+  const PREFIX = /^(RCC|GPIO|FLASH|AFIO|EXTI|TIM|ADC|USART|SPI|SYSTICK|NVIC)_[A-Z0-9_]+$/;
+  ids.forEach(function (id) {
+    const b = exp.build(id);
+    const main = b.files[1].content;
+    const header = b.files[3].content;
+    ok(main.indexOf('#include "stm32f103_regs.h"') === 18 || main.indexOf('#include "stm32f103_regs.h"') > 0,
+      id + '：main.c 引的是自家的寄存器头');
+    ok(main.indexOf('int main(void)') > 0, id + '：有 main');
+    ok((main.match(/{/g) || []).length === (main.match(/}/g) || []).length, id + '：大括号配平');
+    ok(main.indexOf('clock_72mhz();') > 0, id + '：主函数里先把时钟拉到 72 MHz');
+    ok(!/HAL_|StdPeriph|stm32f10x\.h/.test(main), id + '：不引厂商库');
+
+    const used = {};
+    /* 注释里的引脚名（如 ADC_IN4）不算寄存器标识符，先去掉注释和字符串 */
+    const code = main.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/"[^"\n]*"/g, '""');
+    (code.match(/\b[A-Z][A-Z0-9_]{3,}\b/g) || []).forEach(function (name) {
+      if (PREFIX.test(name)) used[name] = true;
+    });
+    const missing = Object.keys(used).filter(function (name) {
+      return header.indexOf('#define ' + name + ' ') === -1;
+    });
+    ok(missing.length === 0, id + '：' + Object.keys(used).length + ' 个寄存器标识符都有定义' +
+      (missing.length ? '，缺 ' + missing.join(',') : ''));
+  });
+
+  /* 逐个示例的“可区分证据”：数值和面板上跑的是同一套 */
+  const pwm = exp.build('pwm').files[1].content;
+  ok(pwm.indexOf('TIM2->PSC = 71;') > 0 && pwm.indexOf('TIM2->ARR = 999;') > 0, 'PWM 导出的是 1 kHz（PSC 71 / ARR 999）');
+  ok(pwm.indexOf('TIM2->CCR2 = 250;') > 0 && pwm.indexOf('TIM2->CCR3 = 500;') > 0 && pwm.indexOf('TIM2->CCR4 = 750;') > 0,
+    'PWM 三路占空比 25% / 50% / 75%');
+  ok(pwm.indexOf('1UL << TIM2_IRQn') > 0, 'PWM 打开 TIM2 中断（IRQ 28）');
+
+  const adc = exp.build('adc').files[1].content;
+  ok(adc.indexOf('RCC_CFGR_ADCPRE_DIV6') > 0, 'ADC 导出 ADCCLK = PCLK2 / 6');
+  ok(adc.indexOf('ADC1->SQR3 = 4;') > 0 && adc.indexOf('ADC_SMPR2_SMP4_55') > 0, 'ADC 采样通道 4、55.5 周期');
+  ok(adc.indexOf('ADC_CR2_CONT') > 0 && adc.indexOf('ADC_SR_EOC') > 0, 'ADC 连续转换 + 轮询 EOC');
+
+  const spiMain = spi.files[1].content;
+  ok(spiMain.indexOf('SPI_CR1_BR_DIV128') > 0, 'SPI 导出 /128 分频');
+  ok(spiMain.indexOf('SPI_CR1_MSTR') > 0 && spiMain.indexOf('SPI_CR1_SSM') > 0 && spiMain.indexOf('SPI_CR1_SSI') > 0,
+    'SPI 主机 + 软件 NSS（SSM/SSI）');
+  ok(spiMain.indexOf('SPI_SR_TXE') > 0 && spiMain.indexOf('SPI_SR_RXNE') > 0, 'SPI 先等 TXE 再等 RXNE');
+  ok(spiMain.indexOf('0xA5') > 0 && spiMain.indexOf('0x5A') > 0, 'SPI 交替发 0xA5 / 0x5A');
+
+  const exti = exp.build('exti').files[1].content;
+  ok(exti.indexOf('AFIO->EXTICR[0] = 0;') > 0, 'EXTI 把线 0 选到端口 A');
+  ok(exti.indexOf('EXTI->RTSR') > 0 && exti.indexOf('EXTI->FTSR') > 0, 'EXTI 双边沿都开');
+  ok(exti.indexOf('1UL << EXTI0_IRQn') > 0, 'EXTI 打开 IRQ 6');
+
+  /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
+  ids.forEach(function (id) {
+    const b = exp.build(id);
+    const prose = b.files.filter(function (f) { return /\.(c|h|s|md)$/.test(f.name); })
+      .map(function (f) { return f.content; }).join('\n');
+    ok(!/STMicroelectronics|STMicro|Keil|ARMCC|MDK-ARM/i.test(prose), id + '：源码和说明里不出现厂商名');
+    ok(!/Keil|uVision/i.test(b.files[0].content.replace(/<Header>[\s\S]*?<\/Header>/, '')),
+      id + '：工程文件除格式头外不提厂商');
+  });
+
+  const readme = spi.files[5].content;
+  ok(readme.indexOf('stm32f103c8-spi.uvprojx') > 0, '说明里点明工程文件名');
+  ok(readme.indexOf('不做烧写') > 0, '说明里明确本工具不烧写');
+}
+
 /* ---------- 总线边界 ---------- */
 {
   const st = new STM32F103();

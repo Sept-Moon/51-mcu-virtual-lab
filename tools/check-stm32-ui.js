@@ -3,6 +3,8 @@
    -> 按键 -> 复位 -> 关闭，全程不改当前工程。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.join(__dirname, '..');
@@ -396,6 +398,62 @@ async function armState(page) {
     st = await armState(page);
     ok(st.board.detail.indexOf('SPI1_SCK') > 0, 'PA5 详情带 SPI1_SCK 角色：' + st.board.detail);
     ok(st.board.spi.join(',') === 'A5,A6,A7', '开发板上三根 SPI 信号脚被标出来：' + st.board.spi.join(','));
+
+    /* 导出 MDK-ARM 工程：真的下载一个 zip 下来，解出来看内容 */
+    const dlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'c51arm-'));
+    const cdp = await page.target().createCDPSession();
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir });
+    const exportBtn = await page.evaluate(() => {
+      const b = document.getElementById('arm-export');
+      return { text: b.textContent, aria: b.getAttribute('aria-label') || '', disabled: !!b.disabled };
+    });
+    ok(exportBtn.text === '导出工程' && !exportBtn.disabled, '面板底部有可点的「导出工程」按钮');
+    ok(exportBtn.aria.indexOf('MDK-ARM') > 0, '按钮 aria 说明写清导出的是 MDK-ARM 工程：' + exportBtn.aria);
+
+    await page.evaluate(() => document.getElementById('arm-export').click());
+    await sleep(400);
+    const btnAfter = await page.evaluate(() => document.getElementById('arm-export').textContent);
+    ok(btnAfter.indexOf('已导出') === 0, '点完按钮当场给出文件数反馈：' + btnAfter);
+
+    let zipName = '';
+    for (let i = 0; i < 40; i++) {
+      const files = fs.readdirSync(dlDir).filter(f => f.endsWith('.zip'));
+      if (files.length) { zipName = files[0]; break; }
+      await sleep(120);
+    }
+    ok(zipName === 'stm32f103c8-spi.zip', '下载文件名带示例：' + zipName);
+    const buf = fs.readFileSync(path.join(dlDir, zipName));
+    ok(buf.slice(0, 2).toString('hex') === '504b', '下下来的是真 zip（PK 头）');
+    const raw = buf.toString('latin1');
+    ['stm32f103c8-spi.uvprojx', 'main.c', 'system_stm32f103.c', 'stm32f103_regs.h',
+     'startup_stm32f103c8.s', 'readme.md'].forEach(function (name) {
+      ok(raw.indexOf(name) >= 0, 'zip 里带 ' + name);
+    });
+    ok(raw.indexOf('<Device>STM32F103C8</Device>') >= 0, 'zip 里的工程文件器件是 STM32F103C8');
+    ok(raw.indexOf('#define SPI1     ((SPI_TypeDef *)   0x40013000UL)') >= 0, 'zip 里的头文件 SPI1 基址正确');
+    ok(raw.indexOf('SPI_CR1_BR_DIV128') >= 0, 'zip 里的 main.c 是 SPI 那份（/128 分频）');
+    ok(raw.indexOf('0x5A') >= 0 && raw.indexOf('0xA5') >= 0, 'zip 里的 main.c 仍交替发 0xA5 / 0x5A');
+    ok(raw.indexOf('DCD     SPI1_IRQHandler') >= 0, 'zip 里的启动文件带 SPI1 向量');
+
+    /* 切到 ADC 再导一次：文件名和内容都应跟着示例换 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="adc"]').click());
+    await sleep(1200);
+    await page.evaluate(() => document.getElementById('arm-export').click());
+    let zip2 = '';
+    for (let i = 0; i < 40; i++) {
+      const files = fs.readdirSync(dlDir).filter(f => f.endsWith('.zip') && f.indexOf('adc') >= 0);
+      if (files.length) { zip2 = files[0]; break; }
+      await sleep(120);
+    }
+    ok(zip2 === 'stm32f103c8-adc.zip', '换示例后文件名跟着换：' + zip2);
+    const raw2 = fs.readFileSync(path.join(dlDir, zip2)).toString('latin1');
+    ok(raw2.indexOf('ADC1->SQR3 = 4;') >= 0, 'ADC 那份 main.c 采样通道 4');
+    ok(raw2.indexOf('SPI1->DR = tx') < 0, 'ADC 那份 main.c 不再夹带 SPI 收发代码');
+    ok(errors.length === 0, '导出过程无脚本错误：' + errors.join(' | '));
+
+    /* 切回 SPI 继续后续断言 */
+    await page.evaluate(() => document.querySelector('[data-arm-demo="spi"]').click());
+    await sleep(900);
 
     /* 切回点灯：SPI 卡片应回到灰化、帧数清零 */
     await page.evaluate(() => document.querySelector('[data-arm-demo="blink"]').click());

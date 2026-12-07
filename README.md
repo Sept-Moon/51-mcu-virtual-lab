@@ -248,7 +248,7 @@ src/*.js + style.css + index.template.html
                   │
         ┌─────────┴─────────┐
    index.html          hardware.html
-  （单文件 约 999.2 KB）  （原样复制）
+  （单文件 约 1309.2 KB）  （原样复制）
 ```
 
 网页内核没有运行时 npm 依赖，拼字符串就是构建；桌面壳只在开发 / 打包阶段使用 Electron，产物仍把同一份 HTML 装进包里。
@@ -285,6 +285,8 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `test-chip12.js` | STC12C5A60S2：核表边界、GPIO/P4、端口模式、T0/T1 12T 与 AUXR 1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）、LVD 中断 6、ADC（AUXR1.ADRJ）、2 路 9 位 PWM（EPCnH/EPCnL）与 PCA 时钟（T0 溢出/ECI 上升沿）、捕获/比较/中断 7/P4 捕获、SPI Flash/回环/中断 9/P4 切脚、UART2 方式 0/1/2/3 与 BRT 波特率/引脚/中断 8/9 位帧、T0/T1 时钟输出、导出器件描述 | 119 条断言 |
 | `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、UART2 的 `S2SM0` 单选 8/9 位与 T2 波特率/`P_SW2` 引脚/轮询接收、SPI 四组引脚（含 `11`）/3 MHz 分频/读 JEDEC、C51 / SDCC 导出头（含 UART2/SPI SFR）、看门狗 `WDT_CONTR`（PS 分频/喂狗/溢出复位/0xC1 反面案例）、片内 EEPROM/IAP（5A→A5 触发、页擦、乱序与 IAPEN=0 报 CMD_FAIL）、模拟比较器（1.344 V 判限、`P_SW2` 切 P3.4/P4.1 输出、中断 21）、软件复位 `SWRST`、P4～P7 扩展口、绝对 xdata 与扩展 SFR 寻址、I2C 板级读数与示例例程、增强型 PWM（8 通道/双翻转点/`Cn_S`/HLD/中断 22/T2 时钟/故障检测/导出宏/示例工程/互补死区、四组一键、三相互补预设、ETADC 触发 ADC、故障注入与中断计数、PWM 触发 ADC 示例） | 234 条断言 |
 | `test-timing.js` | 语句时间不再落在 50 µs 网格；UART1 一帧 0.3 ms 时 TI 仍为 0、1.2 ms 后完成；UART1 发送/接收逐位边沿与帧宽、RI 延迟；UART2 发送逐位边沿、S2TI 到停止位才置位 | 13 条断言 |
+| `test-arm.js` | ARM Thumb 最小核：复位向量、存储器映射、16 位指令、BL/CBZ/PUSH/POP/LDM/STM，未实现指令报错 | 26 条断言 |
+| `test-stm32.js` | STM32F103C8T6 芯片模型：RCC/GPIO/USART1/SysTick/NVIC、TIM2 PWM 与更新中断 44、EXTI 与 ISER1、ADC1（含校准与 ADCCLK）、SPI1（含八档分频、OVR/MODF）、总线边界、MDK-ARM 导出包（文件清单、uvprojx 字段、59 项向量、寄存器头基址与本核对、各示例关键数值） | `npm run test:stm32`（388 条断言） |
 | `test-ui.js` | 用极简 DOM 桩跑真实界面代码：工程树、文件夹、新建文件、断点、自动缩进、Ctrl+/ 等 | 36 条断言 |
 | `test-diagnostics.js` | 编译诊断的 did-you-mean、静态提醒与误报防护 | 22 项 |
 | `test-persistence.js` | 空白启动、工程存档、启动恢复、分享工程与文件夹结构持久化、工程芯片号 | 15 项 |
@@ -305,6 +307,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `tools/check-lesson-run-ui.js` | 真实浏览器讲义闭环：入门十五讲（`P2` 闪烁/流水、按键 K1~K4、数码管 1234/0000、LCD 两行、蜂鸣器频率、矩阵键盘键码、秒表、串口 Hello/回显、外部中断）、STC15 七讲、STC12 七讲与 STC8 第 30 讲（ADC 注入 0/640/1023 后 `P2` 为 `0xFF/0xE0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入、PCA 比较节拍、T0 2500 Hz 与 FE、STC8 SPI 读回 `EF 40 18` 并从串口2 回显 `[A]`）都能一键载入、自动切芯并判定通过；例程互切不弹确认、学生代码先确认、390px 不溢出 | `npm run test:lesson-run` |
 | `tools/check-lesson-nav-ui.js` | 真实浏览器讲义导航验收：四组芯片与 15/7/7/4 讲计数、编号 01~32、组头折叠、搜索跨组命中与 `n / 32 讲` 计数、空状态、清除与 `Esc`、搜索结果直接选中第 25 讲、题目板块已不存在、390 宽胶囊排可横滑且页面不溢出 | `npm run test:lesson-nav` |
 | `tools/check-softkeys-ui.js` | 真实浏览器手机软键盘验收：390 宽工具条显示、软键 36px、点按不丢焦点/选区、失焦后按记住的光标插入、「收起」主动 blur、方向键移动、页面不横向溢出 | `npm run test:softkeys-ui` |
+| `tools/check-stm32-ui.js` | 真实浏览器 STM32 面板验收（127 项）：开发板 35 格排针与引脚读数、TIM2 PWM 卡片与滑杆、EXTI 卡片与软件触发、ADC 卡片与电压滑杆、SPI1 卡片与位流条、七个示例切换与灰化、暂停/复位/关闭、底部「导出工程」真实下载 zip（PK 头、六个文件、器件行、启动向量、收发字节） | `npm run test:stm32-ui` |
 
 桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 21 项。
 
@@ -347,7 +350,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 | STC15F2K60S2 | 已支持 | ✅ | ✅ T0/T1 12T/1T、T2、INT0/1 | ✅ UART1（含 FE）/2、硬件 SPI 主机/从机 | ✅ 8 路 10 位 ADC、8/7/6 位 PWM、16 位软件 PWM、PCA 捕获/比较、时钟输出 | UART2 按 T2 波特率计时；SPI 主机 16 个 SCLK 位级边沿进波形；UART1 FE 已支持，UART2 帧错误/溢出标志未建模 |
 | STC12C5A60S2 | L4 已支持 | ✅ | ✅ T0/T1 12T/1T、INT0/1 | ✅ UART1（含 FE/BRT 源）/2（方式 0/1/2/3）、硬件 SPI 主机/从机 | ✅ 8 路 10 位 ADC（ADRJ=AUXR1.2）、2 路 PCA 9 位 PWM、捕获/比较、软件 PWM、PCA 时钟（SYSclk 分频/T0 溢出/ECI 沿）、P4 切脚、T0/T1 时钟输出、LVD 中断 6 | 40 脚板、60 KB Flash、1280 B SRAM；P4.0~P4.3 只在 SFR/引脚标签层生效；ECI 频率按边沿间隔估算 |
 | STC8A8K64S4A12 | 2.3.17 可切换预览 + 导出 | ✅ | ✅ T0/T1（模式 0 为 16 位自动重装）、T2、INT0/1 | ✅ UART1（T1/T2 两种波特率源、`P_SW1` 四组引脚）、串口2（8/9 位，T2 波特率）、硬件 SPI 主机/从机（四组引脚） | ✅ 16 路 12 位 ADC（通道 15 按片内 1.344 V 基准折算）、4 路 PCA/CCP/PWM（6/7/8/9/10 位 PWM 均逐拍驱动引脚）、看门狗 WDT（PS 分频、溢出复位与 `WDT_FLAG`）、片内 EEPROM 1 KB / 512 B 页（IAP 读写擦、`CMD_FAIL`、`SWRST` 软复位）、模拟比较器（CMP+ 可 P3.7 或 ADC 通道、CMP- 可 1.344 V 或 P3.6、向量 21、CMPO 可走 P3.4/P4.1）、增强型 PWM（8 通道、15 位周期、双翻转点、`Cn_S` 切 P2/P1/P6、`PWMnHLD`、中断 22/23、故障检测） | 64 KB Flash、8 KB XRAM、256 B IRAM；P0～P7 可读写，P4～P7 只在 SFR 层但板级有字节+位图卡片；40 脚预览板、LQFP64 丝印；C51 / SDCC 可导出；讲义第 30~32 讲已接 SPI + 串口2、看门狗 + EEPROM、比较器例程；详见 `docs/chips/stc8a8k64s4a12.md` |
-| STM32F103C8T6 | 研发中（M2 第四步） | 🔧 Thumb 子集 | — | — | 🔧 TIM2 PWM · EXTI · ADC1 · SPI1 | ARM Thumb 最小核 + RCC / GPIOA·B·C / SysTick / NVIC / USART1 / TIM2（影子寄存器、输出比较 8 种模式、PWM1/PWM2、极性、更新中断 44、引脚复用与重映射）已落地；切芯菜单末尾有独立预览面板，左栏是开发板视图（板卡外框、芯片块、PA0–PA15 / PB0–PB15 / PC13–PC15 共 35 格排针、PC13 LED、PA0 按键、PA4 电位器、PA9/PA10 串口、时钟树），点引脚可读「模式 · 速度 · 电平」，TIM2 通道引脚额外显示占空比与 2 px 占空比条，正在被采样的模拟引脚换成电压条，SPI1 的三根信号脚在焊盘上描一圈亮边、点开补 `SPI1_SCK` / `SPI1_MISO` / `SPI1_MOSI` 角色；内置点灯、串口 `Hello`、SysTick 1 ms、TIM2 PWM、EXTI 按键、ADC 采样、SPI1 主机七个示例；EXTI 卡片刻出使能的线（引脚、双沿、IRQ/异常号、PR 或已开）并给软件触发按钮，按住 PA0 真的进异常 22 并翻转 PC13；ADC 卡片给出通道、12 位码值、引脚电压、电压条与 PA4 电压滑杆（转换值过半量程点亮 PC13）；SPI1 卡片刻出主机/从机、模式、位宽、SCK 频率与分频、最近一帧的 MOSI 位流、收发字节与 OVR/MODF 状态（虚拟从机把 MOSI 回环到 MISO）；不写工程、不参与编译；导出待接，见 [docs/stm32-integration-design.md](docs/stm32-integration-design.md) |
+| STM32F103C8T6 | 研发中（M2 完成） | 🔧 Thumb 子集 | — | — | 🔧 TIM2 PWM · EXTI · ADC1 · SPI1 | ARM Thumb 最小核 + RCC / GPIOA·B·C / SysTick / NVIC / USART1 / TIM2（影子寄存器、输出比较 8 种模式、PWM1/PWM2、极性、更新中断 44、引脚复用与重映射）已落地；切芯菜单末尾有独立预览面板，左栏是开发板视图（板卡外框、芯片块、PA0–PA15 / PB0–PB15 / PC13–PC15 共 35 格排针、PC13 LED、PA0 按键、PA4 电位器、PA9/PA10 串口、时钟树），点引脚可读「模式 · 速度 · 电平」，TIM2 通道引脚额外显示占空比与 2 px 占空比条，正在被采样的模拟引脚换成电压条，SPI1 的三根信号脚在焊盘上描一圈亮边、点开补 `SPI1_SCK` / `SPI1_MISO` / `SPI1_MOSI` 角色；内置点灯、串口 `Hello`、SysTick 1 ms、TIM2 PWM、EXTI 按键、ADC 采样、SPI1 主机七个示例；EXTI 卡片刻出使能的线（引脚、双沿、IRQ/异常号、PR 或已开）并给软件触发按钮，按住 PA0 真的进异常 22 并翻转 PC13；ADC 卡片给出通道、12 位码值、引脚电压、电压条与 PA4 电压滑杆（转换值过半量程点亮 PC13）；SPI1 卡片刻出主机/从机、模式、位宽、SCK 频率与分频、最近一帧的 MOSI 位流、收发字节与 OVR/MODF 状态（虚拟从机把 MOSI 回环到 MISO）；不写工程、不参与编译；面板底部的「导出工程」会把当前示例打包成 MDK-ARM 工程（`.uvprojx` + `main.c` + `system_stm32f103.c` + 手写寄存器头 + 59 项向量的启动文件 + 说明），只含已建模外设、不引厂商库，见 [docs/stm32-integration-design.md](docs/stm32-integration-design.md) |
 | ESP32 | 不在当前范围 | — | — | — | — | 不同指令集与无线协议栈，不塞进 8051 外壳 |
 
 新增芯片的步骤见 [docs/chip-architecture.md](docs/chip-architecture.md#13-加一颗芯片的步骤)：先写芯片描述表，再跑核心回归、接 UI、补最高 L 级别的验收和 `docs/chips/<id>.md`。
@@ -368,7 +371,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - [x] STC15F2K60S2 第二颗芯片（L4 内核：定时器、ADC、8/7/6 位 PWM、16 位软件 PWM、UART2 8/9 位、SPI 主机/从机、CCP 捕获/比较/中断 7、可编程时钟；IDE 型号切换、切芯/槽位/预检、功能板/引脚板同步已完成）
 - [x] STC12C5A60S2 第三颗芯片（L4 内核：T0/T1 12T·1T、INT0/INT1、UART1/2、硬件 SPI、8 路 10 位 ADC、2 路 PCA、T0/T1 时钟输出、LVD 中断 6；型号切换、切芯弹窗、只读试用、C51 导出、功能板/引脚板同步已完成）
 - [x] STC8A8K64S4A12 第四颗芯片预览 + 导出（核表、P0～P7、T0/T1/T2、UART1 四组引脚、16 路 12 位 ADC（通道 15 内部基准）、4 路 PCA/CCP/PWM（含逐拍引脚驱动）、硬件 SPI 四组引脚、串口2、C51 / SDCC 导出；型号切换、空白工程、LQFP64 预览丝印已完成；2.3.14 补看门狗、片内 EEPROM（IAP）、模拟比较器与 P4～P7 位图卡片；2.3.15 补第 19 章 Enhanced PWM 8 通道；2.3.16 补互补 + 死区预设）
-- [ ] STM32F103C8T6 预览（M0：ARM Thumb 最小核与 26 项指令回归 ✅；M1：RCC / GPIO / USART1 / SysTick + 独立板级 + 切芯入口 ✅；M2：TIM2 PWM ✅（102 项内核回归 + 41 项浏览器验收）、开发板视图 ✅（35 格排针 + 引脚读数 + 占空比条）、EXTI 外部中断 ✅（159 项内核回归 + 61 项浏览器验收，按键走异常 22）、ADC1 规则通道 ✅（228 项内核回归 + 87 项浏览器验收，PA4 电位器滑杆 1.65 V→2048、3.3 V→4095）、SPI1 主机 ✅（285 项内核回归 + 106 项浏览器验收，562.5 kHz 一帧 1024 周期、MOSI 回环、OVR/MODF 与异常 51）、MDK 导出待做）
+- [x] STM32F103C8T6 预览（M0：ARM Thumb 最小核与 26 项指令回归 ✅；M1：RCC / GPIO / USART1 / SysTick + 独立板级 + 切芯入口 ✅；M2 全部收尾：TIM2 PWM ✅（102 项内核回归 + 41 项浏览器验收）、开发板视图 ✅（35 格排针 + 引脚读数 + 占空比条）、EXTI 外部中断 ✅（159 项内核回归 + 61 项浏览器验收，按键走异常 22）、ADC1 规则通道 ✅（228 项内核回归 + 87 项浏览器验收，PA4 电位器滑杆 1.65 V→2048、3.3 V→4095）、SPI1 主机 ✅（285 项内核回归 + 106 项浏览器验收，562.5 kHz 一帧 1024 周期、MOSI 回环、OVR/MODF 与异常 51）、MDK-ARM 工程导出 ✅（388 项内核回归 + 127 项浏览器验收，七个示例各出一套 `.uvprojx` + `main.c` + 启动文件，未做真编译））
 - [x] 讲义例程「载入并运行 → 判定」（第 1~15 讲入门例程 + 第 16~22 讲 STC15 + 第 23~29 讲 STC12 + 第 30~32 讲 STC8，32 讲全覆盖；自动切芯、快照保护，按端口/LED/数码管/LCD/蜂鸣器/矩阵键盘/串口/中断/PCA/ADC/SPI 实测值判定）
 - [x] UART2 + SPI Flash 配套例程（上电读参数 / `?` 查询 / `W` 保存 / 回显）
 - [x] 16 位软件 PWM 配套例程（讲义第 17 讲，PCA 中断 7 改写比较值，板级实测周期/占空比）

@@ -12624,6 +12624,39 @@
     if ($('chip-btn')) { try { $('chip-btn').focus(); } catch (e) {} }
   }
 
+  /* 把当前示例导出成 MDK-ARM 工程包：.uvprojx + main.c + 寄存器头 + 启动文件 + 说明。
+     只含已建模外设，寄存器取值和面板上看到的一致；不含厂商库，也不含烧写工具。 */
+  function armExportProject() {
+    var st = armPreview;
+    var builder = window.STM32ProjectExport;
+    if (!builder || typeof builder.build !== 'function') {
+      log('导出模块没有加载，请重新构建页面后再试。', 'err');
+      return;
+    }
+    if (!st) return;
+    var btn = armEl('arm-export');
+    try {
+      var built = builder.build(st.demo);
+      var blob = zipBlob(built.files);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = built.base + '.zip';
+      if (document.body) document.body.appendChild(a);
+      a.click();
+      if (document.body && a.parentNode) document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 5000);
+      log('已导出 MDK-ARM 工程：' + built.base + '.zip（' + built.files.length
+        + ' 个文件，示例「' + built.demoName + '」）。', 'ok');
+      if (btn) {
+        btn.textContent = '已导出 ' + built.files.length + ' 个文件';
+        setTimeout(function () { btn.textContent = '导出工程'; }, 2400);
+      }
+    } catch (e) {
+      log('导出 MDK-ARM 工程失败：' + (e && e.message ? e.message : e), 'err');
+    }
+  }
+
   function armPreviewCreate() {
     var st = {
       vm: new window.STM32F103.STM32F103(),
@@ -12644,6 +12677,7 @@
     armEl('arm-reset').onclick = function () {
       armLoadDemo(st.demo, true);
     };
+    armEl('arm-export').onclick = armExportProject;
     armEl('arm-close').onclick = armPreviewClose;
 
     var tabs = document.querySelectorAll('[data-arm-demo]');

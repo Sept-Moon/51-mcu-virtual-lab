@@ -6235,8 +6235,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。可把当前示例导出成 MDK-ARM 工程。</span>
       <div class="arm-acts">
+        <button id="arm-export" class="ghost" type="button" aria-label="把当前示例导出为 MDK-ARM 工程包">导出工程</button>
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>
         <button id="arm-close" class="ghost" type="button">关闭</button>
@@ -14380,6 +14381,980 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     buildSpi: buildSpi
   };
 });
+/* 把预览面板里的示例固件导出成一份 ARM 集成环境能打开的工程包：
+   .uvprojx（uVision5 工程格式）+ main.c + 寄存器头 + 启动文件 + 说明。
+   只生成已建模外设（RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1）的代码，
+   不引入任何厂商库，寄存器地址和位定义与 src/stm32f103.js 的内核保持一致。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.STM32ProjectExport = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+
+  var BASE_NAME = 'stm32f103c8';
+  var STACK_TOP = 0x20005000;
+
+  /* -------------- 寄存器头：结构与位定义 -------------- */
+  var REGS_HEADER = [
+    '/* stm32f103_regs.h — STM32F103C8 最小寄存器定义（手写，未引入厂商库）',
+    ' * 只覆盖本工程用到的外设：RCC / FLASH / GPIO / AFIO / EXTI / TIM2 / ADC1 / USART1 / SPI1 / SysTick / SCB。',
+    ' * 地址与位定义跟着参考手册走，和虚拟开发板的内核模型是同一套。 */',
+    '#ifndef STM32F103_REGS_H',
+    '#define STM32F103_REGS_H',
+    '',
+    '#include <stdint.h>',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CR, CFGR, CIR, APB2RSTR, APB1RSTR;',
+    '    volatile uint32_t AHBENR, APB2ENR, APB1ENR, BDCR, CSR;',
+    '} RCC_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t ACR, KEYR, OPTKEYR, SR, CR, AR, RESERVED0, OBR, WRPR;',
+    '} FLASH_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CRL, CRH, IDR, ODR, BSRR, BRR, LCKR;',
+    '} GPIO_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t EVCR, MAPR, EXTICR[4], RESERVED0, MAPR2;',
+    '} AFIO_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t IMR, EMR, RTSR, FTSR, SWIER, PR;',
+    '} EXTI_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CR1, CR2, SMCR, DIER, SR, EGR, CCMR1, CCMR2;',
+    '    volatile uint32_t CCER, CNT, PSC, ARR, CCR1, CCR2, CCR3, CCR4;',
+    '    volatile uint32_t DCR, DMAR;',
+    '} TIM_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t SR, CR1, CR2, SMPR1, SMPR2;',
+    '    volatile uint32_t JOFR1, JOFR2, JOFR3, JOFR4, HTR, LTR;',
+    '    volatile uint32_t SQR1, SQR2, SQR3, JSQR;',
+    '    volatile uint32_t JDR1, JDR2, JDR3, JDR4, DR;',
+    '} ADC_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t SR, DR, BRR, CR1, CR2, CR3, GTPR;',
+    '} USART_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CR1, CR2, SR, DR, CRCPR, RXCRCR, TXCRCR, I2SCFGR, I2SPR;',
+    '} SPI_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CTRL, LOAD, VAL, CALIB;',
+    '} SysTick_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CPUID, ICSR, VTOR;',
+    '} SCB_TypeDef;',
+    '',
+    '/* 外设基址 */',
+    '#define RCC      ((RCC_TypeDef *)   0x40021000UL)',
+    '#define FLASH    ((FLASH_TypeDef *) 0x40022000UL)',
+    '#define GPIOA    ((GPIO_TypeDef *)  0x40010800UL)',
+    '#define GPIOB    ((GPIO_TypeDef *)  0x40010C00UL)',
+    '#define GPIOC    ((GPIO_TypeDef *)  0x40011000UL)',
+    '#define AFIO     ((AFIO_TypeDef *)  0x40010000UL)',
+    '#define EXTI     ((EXTI_TypeDef *)  0x40010400UL)',
+    '#define TIM2     ((TIM_TypeDef *)   0x40000000UL)',
+    '#define ADC1     ((ADC_TypeDef *)   0x40012400UL)',
+    '#define USART1   ((USART_TypeDef *) 0x40013800UL)',
+    '#define SPI1     ((SPI_TypeDef *)   0x40013000UL)',
+    '#define SYSTICK  ((SysTick_TypeDef *) 0xE000E010UL)',
+    '#define SCB      ((SCB_TypeDef *)   0xE000ED00UL)',
+    '',
+    '/* 内核里的中断控制器，直接按字地址访问，不绕 CMSIS */',
+    '#define NVIC_ISER0 (*(volatile uint32_t *)0xE000E100UL)',
+    '#define NVIC_ISER1 (*(volatile uint32_t *)0xE000E104UL)',
+    '',
+    '/* RCC_CR */',
+    '#define RCC_CR_HSEON      0x00010000UL',
+    '#define RCC_CR_HSERDY     0x00020000UL',
+    '#define RCC_CR_PLLON      0x01000000UL',
+    '#define RCC_CR_PLLRDY     0x02000000UL',
+    '',
+    '/* RCC_CFGR */',
+    '#define RCC_CFGR_SW_PLL     0x00000002UL',
+    '#define RCC_CFGR_SWS        0x0000000CUL',
+    '#define RCC_CFGR_SWS_PLL    0x00000008UL',
+    '#define RCC_CFGR_PPRE1_DIV2 0x00000400UL   /* APB1 = HCLK / 2 = 36 MHz */',
+    '#define RCC_CFGR_PPRE2_DIV1 0x00000000UL   /* APB2 = HCLK = 72 MHz */',
+    '#define RCC_CFGR_ADCPRE_DIV6 0x00008000UL  /* ADCCLK = PCLK2 / 6 = 12 MHz */',
+    '#define RCC_CFGR_PLLSRC_HSE 0x00010000UL',
+    '#define RCC_CFGR_PLLMULL9   0x001C0000UL   /* 8 MHz × 9 = 72 MHz */',
+    '',
+    '/* RCC_APB2ENR / RCC_APB1ENR */',
+    '#define RCC_APB2ENR_AFIOEN   0x00000001UL',
+    '#define RCC_APB2ENR_IOPAEN   0x00000004UL',
+    '#define RCC_APB2ENR_IOPBEN   0x00000008UL',
+    '#define RCC_APB2ENR_IOPCEN   0x00000010UL',
+    '#define RCC_APB2ENR_ADC1EN   0x00000200UL',
+    '#define RCC_APB2ENR_SPI1EN   0x00001000UL',
+    '#define RCC_APB2ENR_USART1EN 0x00004000UL',
+    '#define RCC_APB1ENR_TIM2EN   0x00000001UL',
+    '',
+    '/* FLASH_ACR：72 MHz 要 2 个等待周期，并打开预取缓冲 */',
+    '#define FLASH_ACR_LATENCY_2  0x00000002UL',
+    '#define FLASH_ACR_PRFTBE     0x00000010UL',
+    '',
+    '/* GPIO：CRL 管 PA0~PA7，CRH 管 PA8~PA15；每个引脚 4 位 = CNF[1:0] + MODE[1:0]',
+    ' *   MODE=00 输入 / 01 输出 10 MHz / 10 输出 2 MHz / 11 输出 50 MHz',
+    ' *   CNF=00 推挽或模拟 / 01 开漏或浮空 / 10 复用推挽或上下拉 / 11 复用开漏或上下拉 */',
+    '#define GPIO_CRL_PA0_PULLUP     0x00000008UL',
+    '#define GPIO_CRL_PA4_ANALOG     0x00000000UL',
+    '',
+    '/* 常用的整字配置（注释里写清每个引脚），省得一条条拼位 */',
+    '#define GPIOA_CRL_KEY_PULLUP    0x44444448UL   /* PA0 上拉输入，其余浮空 */',
+    '#define GPIOA_CRL_PWM_AF        0x4444BBB8UL   /* PA0 上拉输入，PA1~PA3 复用推挽 50 MHz */',
+    '#define GPIOA_CRL_ADC_IN4       0x44404444UL   /* PA4 模拟输入，其余浮空 */',
+    '#define GPIOA_CRL_SPI1_AF       0xB4B44444UL   /* PA5(SCK)/PA7(MOSI) 复用推挽 50 MHz，PA6 浮空 */',
+    '#define GPIOA_CRH_USART1_AF     0x444444B4UL   /* PA9(TX) 复用推挽 50 MHz */',
+    '#define GPIOC_CRH_LED_PP        0x44244444UL   /* PC13 推挽输出 2 MHz */',
+    '',
+    '/* GPIO_BSRR */',
+    '#define GPIO_BSRR_BS13      0x00002000UL',
+    '#define GPIO_BSRR_BR13      0x20000000UL',
+    '',
+    '/* EXTI */',
+    '#define EXTI_IMR_IM0        0x00000001UL',
+    '#define EXTI_RTSR_TR0       0x00000001UL',
+    '#define EXTI_FTSR_TR0       0x00000001UL',
+    '#define EXTI_PR_PR0         0x00000001UL',
+    '',
+    '/* TIM：PSC/ARR 决定频率，CCMR 里的 OCxM=110 是 PWM1 模式 */',
+    '#define TIM_CR1_CEN         0x00000001UL',
+    '#define TIM_CR1_ARPE        0x00000080UL',
+    '#define TIM_DIER_UIE        0x00000001UL',
+    '#define TIM_CCMR1_OC2_PWM1  0x00006800UL',
+    '#define TIM_CCMR2_OC34_PWM1 0x00006868UL',
+    '#define TIM_CCER_CC234E     0x00001110UL',
+    '#define TIM_EGR_UG          0x00000001UL',
+    '',
+    '/* ADC */',
+    '#define ADC_CR2_ADON        0x00000001UL',
+    '#define ADC_CR2_CONT        0x00000002UL',
+    '#define ADC_CR2_CAL         0x00000004UL',
+    '#define ADC_CR2_RSTCAL      0x00000008UL',
+    '#define ADC_CR2_EXTSEL_SWSTART 0x000E0000UL',
+    '#define ADC_CR2_SWSTART     0x40000000UL',
+    '#define ADC_SMPR2_SMP4_55   0x00005000UL   /* 通道 4 采样 55.5 个周期 */',
+    '#define ADC_SR_EOC          0x00000002UL',
+    '',
+    '/* USART */',
+    '#define USART_CR1_UE        0x00002000UL',
+    '#define USART_CR1_TE        0x00000008UL',
+    '#define USART_SR_TXE        0x00000080UL',
+    '#define USART_SR_RXNE       0x00000020UL',
+    '',
+    '/* SPI */',
+    '#define SPI_CR1_CPHA        0x00000001UL',
+    '#define SPI_CR1_CPOL        0x00000002UL',
+    '#define SPI_CR1_MSTR        0x00000004UL',
+    '#define SPI_CR1_BR_DIV128   0x00000030UL   /* BR=110 → SCK = PCLK2 / 128 */',
+    '#define SPI_CR1_SPE         0x00000040UL',
+    '#define SPI_CR1_LSBFIRST    0x00000080UL',
+    '#define SPI_CR1_SSI         0x00000100UL',
+    '#define SPI_CR1_SSM         0x00000200UL',
+    '#define SPI_CR1_RXONLY      0x00000400UL',
+    '#define SPI_CR1_DFF         0x00000800UL',
+    '#define SPI_SR_RXNE         0x00000001UL',
+    '#define SPI_SR_TXE          0x00000002UL',
+    '#define SPI_SR_MODF         0x00000020UL',
+    '#define SPI_SR_OVR          0x00000040UL',
+    '#define SPI_SR_BSY          0x00000080UL',
+    '',
+    '/* SysTick */',
+    '#define SYSTICK_CTRL_ENABLE     0x00000001UL',
+    '#define SYSTICK_CTRL_TICKINT    0x00000002UL',
+    '#define SYSTICK_CTRL_CLKSOURCE  0x00000004UL',
+    '',
+    '/* 中断号（和启动文件里的向量表顺序对应） */',
+    '#define EXTI0_IRQn   6',
+    '#define TIM2_IRQn    28',
+    '#define SPI1_IRQn    35',
+    '',
+    '#endif /* STM32F103_REGS_H */'
+  ].join('\n');
+
+  /* -------------- 启动文件（ARM 汇编语法） -------------- */
+  var VECTORS_SYS = [
+    ['NMI_Handler', 'NMI'],
+    ['HardFault_Handler', 'HardFault'],
+    ['MemManage_Handler', 'MemManage'],
+    ['BusFault_Handler', 'BusFault'],
+    ['UsageFault_Handler', 'UsageFault'],
+    ['SVC_Handler', 'SVC'],
+    ['DebugMon_Handler', 'DebugMon'],
+    ['PendSV_Handler', 'PendSV'],
+    ['SysTick_Handler', 'SysTick']
+  ];
+  var VECTORS_IRQ = [
+    'WWDG_IRQHandler', 'PVD_IRQHandler', 'TAMPER_IRQHandler', 'RTC_IRQHandler',
+    'FLASH_IRQHandler', 'RCC_IRQHandler', 'EXTI0_IRQHandler', 'EXTI1_IRQHandler',
+    'EXTI2_IRQHandler', 'EXTI3_IRQHandler', 'EXTI4_IRQHandler',
+    'DMA1_Channel1_IRQHandler', 'DMA1_Channel2_IRQHandler', 'DMA1_Channel3_IRQHandler',
+    'DMA1_Channel4_IRQHandler', 'DMA1_Channel5_IRQHandler', 'DMA1_Channel6_IRQHandler',
+    'DMA1_Channel7_IRQHandler', 'ADC1_2_IRQHandler', 'USB_HP_CAN1_TX_IRQHandler',
+    'USB_LP_CAN1_RX0_IRQHandler', 'CAN1_RX1_IRQHandler', 'CAN1_SCE_IRQHandler',
+    'EXTI9_5_IRQHandler', 'TIM1_BRK_IRQHandler', 'TIM1_UP_IRQHandler',
+    'TIM1_TRG_COM_IRQHandler', 'TIM1_CC_IRQHandler', 'TIM2_IRQHandler',
+    'TIM3_IRQHandler', 'TIM4_IRQHandler', 'I2C1_EV_IRQHandler', 'I2C1_ER_IRQHandler',
+    'I2C2_EV_IRQHandler', 'I2C2_ER_IRQHandler', 'SPI1_IRQHandler', 'SPI2_IRQHandler',
+    'USART1_IRQHandler', 'USART2_IRQHandler', 'USART3_IRQHandler', 'EXTI15_10_IRQHandler',
+    'RTCAlarm_IRQHandler', 'USBWakeUp_IRQHandler'
+  ];
+
+  function startupFile() {
+    var lines = [
+      '; startup_stm32f103c8.s — STM32F103C8 启动文件（ARM 汇编语法）',
+      '; 1. 给出 59 项中断向量表（16 个系统异常 + 43 个外设中断）',
+      '; 2. 复位后先调 SystemInit，再进 C 库的 __main（由它搬 .data、清 .bss、跳 main）',
+      '; 3. 每个中断默认是死循环，本工程在 main.c 里重定义同名函数即可接管',
+      '',
+      'Stack_Size      EQU     0x00000400',
+      '',
+      '                AREA    STACK, NOINIT, READWRITE, ALIGN=3',
+      'Stack_Mem       SPACE   Stack_Size',
+      '__initial_sp',
+      '',
+      'Heap_Size       EQU     0x00000200',
+      '',
+      '                AREA    HEAP, NOINIT, READWRITE, ALIGN=3',
+      '__heap_base',
+      'Heap_Mem        SPACE   Heap_Size',
+      '__heap_limit',
+      '',
+      '                PRESERVE8',
+      '                THUMB',
+      '',
+      '                AREA    RESET, DATA, READONLY',
+      '                EXPORT  __Vectors',
+      '                EXPORT  __Vectors_End',
+      '                EXPORT  __Vectors_Size',
+      '',
+      '__Vectors       DCD     __initial_sp',
+      '                DCD     Reset_Handler'
+    ];
+    VECTORS_SYS.forEach(function (item) {
+      lines.push('                DCD     ' + item[0]);
+    });
+    lines.push('                DCD     0                         ; 11~15 号向量保留');
+    lines.push('                DCD     0');
+    lines.push('                DCD     0');
+    lines.push('                DCD     0');
+    lines.push('                DCD     0');
+    VECTORS_IRQ.forEach(function (name) {
+      lines.push('                DCD     ' + name);
+    });
+    lines.push('__Vectors_End', '',
+      '__Vectors_Size  EQU     __Vectors_End - __Vectors', '',
+      '                AREA    |.text|, CODE, READONLY', '',
+      'Reset_Handler   PROC',
+      '                EXPORT  Reset_Handler             [WEAK]',
+      '                IMPORT  SystemInit',
+      '                IMPORT  __main',
+      '                LDR     R0, =SystemInit',
+      '                BLX     R0',
+      '                LDR     R0, =__main',
+      '                BX      R0',
+      '                ENDP', '',
+      '; 没被接管的中断都停在这里，方便在调试器里看出是哪个向量进来了',
+      'Default_Handler PROC');
+    VECTORS_SYS.concat(VECTORS_IRQ.map(function (n) { return [n]; })).forEach(function (item) {
+      lines.push('                EXPORT  ' + item[0] + '                [WEAK]');
+    });
+    lines.push('                B       .',
+      '                ENDP',
+      '                ALIGN', '',
+      '                IF      :DEF:__MICROLIB',
+      '',
+      '                EXPORT  __initial_sp',
+      '                EXPORT  __heap_base',
+      '                EXPORT  __heap_limit',
+      '',
+      '                ELSE',
+      '',
+      '                IMPORT  __use_two_region_memory',
+      '                EXPORT  __user_initial_stackheap',
+      '',
+      '__user_initial_stackheap',
+      '                LDR     R0, =  Heap_Mem',
+      '                LDR     R1, =(Stack_Mem + Stack_Size)',
+      '                LDR     R2, = (Heap_Mem +  Heap_Size)',
+      '                LDR     R3, = Stack_Mem',
+      '                BX      LR',
+      '                ALIGN',
+      '',
+      '                ENDIF',
+      '',
+      '                END');
+    return lines.join('\n');
+  }
+
+  function systemFile() {
+    return [
+      '/* system_stm32f103.c — 复位后由启动文件调用，只做最少的系统级设置。 */',
+      '#include "stm32f103_regs.h"',
+      '',
+      'void SystemInit(void)',
+      '{',
+      '    /* 复位后先跑内部 8 MHz RC；示例在 main() 里自己切到外部晶振 + PLL 72 MHz。',
+      '       这里把向量表基址明确指回 Flash 起始处，免得调试器重映射后找不到中断入口。 */',
+      '    SCB->VTOR = 0x08000000UL;',
+      '}'
+    ].join('\n');
+  }
+
+  /* -------------- main.c 公共段 -------------- */
+  var COMMON_FUNCS = [
+    '/* 粗略延时的空循环：只用来等外设和做肉眼能看见的闪烁节奏，不保证周期数 */',
+    'static void delay_cycles(volatile uint32_t n)',
+    '{',
+    '    while (n--) { }',
+    '}',
+    '',
+    '/* 外部 8 MHz 晶振 → PLL ×9 → SYSCLK 72 MHz，APB1 36 MHz，APB2 72 MHz */',
+    'static void clock_72mhz(void)',
+    '{',
+    '    RCC->CR |= RCC_CR_HSEON;',
+    '    while (!(RCC->CR & RCC_CR_HSERDY)) { }',
+    '',
+    '    FLASH->ACR = FLASH_ACR_PRFTBE | FLASH_ACR_LATENCY_2;',
+    '',
+    '    RCC->CFGR = RCC_CFGR_PLLSRC_HSE',
+    '              | RCC_CFGR_PLLMULL9',
+    '              | RCC_CFGR_PPRE1_DIV2;',
+    '    RCC->CR |= RCC_CR_PLLON;',
+    '    while (!(RCC->CR & RCC_CR_PLLRDY)) { }',
+    '',
+    '    RCC->CFGR |= RCC_CFGR_SW_PLL;',
+    '    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) { }',
+    '}',
+    '',
+    '/* PC13 推挽输出（板上 LED，低电平点亮） */',
+    'static void led_init(void)',
+    '{',
+    '    RCC->APB2ENR |= RCC_APB2ENR_IOPCEN;',
+    '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+    '}'
+  ];
+
+  /* 每个示例：函数体 + 说明 + 用到的外设 */
+  function demoBlink() {
+    return {
+      id: 'blink',
+      title: 'PC13 点灯',
+      devices: 'RCC / GPIO',
+      body: [
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    led_init();',
+        '',
+        '    for (;;) {',
+        '        GPIOC->BSRR = GPIO_BSRR_BS13;    /* 置位 → PC13 高 → 灭 */',
+        '        delay_cycles(600000);',
+        '        GPIOC->BSRR = GPIO_BSRR_BR13;    /* 复位 → PC13 低 → 亮 */',
+        '        delay_cycles(600000);',
+        '    }',
+        '}'
+      ]
+    };
+  }
+
+  function demoHello() {
+    return {
+      id: 'uart',
+      title: 'USART1 串口 Hello',
+      devices: 'RCC / GPIO / USART1',
+      body: [
+        '/* 72 MHz / 115200 ≈ 625，写进 BRR 就是 0x271（整数分频够用） */',
+        'static void uart1_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;',
+        '    GPIOA->CRH = GPIOA_CRH_USART1_AF;',
+        '    USART1->BRR = 0x271;',
+        '    USART1->CR1 = USART_CR1_UE | USART_CR1_TE;',
+        '}',
+        '',
+        'static void uart1_putc(char c)',
+        '{',
+        '    while (!(USART1->SR & USART_SR_TXE)) { }',
+        '    USART1->DR = (uint32_t)c;',
+        '}',
+        '',
+        'static void uart1_puts(const char *s)',
+        '{',
+        '    while (*s) {',
+        '        uart1_putc(*s++);',
+        '    }',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    uart1_init();',
+        '',
+        '    uart1_puts("Hello STM32\\r\\n");',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoSystick() {
+    return {
+      id: 'systick',
+      title: 'SysTick 1 ms 计数',
+      devices: 'RCC / SysTick',
+      body: [
+        'static volatile uint32_t ms_ticks;',
+        '',
+        '/* 启动文件里的向量表已经留好 SysTick 这一项，函数名对上就接管 */',
+        'void SysTick_Handler(void)',
+        '{',
+        '    ms_ticks++;',
+        '}',
+        '',
+        'static void systick_1ms(void)',
+        '{',
+        '    SYSTICK->LOAD = 72000UL - 1;                 /* 72 MHz / 72000 = 1 ms */',
+        '    SYSTICK->VAL = 0;',
+        '    SYSTICK->CTRL = SYSTICK_CTRL_ENABLE',
+        '                  | SYSTICK_CTRL_TICKINT',
+        '                  | SYSTICK_CTRL_CLKSOURCE;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    systick_1ms();',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoPwm() {
+    return {
+      id: 'pwm',
+      title: 'TIM2 三路 PWM',
+      devices: 'RCC / GPIO / TIM2',
+      body: [
+        'static volatile uint32_t pwm_updates;',
+        '',
+        'void TIM2_IRQHandler(void)',
+        '{',
+        '    TIM2->SR = 0;                    /* 写 0 清 UIF 与 CCxIF */',
+        '    pwm_updates++;',
+        '}',
+        '',
+        '/* 1 kHz、PA1/PA2/PA3 分别 25% / 50% / 75%；PA0 留给按键，所以不占 CH1 */',
+        'static void pwm_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;',
+        '    RCC->APB1ENR |= RCC_APB1ENR_TIM2EN;',
+        '',
+        '    GPIOA->CRL = GPIOA_CRL_PWM_AF;',
+        '',
+        '    TIM2->PSC = 71;                  /* 72 MHz / 72 = 1 MHz 计数 */',
+        '    TIM2->ARR = 999;                 /* 1 MHz / 1000 = 1 kHz */',
+        '    TIM2->CCR2 = 250;',
+        '    TIM2->CCR3 = 500;',
+        '    TIM2->CCR4 = 750;',
+        '    TIM2->CCMR1 = TIM_CCMR1_OC2_PWM1;',
+        '    TIM2->CCMR2 = TIM_CCMR2_OC34_PWM1;',
+        '    TIM2->CCER = TIM_CCER_CC234E;',
+        '    TIM2->EGR = TIM_EGR_UG;          /* 把 PSC/ARR 立刻装进影子寄存器 */',
+        '    TIM2->DIER = TIM_DIER_UIE;',
+        '',
+        '    NVIC_ISER0 = 1UL << TIM2_IRQn;',
+        '    TIM2->CR1 = TIM_CR1_CEN | TIM_CR1_ARPE;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    pwm_init();',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoExti() {
+    return {
+      id: 'exti',
+      title: 'EXTI0 按键双边沿',
+      devices: 'RCC / GPIO / AFIO / EXTI',
+      body: [
+        'static volatile uint32_t key_edges;',
+        '',
+        'void EXTI0_IRQHandler(void)',
+        '{',
+        '    EXTI->PR = EXTI_PR_PR0;          /* 写 1 清挂起 */',
+        '    GPIOC->ODR ^= (1UL << 13);       /* 每次边沿翻转 PC13 */',
+        '    key_edges++;',
+        '}',
+        '',
+        '/* PA0 上拉输入接按键，按下是下降沿、松手是上升沿，两沿都进中断 */',
+        'static void exti_key_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_AFIOEN | RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPCEN;',
+        '    GPIOA->CRL = GPIOA_CRL_KEY_PULLUP;',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '',
+        '    AFIO->EXTICR[0] = 0;             /* EXTI0 的源选端口 A */',
+        '    EXTI->RTSR = EXTI_RTSR_TR0;',
+        '    EXTI->FTSR = EXTI_FTSR_TR0;',
+        '    EXTI->PR = EXTI_PR_PR0;          /* 配引脚时可能已经挂起，先清掉 */',
+        '    EXTI->IMR = EXTI_IMR_IM0;',
+        '',
+        '    NVIC_ISER0 = 1UL << EXTI0_IRQn;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    exti_key_init();',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoAdc() {
+    return {
+      id: 'adc',
+      title: 'ADC1 采样 PA4 电位器',
+      devices: 'RCC / GPIO / ADC1',
+      body: [
+        'static volatile uint32_t adc_last;',
+        'static volatile uint32_t adc_count;',
+        '',
+        '/* PA4 = ADC_IN4，55.5 周期采样、连续转换 + 软件触发，ADCCLK = 12 MHz */',
+        'static void adc_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPCEN | RCC_APB2ENR_ADC1EN;',
+        '    RCC->CFGR |= RCC_CFGR_ADCPRE_DIV6;',
+        '    GPIOA->CRL = GPIOA_CRL_ADC_IN4;',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '',
+        '    ADC1->CR2 = ADC_CR2_ADON;        /* 上电，等 tSTAB */',
+        '    delay_cycles(60);',
+        '    ADC1->CR2 = ADC_CR2_ADON | ADC_CR2_RSTCAL;',
+        '    ADC1->CR2 = ADC_CR2_ADON | ADC_CR2_CAL;',
+        '    while (ADC1->CR2 & ADC_CR2_CAL) { }   /* 校准位由硬件自清 */',
+        '',
+        '    ADC1->SMPR2 = ADC_SMPR2_SMP4_55;',
+        '    ADC1->SQR1 = 0;                  /* 规则序列 1 个通道 */',
+        '    ADC1->SQR3 = 4;                  /* SQ1 = 通道 4 */',
+        '    ADC1->CR2 = ADC_CR2_ADON | ADC_CR2_CONT',
+        '              | ADC_CR2_EXTSEL_SWSTART | ADC_CR2_SWSTART;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    adc_init();',
+        '',
+        '    for (;;) {',
+        '        if (ADC1->SR & ADC_SR_EOC) {',
+        '            (void)ADC1->SR;              /* 手册要求先读 SR 再读 DR */',
+        '            adc_last = ADC1->DR & 0x0FFF;',
+        '            adc_count++;',
+        '',
+        '            if (adc_last >= 2048) {',
+        '                GPIOC->BSRR = GPIO_BSRR_BR13;   /* 过半量程点亮 PC13 */',
+        '            } else {',
+        '                GPIOC->BSRR = GPIO_BSRR_BS13;',
+        '            }',
+        '        }',
+        '    }',
+        '}'
+      ]
+    };
+  }
+
+  function demoSpi() {
+    return {
+      id: 'spi',
+      title: 'SPI1 主机收发',
+      devices: 'RCC / GPIO / SPI1',
+      body: [
+        'static volatile uint32_t spi_rx_byte;',
+        'static volatile uint32_t spi_frames;',
+        '',
+        '/* 主机、软件管理 NSS、模式 0、8 位；SCK = 72 MHz / 128 = 562.5 kHz */',
+        'static void spi1_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPCEN | RCC_APB2ENR_SPI1EN;',
+        '    GPIOA->CRL = GPIOA_CRL_SPI1_AF;',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '    GPIOC->BSRR = GPIO_BSRR_BR13;    /* 灯常亮表示在跑 */',
+        '',
+        '    SPI1->CR1 = SPI_CR1_MSTR',
+        '              | SPI_CR1_SSM | SPI_CR1_SSI',
+        '              | SPI_CR1_BR_DIV128',
+        '              | SPI_CR1_SPE;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t tx = 0xA5;',
+        '',
+        '    clock_72mhz();',
+        '    spi1_init();',
+        '',
+        '    for (;;) {',
+        '        while (!(SPI1->SR & SPI_SR_TXE)) { }',
+        '        SPI1->DR = tx;                    /* 写 DR 就开一帧 */',
+        '        tx = (tx == 0xA5) ? 0x5A : 0xA5;',
+        '',
+        '        while (!(SPI1->SR & SPI_SR_RXNE)) { }',
+        '        spi_rx_byte = SPI1->DR;           /* 读 DR 清 RXNE */',
+        '        spi_frames++;',
+        '    }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi()];
+
+  function demoById(id) {
+    var key = String(id || '').toLowerCase();
+    for (var i = 0; i < DEMOS.length; i++) {
+      if (DEMOS[i].id === key) return DEMOS[i];
+    }
+    return DEMOS[0];
+  }
+
+  /* -------------- main.c 组装 -------------- */
+  function mainC(demo) {
+    return [
+      '/* main.c — STM32F103C8 寄存器级示例：' + demo.title,
+      ' * 由虚拟开发板导出；只用到已建模的 ' + demo.devices + '。',
+      ' * 时钟：外部晶振 8 MHz → PLL ×9 → 72 MHz（APB1 36 MHz、APB2 72 MHz）。',
+      ' * 编译时不需要任何厂商库：寄存器都在 stm32f103_regs.h 里。 */',
+      '#include "stm32f103_regs.h"',
+      '',
+      COMMON_FUNCS.join('\n'),
+      '',
+      demo.body.join('\n')
+    ].join('\n');
+  }
+
+  /* -------------- .uvprojx -------------- */
+  function xmlEscape(v) {
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function uvprojx(projectName) {
+    return [
+      '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>',
+      '<Project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="project_projx.xsd">',
+      '  <SchemaVersion>2.1</SchemaVersion>',
+      '  <Header>### uVision Project, (C) Keil Software</Header>',
+      '  <Targets>',
+      '    <Target>',
+      '      <TargetName>Target 1</TargetName>',
+      '      <ToolsetNumber>0x4</ToolsetNumber>',
+      '      <ToolsetName>ARM-ADS</ToolsetName>',
+      '      <uAC6>0</uAC6>',
+      '      <TargetOption>',
+      '        <TargetCommonOption>',
+      '          <Device>STM32F103C8</Device>',
+      '          <Vendor>STMicroelectronics</Vendor>',
+      '          <Cpu>IRAM(0x20000000,0x00005000) IROM(0x08000000,0x00010000) CPUTYPE("Cortex-M3") CLOCK(12000000) ELITTLE</Cpu>',
+      '          <FlashUtilSpec></FlashUtilSpec>',
+      '          <StartupFile></StartupFile>',
+      '          <FlashDriverDll>UL2CM3(-S0 -C0 -P0 -FD20000000 -FC1000 -FN1 -FF0STM32F10xx64 -FS08000000 -FL010000 -FP0($$Device:STM32F103C8$Flash\\STM32F10xx64.FLM))</FlashDriverDll>',
+      '          <DeviceId>0</DeviceId>',
+      '          <RegisterFile></RegisterFile>',
+      '          <MemoryEnv></MemoryEnv>',
+      '          <Cmp></Cmp>',
+      '          <Asm></Asm>',
+      '          <Linker></Linker>',
+      '          <OHString></OHString>',
+      '          <InfinionOptionDll></InfinionOptionDll>',
+      '          <SLE66CMisc></SLE66CMisc>',
+      '          <SLE66AMisc></SLE66AMisc>',
+      '          <SLE66LinkerMisc></SLE66LinkerMisc>',
+      '          <SFDFile></SFDFile>',
+      '          <bCustSvd>0</bCustSvd>',
+      '          <UseEnv>0</UseEnv>',
+      '          <BinPath></BinPath>',
+      '          <IncludePath></IncludePath>',
+      '          <LibPath></LibPath>',
+      '          <RegisterFilePath></RegisterFilePath>',
+      '          <DBRegisterFilePath></DBRegisterFilePath>',
+      '          <TargetStatus>',
+      '            <Error>0</Error>',
+      '            <ExitCodeStop>0</ExitCodeStop>',
+      '            <ButtonStop>0</ButtonStop>',
+      '            <NotGenerated>0</NotGenerated>',
+      '            <InvalidFlash>1</InvalidFlash>',
+      '          </TargetStatus>',
+      '          <OutputDirectory>.\\Objects\\</OutputDirectory>',
+      '          <OutputName>' + xmlEscape(projectName) + '</OutputName>',
+      '          <CreateExecutable>1</CreateExecutable>',
+      '          <CreateLib>0</CreateLib>',
+      '          <CreateHexFile>1</CreateHexFile>',
+      '          <DebugInformation>1</DebugInformation>',
+      '          <BrowseInformation>1</BrowseInformation>',
+      '          <ListingPath>.\\Listings\\</ListingPath>',
+      '          <HexFormatSelection>1</HexFormatSelection>',
+      '          <Merge32K>0</Merge32K>',
+      '          <CreateBatchFile>0</CreateBatchFile>',
+      '          <BeforeCompile>',
+      '            <RunUserProg1>0</RunUserProg1>',
+      '            <RunUserProg2>0</RunUserProg2>',
+      '            <UserProg1Name></UserProg1Name>',
+      '            <UserProg2Name></UserProg2Name>',
+      '            <UserProg1Dos16Mode>0</UserProg1Dos16Mode>',
+      '            <UserProg2Dos16Mode>0</UserProg2Dos16Mode>',
+      '            <nStopU1X>0</nStopU1X>',
+      '            <nStopU2X>0</nStopU2X>',
+      '          </BeforeCompile>',
+      '          <BeforeMake>',
+      '            <RunUserProg1>0</RunUserProg1>',
+      '            <RunUserProg2>0</RunUserProg2>',
+      '            <UserProg1Name></UserProg1Name>',
+      '            <UserProg2Name></UserProg2Name>',
+      '            <UserProg1Dos16Mode>0</UserProg1Dos16Mode>',
+      '            <UserProg2Dos16Mode>0</UserProg2Dos16Mode>',
+      '            <nStopB1X>0</nStopB1X>',
+      '            <nStopB2X>0</nStopB2X>',
+      '          </BeforeMake>',
+      '          <AfterMake>',
+      '            <RunUserProg1>0</RunUserProg1>',
+      '            <RunUserProg2>0</RunUserProg2>',
+      '            <UserProg1Name></UserProg1Name>',
+      '            <UserProg2Name></UserProg2Name>',
+      '            <UserProg1Dos16Mode>0</UserProg1Dos16Mode>',
+      '            <UserProg2Dos16Mode>0</UserProg2Dos16Mode>',
+      '            <nStopA1X>0</nStopA1X>',
+      '            <nStopA2X>0</nStopA2X>',
+      '          </AfterMake>',
+      '          <SelectedOption>0</SelectedOption>',
+      '          <CpuCode>0</CpuCode>',
+      '          <DebugOpt>1</DebugOpt>',
+      '        </TargetCommonOption>',
+      '        <CommonProperty>',
+      '          <UseCPPCompiler>2</UseCPPCompiler>',
+      '          <RVCTCodeConst>0</RVCTCodeConst>',
+      '          <RVCTZI>0</RVCTZI>',
+      '          <RVCTOtherData>0</RVCTOtherData>',
+      '          <ModuleSelection>0</ModuleSelection>',
+      '          <IncludeInBuild>1</IncludeInBuild>',
+      '          <AlwaysBuild>0</AlwaysBuild>',
+      '          <GenerateAssemblyFile>0</GenerateAssemblyFile>',
+      '          <AssembleAssemblyFile>0</AssembleAssemblyFile>',
+      '          <PublicsOnly>0</PublicsOnly>',
+      '          <StopOnExitCode>3</StopOnExitCode>',
+      '          <CustomArgument></CustomArgument>',
+      '          <IncludeLibraryModules></IncludeLibraryModules>',
+      '          <ComprImg>1</ComprImg>',
+      '        </CommonProperty>',
+      '        <DllOption>',
+      '          <SimDllName>SARMCM3.DLL</SimDllName>',
+      '          <SimDllArguments> -REMAP</SimDllArguments>',
+      '          <SimDlgDll>DCM.DLL</SimDlgDll>',
+      '          <SimDlgDllArguments>-pCM3</SimDlgDllArguments>',
+      '          <TargetDllName>SARMCM3.DLL</TargetDllName>',
+      '          <TargetDllArguments></TargetDllArguments>',
+      '          <TargetDlgDll>TCM.DLL</TargetDlgDll>',
+      '          <TargetDlgDllArguments>-pCM3</TargetDlgDllArguments>',
+      '        </DllOption>',
+      '        <TargetArmAds>',
+      '          <ArmAdsMisc>',
+      '            <GenerateLstByList>0</GenerateLstByList>',
+      '            <ScatterFile></ScatterFile>',
+      '            <IncludeLibs></IncludeLibs>',
+      '            <IncludeLibsPath></IncludeLibsPath>',
+      '            <Misc></Misc>',
+      '            <LinkerInputFile></LinkerInputFile>',
+      '            <DisabledWarnings></DisabledWarnings>',
+      '          </ArmAdsMisc>',
+      '          <Cads>',
+      '            <interw>1</interw>',
+      '            <Optim>1</Optim>',
+      '            <oTime>0</oTime>',
+      '            <SplitLS>0</SplitLS>',
+      '            <OneElfS>1</OneElfS>',
+      '            <Strict>0</Strict>',
+      '            <EnumInt>0</EnumInt>',
+      '            <PlainCh>0</PlainCh>',
+      '            <Ropi>0</Ropi>',
+      '            <Rwpi>0</Rwpi>',
+      '            <wLevel>2</wLevel>',
+      '            <uThumb>0</uThumb>',
+      '            <uSurpInc>0</uSurpInc>',
+      '            <uC99>0</uC99>',
+      '            <uGnu>0</uGnu>',
+      '            <useXO>0</useXO>',
+      '            <VariousControls>',
+      '              <MiscControls></MiscControls>',
+      '              <Define></Define>',
+      '              <Undefine></Undefine>',
+      '              <IncludePath>.\\</IncludePath>',
+      '            </VariousControls>',
+      '          </Cads>',
+      '          <Aads>',
+      '            <interw>1</interw>',
+      '            <Ropi>0</Ropi>',
+      '            <Rwpi>0</Rwpi>',
+      '            <thumb>0</thumb>',
+      '            <SplitLS>0</SplitLS>',
+      '            <SwStkChk>0</SwStkChk>',
+      '            <NoWarn>0</NoWarn>',
+      '            <uSurpInc>0</uSurpInc>',
+      '            <useXO>0</useXO>',
+      '            <VariousControls>',
+      '              <MiscControls></MiscControls>',
+      '              <Define></Define>',
+      '              <Undefine></Undefine>',
+      '              <IncludePath>.\\</IncludePath>',
+      '            </VariousControls>',
+      '          </Aads>',
+      '          <LDads>',
+      '            <umfTarg>0</umfTarg>',
+      '            <Ropi>0</Ropi>',
+      '            <Rwpi>0</Rwpi>',
+      '            <noStLib>0</noStLib>',
+      '            <RepFail>1</RepFail>',
+      '            <useFile>0</useFile>',
+      '            <TextAddressRange>0x08000000</TextAddressRange>',
+      '            <DataAddressRange>0x20000000</DataAddressRange>',
+      '            <pXoBase></pXoBase>',
+      '            <ScatterFile></ScatterFile>',
+      '            <IncludeLibs></IncludeLibs>',
+      '            <IncludeLibsPath></IncludeLibsPath>',
+      '            <Misc></Misc>',
+      '            <LinkerInputFile></LinkerInputFile>',
+      '            <DisabledWarnings></DisabledWarnings>',
+      '          </LDads>',
+      '        </TargetArmAds>',
+      '      </TargetOption>',
+      '      <Groups>',
+      '        <Group>',
+      '          <GroupName>Startup</GroupName>',
+      '          <Files>',
+      '            <File>',
+      '              <FileName>startup_stm32f103c8.s</FileName>',
+      '              <FileType>2</FileType>',
+      '              <FilePath>startup_stm32f103c8.s</FilePath>',
+      '            </File>',
+      '          </Files>',
+      '        </Group>',
+      '        <Group>',
+      '          <GroupName>User</GroupName>',
+      '          <Files>',
+      '            <File>',
+      '              <FileName>main.c</FileName>',
+      '              <FileType>1</FileType>',
+      '              <FilePath>main.c</FilePath>',
+      '            </File>',
+      '            <File>',
+      '              <FileName>system_stm32f103.c</FileName>',
+      '              <FileType>1</FileType>',
+      '              <FilePath>system_stm32f103.c</FilePath>',
+      '            </File>',
+      '            <File>',
+      '              <FileName>stm32f103_regs.h</FileName>',
+      '              <FileType>5</FileType>',
+      '              <FilePath>stm32f103_regs.h</FilePath>',
+      '            </File>',
+      '          </Files>',
+      '        </Group>',
+      '      </Groups>',
+      '    </Target>',
+      '  </Targets>',
+      '</Project>'
+    ].join('\n');
+  }
+
+  /* -------------- 说明 -------------- */
+  function readme(projectName, demo) {
+    return [
+      '# ' + projectName + ' · ' + demo.title,
+      '',
+      '由虚拟开发板导出的 ARM 工程骨架：寄存器级 C 代码 + 手写启动文件 + 工程文件，',
+      '不含任何厂商库，工程里只有下面几个文件。',
+      '',
+      '| 文件 | 作用 |',
+      '| --- | --- |',
+      '| `' + projectName + '.uvprojx` | uVision5 工程格式，器件已选 STM32F103C8（64 KB Flash / 20 KB SRAM）|',
+      '| `main.c` | 本示例的完整程序，时钟、外设初化和主循环都在这 |',
+      '| `system_stm32f103.c` | `SystemInit()`，复位后由启动文件调用 |',
+      '| `stm32f103_regs.h` | 寄存器结构、基址与位定义（手写，覆盖已建模外设）|',
+      '| `startup_stm32f103c8.s` | 59 项中断向量表；默认中断是死循环，`main.c` 里同名函数即接管 |',
+      '',
+      '## 打开与编译',
+      '',
+      '1. 用能打开 uVision5 工程（`.uvprojx`）的 ARM 集成环境打开 `' + projectName + '.uvprojx`；',
+      '   工程按器件名 STM32F103C8 关联支持包，第一次打开若提示缺器件，装对应 Cortex-M3 器件包即可。',
+      '2. 直接 Build：源码只有 3 个 C/汇编文件，默认配置就能编过，产物在 `Objects\\` 下，同时生成 `.hex`。',
+      '3. 下载到板子：`BOOT0` 拉低、接好下载器，选对应算法烧写。本工具不做烧写，也不假装能烧。',
+      '',
+      '## 和虚拟开发板的关系',
+      '',
+      '- 代码里的时钟、分频、寄存器取值和面板上看到的一致：HSE 8 MHz → PLL ×9 → 72 MHz，APB1 36 MHz。',
+      '- 只覆盖已建模外设：RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1；',
+      '  其它外设请自己按手册加，头文件里没写的寄存器要补定义。',
+      '- 面板上的虚拟从机把 MOSI 回环到 MISO，真板子上 SPI1 读回什么取决于你接的器件。',
+      '- 中断优先级、DMA、低功耗这些没建模，需要的话在真实工程里补。',
+      '',
+      '## 本示例要点',
+      '',
+      '外设：' + demo.devices + '。',
+      '主循环和面板上的行为一一对应；寄存器注释里写了每个值为什么这么取。',
+      ''
+    ].join('\n');
+  }
+
+  function build(demoId) {
+    var demo = demoById(demoId);
+    var projectName = BASE_NAME + '-' + demo.id;
+    return {
+      demo: demo.id,
+      demoName: demo.title,
+      base: projectName,
+      files: [
+        { name: projectName + '.uvprojx', content: uvprojx(projectName) },
+        { name: 'main.c', content: mainC(demo) },
+        { name: 'system_stm32f103.c', content: systemFile() },
+        { name: 'stm32f103_regs.h', content: REGS_HEADER },
+        { name: 'startup_stm32f103c8.s', content: startupFile() },
+        { name: 'readme.md', content: readme(projectName, demo) },
+        { name: 'Objects/.keep', content: '' },
+        { name: 'Listings/.keep', content: '' }
+      ],
+      sources: ['main.c', 'system_stm32f103.c', 'stm32f103_regs.h', 'startup_stm32f103c8.s'],
+      stackTop: STACK_TOP
+    };
+  }
+
+  return {
+    build: build,
+    demoIds: DEMOS.map(function (d) { return d.id; }),
+    regsHeader: REGS_HEADER,
+    startup: startupFile,
+    uvprojx: uvprojx
+  };
+}));
+
 </script>
 <script>
 /* ==========================================================================
@@ -32461,6 +33436,39 @@ void main(void)
     if ($('chip-btn')) { try { $('chip-btn').focus(); } catch (e) {} }
   }
 
+  /* 把当前示例导出成 MDK-ARM 工程包：.uvprojx + main.c + 寄存器头 + 启动文件 + 说明。
+     只含已建模外设，寄存器取值和面板上看到的一致；不含厂商库，也不含烧写工具。 */
+  function armExportProject() {
+    var st = armPreview;
+    var builder = window.STM32ProjectExport;
+    if (!builder || typeof builder.build !== 'function') {
+      log('导出模块没有加载，请重新构建页面后再试。', 'err');
+      return;
+    }
+    if (!st) return;
+    var btn = armEl('arm-export');
+    try {
+      var built = builder.build(st.demo);
+      var blob = zipBlob(built.files);
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = built.base + '.zip';
+      if (document.body) document.body.appendChild(a);
+      a.click();
+      if (document.body && a.parentNode) document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 5000);
+      log('已导出 MDK-ARM 工程：' + built.base + '.zip（' + built.files.length
+        + ' 个文件，示例「' + built.demoName + '」）。', 'ok');
+      if (btn) {
+        btn.textContent = '已导出 ' + built.files.length + ' 个文件';
+        setTimeout(function () { btn.textContent = '导出工程'; }, 2400);
+      }
+    } catch (e) {
+      log('导出 MDK-ARM 工程失败：' + (e && e.message ? e.message : e), 'err');
+    }
+  }
+
   function armPreviewCreate() {
     var st = {
       vm: new window.STM32F103.STM32F103(),
@@ -32481,6 +33489,7 @@ void main(void)
     armEl('arm-reset').onclick = function () {
       armLoadDemo(st.demo, true);
     };
+    armEl('arm-export').onclick = armExportProject;
     armEl('arm-close').onclick = armPreviewClose;
 
     var tabs = document.querySelectorAll('[data-arm-demo]');

@@ -960,8 +960,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </section>
     </div>
     <div class="arm-foot">
-      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。</span>
+      <span class="arm-note">独立预览，不改当前工程；仅 RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1。可把当前示例导出成 MDK-ARM 工程。</span>
       <div class="arm-acts">
+        <button id="arm-export" class="ghost" type="button" aria-label="把当前示例导出为 MDK-ARM 工程包">导出工程</button>
         <button id="arm-run" class="play sm" type="button">运行</button>
         <button id="arm-reset" class="ghost" type="button">复位</button>
         <button id="arm-close" class="ghost" type="button">关闭</button>
@@ -1053,6 +1054,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 /*__ARM__*/
 /*__STM32__*/
 /*__STM32DEMO__*/
+/*__STM32EXPORT__*/
 </script>
 <script>
 /*__HW__*/

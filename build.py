@@ -10,6 +10,7 @@ tpl = (src / 'index.template.html').read_text(encoding='utf-8').replace('__BUILD
 for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('ARM', 'arm.js'), ('STM32', 'stm32f103.js'),
                 ('STM32DEMO', 'stm32-demo.js'),
+                ('STM32EXPORT', 'stm32-export.js'),
                 ('DIAG', 'diagnostics.js'), ('ENCODING', 'encoding.js'),
                 ('LESSONS', 'lessons.js'), ('DESKTOP_MENU', 'desktop-menu.js'),
                 ('TOOLCHAIN', 'toolchain-export.js'), ('APP', 'app.js')]:
