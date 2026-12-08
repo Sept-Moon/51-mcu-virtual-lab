@@ -166,11 +166,21 @@ function download(url, file) {
 
 function extract(zip, dir) {
   fs.mkdirSync(dir, { recursive: true });
-  const r = process.platform === 'win32'
-    ? spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-      "Expand-Archive -LiteralPath '" + zip + "' -DestinationPath '" + dir + "' -Force"], { stdio: 'inherit' })
-    : spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' });
-  if (r.status !== 0) throw new Error('解压失败');
+  if (process.platform !== 'win32') {
+    const r = spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' });
+    if (r.status !== 0) throw new Error('解压失败（unzip）');
+    return;
+  }
+  // 1) Windows 10 1803 起自带 bsdtar，直接解 zip 最省事。
+  const tar = spawnSync('tar', ['-xf', zip, '-C', dir], { stdio: 'inherit' });
+  if (tar.status === 0) return;
+  // 2) 兜底走 .NET 的 ZipFile。不走 Expand-Archive：pwsh 7 的 Archive 模块会报
+  //    “Cannot find an overload for ExtractToDirectory and the argument count: 3”。
+  const ps = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
+    "[System.IO.Compression.ZipFile]::ExtractToDirectory('" + zip.replace(/'/g, "''") + "', '" +
+    dir.replace(/'/g, "''") + "')"], { stdio: 'inherit' });
+  if (ps.status !== 0) throw new Error('解压失败（tar 与 .NET ZipFile 都没解开）');
 }
 
 function findRootDeep(dir, depth) {
