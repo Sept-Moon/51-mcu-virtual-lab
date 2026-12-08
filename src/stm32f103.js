@@ -83,8 +83,13 @@
     this.ledPort = o.ledPort || 'C';
     this.ledPin = o.ledPin === undefined ? 13 : o.ledPin;
     this.ledActiveLow = o.ledActiveLow !== false;
-    this.keyPort = o.keyPort || 'A';
-    this.keyPin = o.keyPin === undefined ? 0 : o.keyPin;
+    /* 板级按键：一组 4×4 矩阵（行/列各 4 脚）加若干独立按键，一律「按下接地」。
+       行列表由板卡层给出，内核只按表算电平，不写死某一块板。 */
+    this.keyRows = o.keyRows || [['B', 0], ['B', 1], ['B', 2], ['B', 3]];
+    this.keyCols = o.keyCols || [['B', 4], ['B', 5], ['B', 6], ['B', 7]];
+    this.padKeys = o.padKeys || [['A', 0], ['B', 8], ['B', 9], ['B', 10]];
+    this.keyPort = o.keyPort || this.padKeys[0][0];
+    this.keyPin = o.keyPin === undefined ? this.padKeys[0][1] : o.keyPin;
 
     var self = this;
     this.cpu = new ARM.ThumbCore({
@@ -97,10 +102,18 @@
     this.board = {
       led: false,
       key: false,
+      /* 独立按键：'A0' → true 表示按下；矩阵键：matrix[行][列] */
+      keys: {},
+      matrix: [],
       tx: [],
       faults: [],
       pwm: []
     };
+    for (var mr = 0; mr < this.keyRows.length; mr++) {
+      var mline = [];
+      for (var mc = 0; mc < this.keyCols.length; mc++) mline.push(false);
+      this.board.matrix.push(mline);
+    }
 
     this.reset();
   }
@@ -391,19 +404,55 @@
     };
   };
 
-  /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
-  STM32F103.prototype.pinLevel = function (port, pin) {
+  /* 引脚「本来」的电平：输出脚看 ODR / 复用，输入脚只看上下拉。
+     按键短接是在这之上再算的，见 pinLevel。 */
+  STM32F103.prototype.driveLevel = function (port, pin) {
     var g = this.gpio[port];
     if (!g || !this.gpioClockOn(port)) return 0;
     var m = this.pinMode(port, pin);
     if (m.mode === 0) {
-      if (port === this.keyPort && pin === this.keyPin) return this.board.key ? 0 : 1;
       if (m.cnf === 2) return 1;                 /* 上拉 */
-      if (m.cnf === 1) return 0;                 /* 下拉 */
-      return 0;
+      return 0;                                  /* 下拉 / 浮空 */
     }
     if (this.afMask[port] & (1 << pin)) return (this.afLevel[port] & (1 << pin)) ? 1 : 0;
     return (g.odr & (1 << pin)) ? 1 : 0;
+  };
+
+  /* 矩阵键：按下的键把行脚与列脚短接，哪一侧被拉低另一侧就读 0（真板就这样扫描） */
+  STM32F103.prototype.keypadIndex = function (port, pin) {
+    var i;
+    for (i = 0; i < this.keyRows.length; i++) {
+      if (this.keyRows[i][0] === port && this.keyRows[i][1] === pin) return ['row', i];
+    }
+    for (i = 0; i < this.keyCols.length; i++) {
+      if (this.keyCols[i][0] === port && this.keyCols[i][1] === pin) return ['col', i];
+    }
+    return null;
+  };
+
+  /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
+  STM32F103.prototype.pinLevel = function (port, pin) {
+    if (!this.gpio[port] || !this.gpioClockOn(port)) return 0;
+    /* 独立按键按下就是把这一脚接地 */
+    if (this.board.keys[port + pin]) return 0;
+    var level = this.driveLevel(port, pin);
+    var at = this.keypadIndex(port, pin);
+    if (!at) return level;
+    var i, mate;
+    if (at[0] === 'row') {
+      for (i = 0; i < this.keyCols.length; i++) {
+        if (!this.board.matrix[at[1]][i]) continue;
+        mate = this.keyCols[i];
+        if (this.gpioClockOn(mate[0]) && this.driveLevel(mate[0], mate[1]) === 0) return 0;
+      }
+    } else {
+      for (i = 0; i < this.keyRows.length; i++) {
+        if (!this.board.matrix[i][at[1]]) continue;
+        mate = this.keyRows[i];
+        if (this.gpioClockOn(mate[0]) && this.driveLevel(mate[0], mate[1]) === 0) return 0;
+      }
+    }
+    return level;
   };
 
   STM32F103.prototype.readGpio = function (port, off) {
@@ -1689,7 +1738,37 @@
 
   STM32F103.prototype.setKey = function (pressed) {
     this.board.key = !!pressed;
+    this.setPadKey(this.keyPort, this.keyPin, pressed);
+  };
+
+  /* 单个独立按键：port/pin 就是它接的那只脚 */
+  STM32F103.prototype.setPadKey = function (port, pin, pressed) {
+    var k = String(port) + String(pin);
+    if (pressed) this.board.keys[k] = true;
+    else delete this.board.keys[k];
     this.extiSample();
+  };
+
+  /* 矩阵键：行列下标从 0 起，键码 = 行 * 4 + 列 + 1（和 8051 板一致） */
+  STM32F103.prototype.setMatrix = function (row, col, pressed) {
+    if (!this.board.matrix[row] || this.board.matrix[row][col] === undefined) return false;
+    this.board.matrix[row][col] = !!pressed;
+    this.extiSample();
+    return true;
+  };
+
+  STM32F103.prototype.padKeyDown = function (port, pin) {
+    return !!this.board.keys[port + pin];
+  };
+
+  STM32F103.prototype.matrixDown = function () {
+    var list = [], i, j;
+    for (i = 0; i < this.board.matrix.length; i++) {
+      for (j = 0; j < this.board.matrix[i].length; j++) {
+        if (this.board.matrix[i][j]) list.push({ row: i, col: j, code: i * 4 + j + 1 });
+      }
+    }
+    return list;
   };
 
   return {

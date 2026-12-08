@@ -211,7 +211,7 @@
 
   /* ---------------- 四角取景框：跟着鼠标下的元件走 ---------------- */
   var reticleEl = $('reticle'), reticleLabelEl = $('reticle-label');
-  var lastHot = null;
+  var lastHot = null, lastHost = null;
   function svgNodeOf(host) {
     if (!host) return null;
     if (host.querySelector) {
@@ -223,19 +223,24 @@
     }
     return null;
   }
-  function showReticle(rg) {
+  function showReticle(rg, hostEl) {
     lastHot = rg;
-    var stage = $('board-wrap'), host = $('board');
+    lastHost = hostEl || null;
+    var stage = $('board-wrap'), host = hostEl || $('board');
     if (!reticleEl || !stage || !host) return;
     if (!stage.getBoundingClientRect || !host.getBoundingClientRect) return;
-    var svg = svgNodeOf(host);
+    var svg = (host.tagName && String(host.tagName).toLowerCase() === 'svg')
+      ? host : svgNodeOf(host);
     if (!svg || !svg.getBoundingClientRect) return;
     var s = svg.getBoundingClientRect(), w = stage.getBoundingClientRect();
     if (!s.width || !s.height) return;
     /* SVG 默认按 xMidYMid meet 等比缩放：板子（656×722）放进一个宽扁的舞台时，
        上下左右会留黑边。取景框必须按「实际内容区」算，不能直接拿元素宽度当比例，
        否则框会比元件大一圈、还整体偏左上。 */
-    var VB_W = 656, VB_H = 722, PAD = 9;
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    var VB_W = vb && vb.width ? vb.width : 656;
+    var VB_H = vb && vb.height ? vb.height : 722;
+    var PAD = 9;
     var k = Math.min(s.width / VB_W, s.height / VB_H);
     var ox = (s.width - VB_W * k) / 2, oy = (s.height - VB_H * k) / 2;
     var left = (s.left - w.left) + ox + rg[0] * k - PAD;
@@ -245,7 +250,16 @@
     reticleEl.style.width = (rg[2] * k + PAD * 2) + 'px';
     reticleEl.style.height = (rg[3] * k + PAD * 2) + 'px';
     if (reticleEl.classList) reticleEl.classList.toggle('below', top < 32);
-    if (reticleLabelEl) reticleLabelEl.textContent = String(rg[4] || '').split('：')[0];
+    if (reticleLabelEl) {
+      reticleLabelEl.textContent = String(rg[4] || '').split('：')[0];
+      /* 标签默认从框左往右排；量一下真实宽度，快到板右边就翻到左侧 */
+      var lw = reticleLabelEl.getBoundingClientRect().width || 0;
+      if (reticleEl.classList) {
+        reticleEl.classList.toggle('flip', left + 10 + lw > w.width);
+        /* 框宽度不到 70px 就是单只按键这类小目标，标签垫暗底 */
+        reticleEl.classList.toggle('tight', rg[2] * k < 70);
+      }
+    }
     if (reticleEl.classList) reticleEl.classList.add('ready');
   }
   function hideReticle() {
@@ -264,7 +278,7 @@
       timer = setTimeout(function () { timer = 0; hideReticle(); setTip(''); }, 5000);
     });
   })();
-  window.addEventListener('resize', function () { if (lastHot) showReticle(lastHot); });
+  window.addEventListener('resize', function () { if (lastHot) showReticle(lastHot, lastHost); });
 
   function buildBoard() {
     var host = $('board');
@@ -599,6 +613,53 @@
       hit.addEventListener('mouseenter', function () { showReticle(rg); setTip(rg[4]); });
       hit.addEventListener('mouseleave', function () { hideReticle(); setTip(''); });
     });
+  }
+
+  /* ---------------- STM32 板：悬停热区（与 8051 板共用同一个四角取景框） ---------------- */
+  var ARM_HOT = [
+    [33, 19, 374, 106, '8 位数码管：位选由 74HC138 译码、段码经 74HC595 移位输出，8 位轮流点亮靠视觉暂留看成一整排。'],
+    [44, 162, 152, 46, '位选译码与段码驱动：74HC138 把 3 根地址线译成 8 路位选，74HC595 把串行段码转成并行。'],
+    [448, 26, 56, 134, 'SWD 调试口：3V3 / DIO / CLK / GND 四针，接调试器下载与单步；丝印已按顺序标好。'],
+    [544, 19, 182, 182, '8×8 点阵屏：64 个发光点，行选与列驱动分开扫描，逐行点亮再靠视觉暂留合成图案。'],
+    [324, 296, 108, 110, '主控 STM32F103C8T6：48 脚 LQFP，Cortex-M3 内核，最高 72 MHz；板上外设都挂在它的 GPIO 上。'],
+    [433, 326, 34, 56, '8 MHz 晶振：经 PLL ×9 倍频到 72 MHz，是系统主时钟。'],
+    [314, 426, 42, 22, '32.768 kHz 晶振：给 RTC 用的低频时钟，32768 次分频正好 1 秒。'],
+    [264, 242, 36, 158, 'BOOT0 / BOOT1 跳线：决定上电从 Flash、系统存储器还是 SRAM 启动，黄色跳线帽短接即为 1。'],
+    [228, 424, 54, 56, '复位键：按下把 NRST 拉低，内核复位后重新从向量表开始执行。'],
+    [307, 455, 158, 42, '8 个用户 LED：D1~D8 各占一根 GPIO，低电平点亮，板上已标位号。'],
+    [456, 470, 44, 48, 'ADC 电位器：中间抽头接 ADC 通道，拧动改变分压，读数落在 0~4095。'],
+    [548, 286, 60, 40, '24C02：I²C EEPROM，256 字节，掉电不丢数据。'],
+    [548, 364, 68, 34, '无线模块座：4 针 2.54 排座，可插串口 WiFi 模块，走 USART 收发。'],
+    [503, 460, 174, 190, '4×4 矩阵键盘：16 个键，4 行 4 列扫描，键面数字就是行列编号。'],
+    [290, 552, 190, 62, '4 个独立按键 K1~K4：各自接一根 GPIO，按下读低电平。'],
+    [141, 436, 68, 68, '无源蜂鸣器：要方波驱动才响，频率决定音高，直流拉住不会发声。'],
+    [141, 538, 68, 68, 'RTC 纽扣电池：接 VBAT，主电源断开后时钟继续走。'],
+    [346, 612, 62, 30, 'DS18B20 座：单总线温度传感器，一根 DQ 读写，可级联多颗。'],
+    [296, 638, 40, 30, '红外接收头：38 kHz 载波解调后输出到 GPIO，可解 NEC 遥控帧。'],
+    [98, 202, 206, 106, 'USB 转串口与供电：CH340 把 USB 转成 USART1，同时给整板供 5V。'],
+    [124, 366, 50, 36, '电源开关：断开后整板断电，只有 VBAT 供的 RTC 还在走。'],
+    [128, 610, 82, 40, '5V / GND 输出端子：把板上的电源引出去给外部模块用。']
+  ];
+  function bindArmHot() {
+    var host = $('board-arm');
+    if (!host || host.getAttribute('data-hot') === '1') return;
+    var svg = host.querySelector('svg.ba-art');
+    if (!svg) return;
+    ARM_HOT.forEach(function (rg) {
+      var hit = svgEl('rect', {
+        x: rg[0], y: rg[1], width: rg[2], height: rg[3], rx: 5,
+        fill: 'rgba(0,0,0,0)', stroke: 'none'
+      }, svg);
+      hit.setAttribute('pointer-events', 'all');
+      hit.addEventListener('mouseenter', function () { showReticle(rg, svg); setTip(rg[4]); });
+      hit.addEventListener('mouseleave', function () { hideReticle(); setTip(''); });
+    });
+    host.setAttribute('data-hot', '1');
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindArmHot);
+  } else {
+    bindArmHot();
   }
 
   /* ---------------- 按键 ---------------- */
@@ -11942,7 +12003,7 @@
     if (!window.ArmBoard) return false;
     var host = $('board-arm');
     if (!host) return false;
-    window.ArmBoard.build(host, {});
+    window.ArmBoard.build(host, { onKey: armBoardKey, onHot: armBoardHot });
     armBoard.built = true;
 
     var run = $('ba-run');
@@ -11971,27 +12032,27 @@
       };
     }
 
-    var key = $('ba-key');
-    if (key) {
-      var press = function (e) {
-        if (e && e.preventDefault) e.preventDefault();
-        if (armBoard.vm) armBoard.vm.setKey(true);
-        armBoardRender();
-      };
-      var release = function () {
-        if (armBoard.vm) armBoard.vm.setKey(false);
-        armBoardRender();
-      };
-      key.addEventListener('pointerdown', press);
-      key.addEventListener('pointerup', release);
-      key.addEventListener('pointerleave', release);
-      key.addEventListener('pointercancel', release);
-      key.addEventListener('keydown', function (e) {
-        if (e.key === ' ' || e.key === 'Enter') press(e);
-      });
-      key.addEventListener('keyup', release);
-    }
     return true;
+  }
+
+  /* 按键统一入口：matrix 键传 {kind:'matrix',row,col}，独立键传 {kind:'pad',port,pin} */
+  function armBoardKey(spec, down) {
+    if (!spec) return;
+    if (!armBoard.vm) armBoardEnter(armBoard.chipId);
+    var vm = armBoard.vm;
+    if (!vm) return;
+    if (spec.kind === 'matrix') vm.setMatrix(spec.row, spec.col, down);
+    else vm.setPadKey(spec.port, spec.pin, down);
+    armBoardRender();
+  }
+
+  /* 按键悬停：取景框框住这一只键面，说明条写它的行列与引脚 */
+  function armBoardHot(rg) {
+    if (!rg) { hideReticle(); setTip(''); return; }
+    var svg = $('board-arm') && $('board-arm').querySelector('svg.ba-art');
+    if (!svg) return;
+    showReticle(rg, svg);
+    setTip(rg[4]);
   }
 
   function armBoardShow(on) {
@@ -11999,10 +12060,7 @@
     var arm = $('board-arm');
     if (legacy) legacy.hidden = !!on;
     if (arm) arm.hidden = !on;
-    var tip = $('board-tip');
-    if (tip) tip.hidden = !!on;
-    var reticle = $('reticle');
-    if (reticle) reticle.hidden = !!on;
+    /* STM32 板也接了悬停热区，取景框与说明条两块板共用，不再按芯片隐藏 */
     var lbtn = document.querySelectorAll('[data-legacy-chip]');
     for (var i = 0; i < lbtn.length; i++) lbtn[i].hidden = !!on;
     var abtn = document.querySelectorAll('[data-arm-chip]');
@@ -12039,7 +12097,7 @@
     }
     if (!armBoard.vm) {
       if (!window.STM32F103) return;
-      armBoard.vm = new window.STM32F103.STM32F103();
+      armBoard.vm = new window.STM32F103.STM32F103(window.ArmBoard ? window.ArmBoard.WIRING : {});
     }
     armBoardShow(true);
     armBoardLoadDemo(armBoard.demo && armBoard.demo !== 'external' ? armBoard.demo : 'blink', true);

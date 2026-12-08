@@ -2278,6 +2278,15 @@ body.resizing-build { cursor: row-resize; user-select: none; }
   text-overflow: ellipsis;
 }
 .reticle.below .reticle-label { top: auto; bottom: -26px; }
+/* 贴右边的元件：标签翻到框的左侧右对齐，免得跑出板外被裁掉 */
+.reticle.flip .reticle-label { left: auto; right: 10px; text-align: right; }
+/* 小目标（单只按键这类）：框只有一格大，标签难免压在邻近元件上，垫一层暗底 */
+.reticle.tight .reticle-label {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(9, 20, 36, .78);
+  color: #f6f1e6;
+}
 
 /* 高度固定：悬停换文案时不会改变高度，板子就不会跟着缩放 */
 .board-tip {
@@ -4734,7 +4743,7 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   width: 100%;
   aspect-ratio: 760 / 680;
   border-radius: 10px;
-  background: #0a2445;
+  background: #0b2c55;
   box-shadow: 0 8px 20px rgba(0, 0, 0, .32);
 }
 .ba-art {
@@ -4745,7 +4754,8 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   height: 100%;
   border-radius: 10px;
 }
-.ba-pins { position: absolute; inset: 0; }
+.ba-pins { position: absolute; inset: 0; pointer-events: none; }
+.ba-pins .ba-pad-cell { pointer-events: auto; }
 .ba-pad-cell {
   position: absolute;
   width: 2.1%;
@@ -4830,21 +4840,27 @@ button.ba-pad-cell { cursor: pointer; }
   border-color: #bfe4ff;
   box-shadow: 0 0 8px 2px rgba(110, 190, 255, .9);
 }
-.ba-key {
+/* 20 个键面（16 矩阵 + 4 独立）的点击区：透明、压在 SVG 的白帽上 */
+.ba-keys { position: absolute; inset: 0; pointer-events: none; }
+.ba-kcell {
   position: absolute;
-  left: 41.58%;
-  top: 85.0%;
-  width: 3.4%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
+  margin: 0;
   padding: 0;
-  border: 4px solid #24292f;
-  border-radius: 50%;
-  background: #c9cfd5;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   cursor: pointer;
+  pointer-events: auto;
+  transition: background .08s, box-shadow .08s;
 }
-.ba-key:active { background: #aeb5bc; }
-.ba-key:focus-visible { outline: 1px solid #a5d8ff; outline-offset: 2px; }
+.ba-kcell.down {
+  background: rgba(8, 20, 38, .34);
+  box-shadow: inset 0 0 0 1.5px rgba(248, 243, 236, .55);
+}
+.ba-kcell:focus-visible {
+  outline: 1px solid #a5d8ff;
+  outline-offset: 1px;
+}
 .ba-caption { margin-top: 10px; }
 .ba-detail {
   margin: 0;
@@ -5746,11 +5762,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               </filter>
                             </defs>
 <!-- 板体：纯色阻焊 + 深色板边，无任何渐变 -->
-                            <rect x="2" y="2" width="756" height="676" rx="13" fill="#0a2445"/>
-                            <rect x="5" y="5" width="750" height="664" rx="11" fill="#1a4788"/>
-                            <rect x="5" y="669" width="750" height="6" fill="#0d2a4e"/>
-                            <rect x="5" y="675" width="750" height="3" fill="#071a33"/>
-                            <rect x="6" y="5" width="748" height="1.6" fill="#24579c"/>
+                            <rect x="2" y="2" width="756" height="676" rx="13" fill="#0b2c55"/>
+                            <rect x="5" y="5" width="750" height="664" rx="11" fill="#1f5398"/>
+                            <rect x="5" y="669" width="750" height="6" fill="#0e3059"/>
+                            <rect x="5" y="675" width="750" height="3" fill="#071d38"/>
+                            <rect x="6" y="5" width="748" height="1.6" fill="#2c64ad"/>
                             <rect x="9" y="9" width="742" height="656" rx="9" fill="none"
                                   stroke="#7ba8db" stroke-opacity=".3" stroke-width="1.2"/>
               
@@ -5761,7 +5777,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                             </g>
               
                             <!-- 走线 / 过孔 -->
-                            <g fill="none" stroke="#9fc4ea" stroke-opacity=".15" stroke-width="1.2">
+                            <g fill="none" stroke="#a8cbee" stroke-opacity=".17" stroke-width="1.2">
                               <path d="M60 124 L60 182 L120 182"/>
                               <path d="M230 212 L230 242 L292 242"/>
                               <path d="M470 212 L470 242 L432 242"/>
@@ -5772,12 +5788,37 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <path d="M575 340 L575 356"/>
                               <path d="M598 309 L620 309 L620 250"/>
                             </g>
+                            <g fill="none" stroke="#bcd9f5" stroke-opacity=".13" stroke-width="1">
+                              <path d="M326 320 L250 320 L160 230 L100 230"/>
+                              <path d="M326 329 L250 329 L179 258 L100 258"/>
+                              <path d="M326 338 L250 338 L198 286 L100 286"/>
+                              <path d="M326 347 L250 347 L217 314 L100 314"/>
+                              <path d="M326 356 L250 356 L236 342 L100 342"/>
+                              <path d="M326 365 L250 365 L245 370 L100 370"/>
+                              <path d="M326 374 L250 374 L226 398 L100 398"/>
+                              <path d="M326 383 L250 383 L207 426 L100 426"/>
+                              <path d="M344 402 L344 466"/>
+                              <path d="M366 402 L366 466"/>
+                              <path d="M388 402 L388 466"/>
+                              <path d="M410 402 L410 466"/>
+                              <path d="M60 236 L60 166"/>
+                              <path d="M96 236 L96 166"/>
+                              <path d="M132 236 L132 166"/>
+                              <path d="M168 236 L168 166"/>
+                              <path d="M508 320 L470 320 L470 300"/>
+                              <path d="M508 348 L478 348 L478 372"/>
+                            </g>
                             <g fill="#c9a45a" fill-opacity=".5">
                               <circle cx="60" cy="124" r="1.6"/><circle cx="120" cy="182" r="1.6"/>
                               <circle cx="230" cy="212" r="1.6"/><circle cx="470" cy="212" r="1.6"/>
                               <circle cx="520" cy="518" r="1.6"/><circle cx="300" cy="518" r="1.6"/>
                               <circle cx="660" cy="228" r="1.6"/><circle cx="120" cy="398" r="1.6"/>
                               <circle cx="660" cy="664" r="1.6"/><circle cx="620" cy="250" r="1.6"/>
+                              <circle cx="600" cy="302" r="1.6"/><circle cx="618" cy="318" r="1.6"/>
+                              <circle cx="386" cy="500" r="1.6"/><circle cx="486" cy="612" r="1.6"/>
+                              <circle cx="250" cy="320" r="1.6"/><circle cx="250" cy="356" r="1.6"/>
+                              <circle cx="462" cy="320" r="1.6"/><circle cx="462" cy="356" r="1.6"/>
+                              <circle cx="482" cy="320" r="1.6"/><circle cx="496" cy="356" r="1.6"/>
                             </g>
               
                             <!-- 8 位数码管（两块四位，段形与 C51 板同一套） -->
@@ -5977,9 +6018,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                             </g>
 
                             <!-- 排针底座：左 PA / 右 PB / 中 PC 与电源 -->
-                            <rect x="74" y="218" width="23" height="446" rx="2" fill="#20252c" stroke="#0d1014" stroke-width=".8" filter="url(#bsh)"/>
-                            <rect x="688" y="218" width="23" height="446" rx="2" fill="#20252c" stroke="#0d1014" stroke-width=".8" filter="url(#bsh)"/>
-                            <rect x="508" y="238" width="23" height="220" rx="2" fill="#20252c" stroke="#0d1014" stroke-width=".8" filter="url(#bsh)"/>
+                            <rect x="74" y="218" width="23" height="446" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8" filter="url(#bsh)"/>
+                            <rect x="688" y="218" width="23" height="446" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8" filter="url(#bsh)"/>
+                            <rect x="508" y="238" width="23" height="220" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8" filter="url(#bsh)"/>
               
                             <!-- Micro-USB -->
                             <g filter="url(#bsh)">
@@ -6066,13 +6107,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <text x="330" y="419" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U1</text>
                             </g>
               
-                            <!-- 8 MHz 晶振 -->
+                            <!-- 8 MHz 晶振：HC-49 金属壳 + 两条引脚 -->
                             <g filter="url(#bsh)">
-                              <rect x="436" y="320" width="28" height="70" rx="14" fill="#c9cfd5" stroke="#7d858d" stroke-width="1"/>
-                              <rect x="441" y="326" width="18" height="58" rx="9" fill="#dfe4e9"/>
-                              <text x="450" y="406" text-anchor="middle" font-size="4.6" fill="#e8f2ff"
-                                    fill-opacity=".75" font-family="monospace">8 MHz</text>
-                              <text x="436" y="316" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">Y1</text>
+                              <rect x="437" y="330" width="26" height="36" rx="13" fill="#b9c1c9" stroke="#6f777f" stroke-width="1"/>
+                              <rect x="439.5" y="332.5" width="21" height="31" rx="10.5" fill="#e3e8ed"/>
+                              <rect x="442" y="335" width="16" height="6" rx="3" fill="#f4f7fa"/>
+                              <line x1="444" y1="366" x2="444" y2="378" stroke="#8d959d" stroke-width="1.8"/>
+                              <line x1="456" y1="366" x2="456" y2="378" stroke="#8d959d" stroke-width="1.8"/>
+                              <circle cx="444" cy="378" r="1.8" fill="#9aa3ad"/>
+                              <circle cx="456" cy="378" r="1.8" fill="#9aa3ad"/>
+                              <text x="450" y="322" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
+                                    fill-opacity=".8" font-family="monospace">8 MHz</text>
+                              <text x="430" y="424" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">Y1</text>
                             </g>
               
                             <!-- 32.768 kHz 预留 -->
@@ -6083,15 +6129,38 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <text x="318" y="426" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">Y2</text>
                             </g>
               
-                            <!-- BOOT0 / BOOT1 -->
+                            <!-- BOOT0 / BOOT1：黑色排针座 + 金色针 + 黄色跳线帽 -->
                             <g>
-                              <rect x="268" y="244" width="28" height="76" rx="2" fill="#e6a91c" stroke="#a87a10" stroke-width=".8"/>
-                              <rect x="270" y="248" width="24" height="24" rx="1" fill="#1b1e22"/>
-                              <rect x="273" y="252" width="18" height="5" fill="#4a5057"/>
-                              <text x="264" y="240" text-anchor="end" font-size="4.6" fill="#e8f2ff"
+                              <rect x="268" y="246" width="28" height="82" rx="2" fill="#14171b" stroke="#2e343b" stroke-width=".8"/>
+                              <g fill="#d8b25f" stroke="#a8772a" stroke-width=".6">
+                                <circle cx="282" cy="264" r="6.8"/>
+                                <circle cx="282" cy="288" r="6.8"/>
+                                <circle cx="282" cy="312" r="6.8"/>
+                              </g>
+                              <g fill="#171b20">
+                                <circle cx="282" cy="264" r="2.5"/>
+                                <circle cx="282" cy="288" r="2.5"/>
+                                <circle cx="282" cy="312" r="2.5"/>
+                              </g>
+                              <rect x="270.4" y="254" width="23.2" height="45" rx="3" fill="#e3b93a" stroke="#a8871f" stroke-width=".8"/>
+                              <rect x="272" y="256" width="20" height="3" rx="1.5" fill="#f3d878"/>
+                              <text x="264" y="242" text-anchor="end" font-size="4.6" fill="#e8f2ff"
                                     fill-opacity=".85" font-family="monospace">BOOT0</text>
-                              <rect x="268" y="326" width="28" height="48" rx="2" fill="#e6a91c" stroke="#a87a10" stroke-width=".8"/>
-                              <text x="264" y="356" text-anchor="end" font-size="4.6" fill="#e8f2ff"
+
+                              <rect x="268" y="336" width="28" height="60" rx="2" fill="#14171b" stroke="#2e343b" stroke-width=".8"/>
+                              <g fill="#d8b25f" stroke="#a8772a" stroke-width=".6">
+                                <circle cx="282" cy="352" r="6.8"/>
+                                <circle cx="282" cy="370" r="6.8"/>
+                                <circle cx="282" cy="388" r="6.8"/>
+                              </g>
+                              <g fill="#171b20">
+                                <circle cx="282" cy="352" r="2.5"/>
+                                <circle cx="282" cy="370" r="2.5"/>
+                                <circle cx="282" cy="388" r="2.5"/>
+                              </g>
+                              <rect x="270.4" y="342" width="23.2" height="33" rx="3" fill="#e3b93a" stroke="#a8871f" stroke-width=".8"/>
+                              <rect x="272" y="344" width="20" height="3" rx="1.5" fill="#f3d878"/>
+                              <text x="264" y="332" text-anchor="end" font-size="4.6" fill="#e8f2ff"
                                     fill-opacity=".85" font-family="monospace">BOOT1</text>
                             </g>
               
@@ -6332,10 +6401,17 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
                               <!-- 传感器接口 -->
                             <g>
-                              <rect x="350" y="618" width="54" height="16" rx="1" fill="#e6a91c"/>
-                              <circle cx="360" cy="626" r="3.2" fill="#8a6410"/>
-                              <circle cx="377" cy="626" r="3.2" fill="#8a6410"/>
-                              <circle cx="394" cy="626" r="3.2" fill="#8a6410"/>
+                              <rect x="350" y="616" width="54" height="21" rx="2" fill="#14171b" stroke="#2e343b" stroke-width=".8"/>
+                              <g fill="#d8b25f" stroke="#a8772a" stroke-width=".6">
+                                <circle cx="361" cy="626.5" r="6"/>
+                                <circle cx="377" cy="626.5" r="6"/>
+                                <circle cx="393" cy="626.5" r="6"/>
+                              </g>
+                              <g fill="#171b20">
+                                <circle cx="361" cy="626.5" r="2.2"/>
+                                <circle cx="377" cy="626.5" r="2.2"/>
+                                <circle cx="393" cy="626.5" r="2.2"/>
+                              </g>
                               <text x="377" y="646" text-anchor="middle" font-size="4.2" fill="#e8f2ff"
                                     fill-opacity=".8" font-family="monospace">DS18B20</text>
                             </g>
@@ -6374,13 +6450,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </svg>
             <div class="ba-pins" id="ba-pins" role="group" aria-label="引脚状态"></div>
             <i id="ba-led" class="ba-led" aria-hidden="true"></i>
-            <button id="ba-key" class="ba-key" type="button" aria-label="PA0 按键"></button>
+            <div class="ba-keys" id="ba-keys" role="group" aria-label="板载按键"></div>
           </div>
           <div class="ba-caption">
             <p class="ba-detail" id="ba-detail">点引脚看配置与电平。</p>
             <div class="ba-parts">
               <span class="ba-part"><i>PC13 LED</i><b id="ba-led-state">熄灭</b></span>
-              <span class="ba-part"><i>PA0 按键</i><b id="ba-key-state">未按下</b></span>
+              <span class="ba-part"><i>按键</i><b id="ba-key-state">未按下</b></span>
               <span class="ba-part"><i>USART1</i><b id="ba-baud">—</b></span>
             </div>
             <div class="ba-tree">
@@ -12761,8 +12837,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     this.ledPort = o.ledPort || 'C';
     this.ledPin = o.ledPin === undefined ? 13 : o.ledPin;
     this.ledActiveLow = o.ledActiveLow !== false;
-    this.keyPort = o.keyPort || 'A';
-    this.keyPin = o.keyPin === undefined ? 0 : o.keyPin;
+    /* 板级按键：一组 4×4 矩阵（行/列各 4 脚）加若干独立按键，一律「按下接地」。
+       行列表由板卡层给出，内核只按表算电平，不写死某一块板。 */
+    this.keyRows = o.keyRows || [['B', 0], ['B', 1], ['B', 2], ['B', 3]];
+    this.keyCols = o.keyCols || [['B', 4], ['B', 5], ['B', 6], ['B', 7]];
+    this.padKeys = o.padKeys || [['A', 0], ['B', 8], ['B', 9], ['B', 10]];
+    this.keyPort = o.keyPort || this.padKeys[0][0];
+    this.keyPin = o.keyPin === undefined ? this.padKeys[0][1] : o.keyPin;
 
     var self = this;
     this.cpu = new ARM.ThumbCore({
@@ -12775,10 +12856,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     this.board = {
       led: false,
       key: false,
+      /* 独立按键：'A0' → true 表示按下；矩阵键：matrix[行][列] */
+      keys: {},
+      matrix: [],
       tx: [],
       faults: [],
       pwm: []
     };
+    for (var mr = 0; mr < this.keyRows.length; mr++) {
+      var mline = [];
+      for (var mc = 0; mc < this.keyCols.length; mc++) mline.push(false);
+      this.board.matrix.push(mline);
+    }
 
     this.reset();
   }
@@ -13069,19 +13158,55 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     };
   };
 
-  /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
-  STM32F103.prototype.pinLevel = function (port, pin) {
+  /* 引脚「本来」的电平：输出脚看 ODR / 复用，输入脚只看上下拉。
+     按键短接是在这之上再算的，见 pinLevel。 */
+  STM32F103.prototype.driveLevel = function (port, pin) {
     var g = this.gpio[port];
     if (!g || !this.gpioClockOn(port)) return 0;
     var m = this.pinMode(port, pin);
     if (m.mode === 0) {
-      if (port === this.keyPort && pin === this.keyPin) return this.board.key ? 0 : 1;
       if (m.cnf === 2) return 1;                 /* 上拉 */
-      if (m.cnf === 1) return 0;                 /* 下拉 */
-      return 0;
+      return 0;                                  /* 下拉 / 浮空 */
     }
     if (this.afMask[port] & (1 << pin)) return (this.afLevel[port] & (1 << pin)) ? 1 : 0;
     return (g.odr & (1 << pin)) ? 1 : 0;
+  };
+
+  /* 矩阵键：按下的键把行脚与列脚短接，哪一侧被拉低另一侧就读 0（真板就这样扫描） */
+  STM32F103.prototype.keypadIndex = function (port, pin) {
+    var i;
+    for (i = 0; i < this.keyRows.length; i++) {
+      if (this.keyRows[i][0] === port && this.keyRows[i][1] === pin) return ['row', i];
+    }
+    for (i = 0; i < this.keyCols.length; i++) {
+      if (this.keyCols[i][0] === port && this.keyCols[i][1] === pin) return ['col', i];
+    }
+    return null;
+  };
+
+  /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
+  STM32F103.prototype.pinLevel = function (port, pin) {
+    if (!this.gpio[port] || !this.gpioClockOn(port)) return 0;
+    /* 独立按键按下就是把这一脚接地 */
+    if (this.board.keys[port + pin]) return 0;
+    var level = this.driveLevel(port, pin);
+    var at = this.keypadIndex(port, pin);
+    if (!at) return level;
+    var i, mate;
+    if (at[0] === 'row') {
+      for (i = 0; i < this.keyCols.length; i++) {
+        if (!this.board.matrix[at[1]][i]) continue;
+        mate = this.keyCols[i];
+        if (this.gpioClockOn(mate[0]) && this.driveLevel(mate[0], mate[1]) === 0) return 0;
+      }
+    } else {
+      for (i = 0; i < this.keyRows.length; i++) {
+        if (!this.board.matrix[i][at[1]]) continue;
+        mate = this.keyRows[i];
+        if (this.gpioClockOn(mate[0]) && this.driveLevel(mate[0], mate[1]) === 0) return 0;
+      }
+    }
+    return level;
   };
 
   STM32F103.prototype.readGpio = function (port, off) {
@@ -14367,7 +14492,37 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
   STM32F103.prototype.setKey = function (pressed) {
     this.board.key = !!pressed;
+    this.setPadKey(this.keyPort, this.keyPin, pressed);
+  };
+
+  /* 单个独立按键：port/pin 就是它接的那只脚 */
+  STM32F103.prototype.setPadKey = function (port, pin, pressed) {
+    var k = String(port) + String(pin);
+    if (pressed) this.board.keys[k] = true;
+    else delete this.board.keys[k];
     this.extiSample();
+  };
+
+  /* 矩阵键：行列下标从 0 起，键码 = 行 * 4 + 列 + 1（和 8051 板一致） */
+  STM32F103.prototype.setMatrix = function (row, col, pressed) {
+    if (!this.board.matrix[row] || this.board.matrix[row][col] === undefined) return false;
+    this.board.matrix[row][col] = !!pressed;
+    this.extiSample();
+    return true;
+  };
+
+  STM32F103.prototype.padKeyDown = function (port, pin) {
+    return !!this.board.keys[port + pin];
+  };
+
+  STM32F103.prototype.matrixDown = function () {
+    var list = [], i, j;
+    for (i = 0; i < this.board.matrix.length; i++) {
+      for (j = 0; j < this.board.matrix[i].length; j++) {
+        if (this.board.matrix[i][j]) list.push({ row: i, col: j, code: i * 4 + j + 1 });
+      }
+    }
+    return list;
   };
 
   return {
@@ -16328,7 +16483,27 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   var BOARD_W = 760;
   var BOARD_H = 680;
 
+  /* ---------- 按键 ----------
+     20 个键面在 SVG 里分别是 4×4 矩阵（左上 511,471，格距 42，键面 30）
+     和 4 个独立键（301/347/393/439，y 564）。这里只放透明的点击区，
+     白帽红点还是 SVG 画的那一套，不重复画。 */
+  var KP_X = 511;
+  var KP_Y = 471;
+  var KP_P = 42;
+  var KEY_S = 30;
+  var KB_X = [301, 347, 393, 439];
+  var KB_Y = 564;
+
+  /* 接线：矩阵行 PB0~PB3、列 PB4~PB7；独立键 K1=PA0、K2~K4=PB8~PB10 */
+  var WIRING = {
+    keyRows: [['B', 0], ['B', 1], ['B', 2], ['B', 3]],
+    keyCols: [['B', 4], ['B', 5], ['B', 6], ['B', 7]],
+    padKeys: [['A', 0], ['B', 8], ['B', 9], ['B', 10]]
+  };
+  var PAD_KEY_NAMES = ['K1', 'K2', 'K3', 'K4'];
+
   var cells = null;
+  var keyCells = [];
   var selected = '';
   var hooks = { onPick: null };
 
@@ -16421,6 +16596,80 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     host.appendChild(el);
   }
 
+  /* 键面白帽是 SVG 画的：按下时和 8051 板一样改成灰蓝 #b7c4d2，弹回 #e9edf0 */
+  function svgFaceAt(x, y, size) {
+    var list = document.querySelectorAll('#board-arm .ba-art rect[fill="#e9edf0"]');
+    for (var i = 0; i < list.length; i++) {
+      var rx = Number(list[i].getAttribute('x'));
+      var ry = Number(list[i].getAttribute('y'));
+      if (Math.abs(rx - x) < 0.6 && Math.abs(ry - y) < 0.6) return list[i];
+    }
+    return null;
+  }
+
+  /* 一只按键的点击区：pointerdown 按下、up/leave/cancel 松开，按住能连发 */
+  function addKeyCell(host, spec, x, y, w, h, label) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'ba-kcell';
+    el.style.left = (x / BOARD_W * 100).toFixed(3) + '%';
+    el.style.top = (y / BOARD_H * 100).toFixed(3) + '%';
+    el.style.width = (w / BOARD_W * 100).toFixed(3) + '%';
+    el.style.height = (h / BOARD_H * 100).toFixed(3) + '%';
+    el.setAttribute('aria-label', label);
+    el.title = label;
+    el.setAttribute('data-key', spec.code);
+    el._face = svgFaceAt(x + 3, y + 3, w - 6);
+    function down() {
+      if (hooks.onKey) hooks.onKey(spec, true);
+    }
+    function up() {
+      if (hooks.onKey) hooks.onKey(spec, false);
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      down();
+    });
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointerleave', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); down(); }
+    });
+    el.addEventListener('keyup', up);
+    /* 悬停：逐键出四角框，框住这一只键面（8051 板也是这么做的） */
+    el.addEventListener('mouseenter', function () {
+      if (hooks.onHot) hooks.onHot([x - 2, y - 2, w + 4, h + 6, label]);
+    });
+    el.addEventListener('mouseleave', function () {
+      if (hooks.onHot) hooks.onHot(null);
+    });
+    host.appendChild(el);
+    return el;
+  }
+
+  function buildKeys() {
+    var host = $('ba-keys');
+    if (!host || host.childElementCount) return;
+    keyCells.length = 0;
+    var r, c;
+    for (r = 0; r < WIRING.keyRows.length; r++) {
+      for (c = 0; c < WIRING.keyCols.length; c++) {
+        keyCells.push(addKeyCell(host, { kind: 'matrix', row: r, col: c, code: 'M' + r + c },
+          KP_X + c * KP_P, KP_Y + r * KP_P, KEY_S, KEY_S,
+          '矩阵键盘 · 第' + (r + 1) + '行第' + (c + 1) + '列，键码 ' + (r * 4 + c + 1)
+            + '：行 PB' + r + '、列 PB' + (4 + c) + '，按住不放程序才读得到。'));
+      }
+    }
+    for (r = 0; r < PAD_KEY_NAMES.length; r++) {
+      var wire = WIRING.padKeys[r];
+      keyCells.push(addKeyCell(host, { kind: 'pad', port: wire[0], pin: wire[1], code: 'K' + (r + 1) },
+        KB_X[r], KB_Y, KEY_S, KEY_S,
+        PAD_KEY_NAMES[r] + ' · P' + wire[0] + wire[1]
+          + '：独立按键，按下就是把 P' + wire[0] + wire[1] + ' 拉低接地。'));
+    }
+  }
+
   function build(hostEl, options) {
     hooks = options || hooks;
     var pins = $('ba-pins');
@@ -16439,6 +16688,50 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     for (i = 0; i < EXTRA.length; i++) {
       addPad(pins, EXTRA[i].key, EXTRA[i].x, EXTRA[i].y, EXTRA[i].side, EXTRA[i]);
     }
+    buildKeys();
+  }
+
+  /* 按键状态一律从内核读，点击区只是把手势转成 press/release */
+  function paintKeys(vm) {
+    var cells = keyCells;
+    if (!cells.length) return;
+    var mdown = vm && vm.matrixDown ? vm.matrixDown() : [];
+    var kdown = vm && vm.board && vm.board.keys ? vm.board.keys : {};
+    for (var i = 0; i < cells.length; i++) {
+      var code = cells[i].getAttribute('data-key');
+      var on = false;
+      if (code.charAt(0) === 'M') {
+        for (var j = 0; j < mdown.length; j++) {
+          if (code === 'M' + mdown[j].row + mdown[j].col) { on = true; break; }
+        }
+      } else {
+        var w = WIRING.padKeys[Number(code.slice(1)) - 1];
+        on = !!(w && kdown[w[0] + w[1]]);
+      }
+      if (on !== cells[i]._down) {
+        cells[i]._down = on;
+        if (on) cells[i].classList.add('down');
+        else cells[i].classList.remove('down');
+        if (cells[i]._face) cells[i]._face.setAttribute('fill', on ? '#b7c4d2' : '#e9edf0');
+        cells[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+  }
+
+  /* 说明条上的一行字：按着哪些键 */
+  function keySummary(vm) {
+    if (!vm || !vm.board) return '未按下';
+    var list = [];
+    var i;
+    for (i = 0; i < WIRING.padKeys.length; i++) {
+      var w = WIRING.padKeys[i];
+      if (vm.board.keys && vm.board.keys[w[0] + w[1]]) list.push(PAD_KEY_NAMES[i]);
+    }
+    var mdown = vm.matrixDown ? vm.matrixDown() : [];
+    for (i = 0; i < mdown.length; i++) list.push('键码 ' + mdown[i].code);
+    if (!list.length) return '未按下';
+    if (list.length > 2) return list.slice(0, 2).join(' / ') + ' 等 ' + list.length + ' 个';
+    return list.join(' / ');
   }
 
   function setSelected(key) { selected = key || ''; }
@@ -16551,6 +16844,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       }
       var empty = $('ba-detail');
       if (empty) empty.textContent = '点引脚看配置与电平。';
+      paintKeys(null);
       return;
     }
 
@@ -16569,7 +16863,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
     if (led) led.classList.toggle('on', !!vm.board.led);
     setText('ba-led-state', vm.board.led ? '点亮' : '熄灭');
-    setText('ba-key-state', vm.board.key ? '按下' : '未按下');
+    setText('ba-key-state', keySummary(vm));
+    paintKeys(vm);
 
     var baud = vm.usart1Baud();
     setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
@@ -16631,6 +16926,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
   return {
     PINS: PINS,
+    WIRING: WIRING,
     build: build,
     render: render,
     renderPins: renderPins,
@@ -22310,7 +22606,7 @@ void main(void)
 
   /* ---------------- 四角取景框：跟着鼠标下的元件走 ---------------- */
   var reticleEl = $('reticle'), reticleLabelEl = $('reticle-label');
-  var lastHot = null;
+  var lastHot = null, lastHost = null;
   function svgNodeOf(host) {
     if (!host) return null;
     if (host.querySelector) {
@@ -22322,19 +22618,24 @@ void main(void)
     }
     return null;
   }
-  function showReticle(rg) {
+  function showReticle(rg, hostEl) {
     lastHot = rg;
-    var stage = $('board-wrap'), host = $('board');
+    lastHost = hostEl || null;
+    var stage = $('board-wrap'), host = hostEl || $('board');
     if (!reticleEl || !stage || !host) return;
     if (!stage.getBoundingClientRect || !host.getBoundingClientRect) return;
-    var svg = svgNodeOf(host);
+    var svg = (host.tagName && String(host.tagName).toLowerCase() === 'svg')
+      ? host : svgNodeOf(host);
     if (!svg || !svg.getBoundingClientRect) return;
     var s = svg.getBoundingClientRect(), w = stage.getBoundingClientRect();
     if (!s.width || !s.height) return;
     /* SVG 默认按 xMidYMid meet 等比缩放：板子（656×722）放进一个宽扁的舞台时，
        上下左右会留黑边。取景框必须按「实际内容区」算，不能直接拿元素宽度当比例，
        否则框会比元件大一圈、还整体偏左上。 */
-    var VB_W = 656, VB_H = 722, PAD = 9;
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    var VB_W = vb && vb.width ? vb.width : 656;
+    var VB_H = vb && vb.height ? vb.height : 722;
+    var PAD = 9;
     var k = Math.min(s.width / VB_W, s.height / VB_H);
     var ox = (s.width - VB_W * k) / 2, oy = (s.height - VB_H * k) / 2;
     var left = (s.left - w.left) + ox + rg[0] * k - PAD;
@@ -22344,7 +22645,16 @@ void main(void)
     reticleEl.style.width = (rg[2] * k + PAD * 2) + 'px';
     reticleEl.style.height = (rg[3] * k + PAD * 2) + 'px';
     if (reticleEl.classList) reticleEl.classList.toggle('below', top < 32);
-    if (reticleLabelEl) reticleLabelEl.textContent = String(rg[4] || '').split('：')[0];
+    if (reticleLabelEl) {
+      reticleLabelEl.textContent = String(rg[4] || '').split('：')[0];
+      /* 标签默认从框左往右排；量一下真实宽度，快到板右边就翻到左侧 */
+      var lw = reticleLabelEl.getBoundingClientRect().width || 0;
+      if (reticleEl.classList) {
+        reticleEl.classList.toggle('flip', left + 10 + lw > w.width);
+        /* 框宽度不到 70px 就是单只按键这类小目标，标签垫暗底 */
+        reticleEl.classList.toggle('tight', rg[2] * k < 70);
+      }
+    }
     if (reticleEl.classList) reticleEl.classList.add('ready');
   }
   function hideReticle() {
@@ -22363,7 +22673,7 @@ void main(void)
       timer = setTimeout(function () { timer = 0; hideReticle(); setTip(''); }, 5000);
     });
   })();
-  window.addEventListener('resize', function () { if (lastHot) showReticle(lastHot); });
+  window.addEventListener('resize', function () { if (lastHot) showReticle(lastHot, lastHost); });
 
   function buildBoard() {
     var host = $('board');
@@ -22698,6 +23008,53 @@ void main(void)
       hit.addEventListener('mouseenter', function () { showReticle(rg); setTip(rg[4]); });
       hit.addEventListener('mouseleave', function () { hideReticle(); setTip(''); });
     });
+  }
+
+  /* ---------------- STM32 板：悬停热区（与 8051 板共用同一个四角取景框） ---------------- */
+  var ARM_HOT = [
+    [33, 19, 374, 106, '8 位数码管：位选由 74HC138 译码、段码经 74HC595 移位输出，8 位轮流点亮靠视觉暂留看成一整排。'],
+    [44, 162, 152, 46, '位选译码与段码驱动：74HC138 把 3 根地址线译成 8 路位选，74HC595 把串行段码转成并行。'],
+    [448, 26, 56, 134, 'SWD 调试口：3V3 / DIO / CLK / GND 四针，接调试器下载与单步；丝印已按顺序标好。'],
+    [544, 19, 182, 182, '8×8 点阵屏：64 个发光点，行选与列驱动分开扫描，逐行点亮再靠视觉暂留合成图案。'],
+    [324, 296, 108, 110, '主控 STM32F103C8T6：48 脚 LQFP，Cortex-M3 内核，最高 72 MHz；板上外设都挂在它的 GPIO 上。'],
+    [433, 326, 34, 56, '8 MHz 晶振：经 PLL ×9 倍频到 72 MHz，是系统主时钟。'],
+    [314, 426, 42, 22, '32.768 kHz 晶振：给 RTC 用的低频时钟，32768 次分频正好 1 秒。'],
+    [264, 242, 36, 158, 'BOOT0 / BOOT1 跳线：决定上电从 Flash、系统存储器还是 SRAM 启动，黄色跳线帽短接即为 1。'],
+    [228, 424, 54, 56, '复位键：按下把 NRST 拉低，内核复位后重新从向量表开始执行。'],
+    [307, 455, 158, 42, '8 个用户 LED：D1~D8 各占一根 GPIO，低电平点亮，板上已标位号。'],
+    [456, 470, 44, 48, 'ADC 电位器：中间抽头接 ADC 通道，拧动改变分压，读数落在 0~4095。'],
+    [548, 286, 60, 40, '24C02：I²C EEPROM，256 字节，掉电不丢数据。'],
+    [548, 364, 68, 34, '无线模块座：4 针 2.54 排座，可插串口 WiFi 模块，走 USART 收发。'],
+    [503, 460, 174, 190, '4×4 矩阵键盘：16 个键，4 行 4 列扫描，键面数字就是行列编号。'],
+    [290, 552, 190, 62, '4 个独立按键 K1~K4：各自接一根 GPIO，按下读低电平。'],
+    [141, 436, 68, 68, '无源蜂鸣器：要方波驱动才响，频率决定音高，直流拉住不会发声。'],
+    [141, 538, 68, 68, 'RTC 纽扣电池：接 VBAT，主电源断开后时钟继续走。'],
+    [346, 612, 62, 30, 'DS18B20 座：单总线温度传感器，一根 DQ 读写，可级联多颗。'],
+    [296, 638, 40, 30, '红外接收头：38 kHz 载波解调后输出到 GPIO，可解 NEC 遥控帧。'],
+    [98, 202, 206, 106, 'USB 转串口与供电：CH340 把 USB 转成 USART1，同时给整板供 5V。'],
+    [124, 366, 50, 36, '电源开关：断开后整板断电，只有 VBAT 供的 RTC 还在走。'],
+    [128, 610, 82, 40, '5V / GND 输出端子：把板上的电源引出去给外部模块用。']
+  ];
+  function bindArmHot() {
+    var host = $('board-arm');
+    if (!host || host.getAttribute('data-hot') === '1') return;
+    var svg = host.querySelector('svg.ba-art');
+    if (!svg) return;
+    ARM_HOT.forEach(function (rg) {
+      var hit = svgEl('rect', {
+        x: rg[0], y: rg[1], width: rg[2], height: rg[3], rx: 5,
+        fill: 'rgba(0,0,0,0)', stroke: 'none'
+      }, svg);
+      hit.setAttribute('pointer-events', 'all');
+      hit.addEventListener('mouseenter', function () { showReticle(rg, svg); setTip(rg[4]); });
+      hit.addEventListener('mouseleave', function () { hideReticle(); setTip(''); });
+    });
+    host.setAttribute('data-hot', '1');
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindArmHot);
+  } else {
+    bindArmHot();
   }
 
   /* ---------------- 按键 ---------------- */
@@ -34041,7 +34398,7 @@ void main(void)
     if (!window.ArmBoard) return false;
     var host = $('board-arm');
     if (!host) return false;
-    window.ArmBoard.build(host, {});
+    window.ArmBoard.build(host, { onKey: armBoardKey, onHot: armBoardHot });
     armBoard.built = true;
 
     var run = $('ba-run');
@@ -34070,27 +34427,27 @@ void main(void)
       };
     }
 
-    var key = $('ba-key');
-    if (key) {
-      var press = function (e) {
-        if (e && e.preventDefault) e.preventDefault();
-        if (armBoard.vm) armBoard.vm.setKey(true);
-        armBoardRender();
-      };
-      var release = function () {
-        if (armBoard.vm) armBoard.vm.setKey(false);
-        armBoardRender();
-      };
-      key.addEventListener('pointerdown', press);
-      key.addEventListener('pointerup', release);
-      key.addEventListener('pointerleave', release);
-      key.addEventListener('pointercancel', release);
-      key.addEventListener('keydown', function (e) {
-        if (e.key === ' ' || e.key === 'Enter') press(e);
-      });
-      key.addEventListener('keyup', release);
-    }
     return true;
+  }
+
+  /* 按键统一入口：matrix 键传 {kind:'matrix',row,col}，独立键传 {kind:'pad',port,pin} */
+  function armBoardKey(spec, down) {
+    if (!spec) return;
+    if (!armBoard.vm) armBoardEnter(armBoard.chipId);
+    var vm = armBoard.vm;
+    if (!vm) return;
+    if (spec.kind === 'matrix') vm.setMatrix(spec.row, spec.col, down);
+    else vm.setPadKey(spec.port, spec.pin, down);
+    armBoardRender();
+  }
+
+  /* 按键悬停：取景框框住这一只键面，说明条写它的行列与引脚 */
+  function armBoardHot(rg) {
+    if (!rg) { hideReticle(); setTip(''); return; }
+    var svg = $('board-arm') && $('board-arm').querySelector('svg.ba-art');
+    if (!svg) return;
+    showReticle(rg, svg);
+    setTip(rg[4]);
   }
 
   function armBoardShow(on) {
@@ -34098,10 +34455,7 @@ void main(void)
     var arm = $('board-arm');
     if (legacy) legacy.hidden = !!on;
     if (arm) arm.hidden = !on;
-    var tip = $('board-tip');
-    if (tip) tip.hidden = !!on;
-    var reticle = $('reticle');
-    if (reticle) reticle.hidden = !!on;
+    /* STM32 板也接了悬停热区，取景框与说明条两块板共用，不再按芯片隐藏 */
     var lbtn = document.querySelectorAll('[data-legacy-chip]');
     for (var i = 0; i < lbtn.length; i++) lbtn[i].hidden = !!on;
     var abtn = document.querySelectorAll('[data-arm-chip]');
@@ -34138,7 +34492,7 @@ void main(void)
     }
     if (!armBoard.vm) {
       if (!window.STM32F103) return;
-      armBoard.vm = new window.STM32F103.STM32F103();
+      armBoard.vm = new window.STM32F103.STM32F103(window.ArmBoard ? window.ArmBoard.WIRING : {});
     }
     armBoardShow(true);
     armBoardLoadDemo(armBoard.demo && armBoard.demo !== 'external' ? armBoard.demo : 'blink', true);

@@ -2255,6 +2255,15 @@ body.resizing-build { cursor: row-resize; user-select: none; }
   text-overflow: ellipsis;
 }
 .reticle.below .reticle-label { top: auto; bottom: -26px; }
+/* 贴右边的元件：标签翻到框的左侧右对齐，免得跑出板外被裁掉 */
+.reticle.flip .reticle-label { left: auto; right: 10px; text-align: right; }
+/* 小目标（单只按键这类）：框只有一格大，标签难免压在邻近元件上，垫一层暗底 */
+.reticle.tight .reticle-label {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(9, 20, 36, .78);
+  color: #f6f1e6;
+}
 
 /* 高度固定：悬停换文案时不会改变高度，板子就不会跟着缩放 */
 .board-tip {
@@ -4711,7 +4720,7 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   width: 100%;
   aspect-ratio: 760 / 680;
   border-radius: 10px;
-  background: #0a2445;
+  background: #0b2c55;
   box-shadow: 0 8px 20px rgba(0, 0, 0, .32);
 }
 .ba-art {
@@ -4722,7 +4731,8 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   height: 100%;
   border-radius: 10px;
 }
-.ba-pins { position: absolute; inset: 0; }
+.ba-pins { position: absolute; inset: 0; pointer-events: none; }
+.ba-pins .ba-pad-cell { pointer-events: auto; }
 .ba-pad-cell {
   position: absolute;
   width: 2.1%;
@@ -4807,21 +4817,27 @@ button.ba-pad-cell { cursor: pointer; }
   border-color: #bfe4ff;
   box-shadow: 0 0 8px 2px rgba(110, 190, 255, .9);
 }
-.ba-key {
+/* 20 个键面（16 矩阵 + 4 独立）的点击区：透明、压在 SVG 的白帽上 */
+.ba-keys { position: absolute; inset: 0; pointer-events: none; }
+.ba-kcell {
   position: absolute;
-  left: 41.58%;
-  top: 85.0%;
-  width: 3.4%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
+  margin: 0;
   padding: 0;
-  border: 4px solid #24292f;
-  border-radius: 50%;
-  background: #c9cfd5;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   cursor: pointer;
+  pointer-events: auto;
+  transition: background .08s, box-shadow .08s;
 }
-.ba-key:active { background: #aeb5bc; }
-.ba-key:focus-visible { outline: 1px solid #a5d8ff; outline-offset: 2px; }
+.ba-kcell.down {
+  background: rgba(8, 20, 38, .34);
+  box-shadow: inset 0 0 0 1.5px rgba(248, 243, 236, .55);
+}
+.ba-kcell:focus-visible {
+  outline: 1px solid #a5d8ff;
+  outline-offset: 1px;
+}
 .ba-caption { margin-top: 10px; }
 .ba-detail {
   margin: 0;

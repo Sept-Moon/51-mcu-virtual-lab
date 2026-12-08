@@ -118,6 +118,109 @@ async function overlays(page) {
   ok(s.segs === 56, '8 位数码管沿用 C51 板的七段笔画（8×7）', String(s.segs));
   ok(s.overlays.length === 0, '切芯后没有留下任何弹层', JSON.stringify(s.overlays));
 
+  /* 2b. 悬停热区：STM32 板与 8051 板共用同一个四角取景框 */
+  const hotAt = await page.evaluate(() => {
+    const art = document.querySelector('#board-arm .ba-art');
+    const r = art.getBoundingClientRect();
+    const vb = art.viewBox.baseVal;
+    return { x: r.x + 588 * r.width / vb.width, y: r.y + 555 * r.height / vb.height };
+  });
+  await page.mouse.move(hotAt.x, hotAt.y);
+  await sleep(700);
+  const hot = await page.evaluate(() => {
+    const el = document.getElementById('reticle');
+    const r = el.getBoundingClientRect();
+    return {
+      ready: el.classList.contains('ready'),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      label: document.getElementById('reticle-label').textContent,
+      tipHidden: document.getElementById('board-tip').hidden,
+      tip: document.getElementById('board-tip').textContent.slice(0, 12)
+    };
+  });
+  ok(hot.ready && hot.w > 60 && hot.h > 60 && /矩阵键盘/.test(hot.label) && !hot.tipHidden,
+    'STM32 板悬停元件也有四角取景框与说明条', JSON.stringify(hot));
+
+  /* 2c. 20 个按键都能按：16 矩阵 + 4 独立，按下去内核与键面都要跟着变 */
+  s = await page.evaluate(() => ({
+    keys: document.querySelectorAll('#ba-keys .ba-kcell').length,
+    label: document.getElementById('ba-key-state').textContent,
+    matrixTip: (document.querySelector('#ba-keys [data-key="M23"]') || {}).title || ''
+  }));
+  ok(s.keys === 20 && /未按下/.test(s.label), '板上 20 个按键都有点击区（16 矩阵 + 4 独立）',
+    JSON.stringify({ keys: s.keys, label: s.label }));
+  ok(/键码 12/.test(s.matrixTip), '矩阵键面标出键码与行列引脚', s.matrixTip);
+
+  /* 悬停单只键面：取景框贴住这一键（宽度只有一格 30 多大，不是整块键盘） */
+  const hovAt = await page.evaluate(() => {
+    const el = document.querySelector('#ba-keys [data-key="M00"]');
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.move(hovAt.x, hovAt.y);
+  await sleep(800);
+  const hov = await page.evaluate(() => {
+    const el = document.getElementById('reticle');
+    const r = el.getBoundingClientRect();
+    return {
+      ready: el.classList.contains('ready'),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      label: document.getElementById('reticle-label').textContent
+    };
+  });
+  ok(hov.ready && hov.w > 20 && hov.w < 70 && hov.h > 20 && hov.h < 80 && /第1行第1列/.test(hov.label),
+    '悬停单只矩阵键：取景框只框住这一键', JSON.stringify(hov));
+
+  const keyAt = await page.evaluate(() => {
+    const el = document.querySelector('#ba-keys [data-key="M23"]');
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.move(keyAt.x, keyAt.y);
+  await page.mouse.down();
+  await sleep(300);
+  const pressed = await page.evaluate(() => ({
+    label: document.getElementById('ba-key-state').textContent,
+    down: document.querySelector('#ba-keys [data-key="M23"]').classList.contains('down'),
+    fill: (() => {
+      const el = document.querySelector('#ba-keys [data-key="M23"]');
+      return el._face ? el._face.getAttribute('fill') : '';
+    })()
+  }));
+  ok(/键码 12/.test(pressed.label) && pressed.down && pressed.fill === '#b7c4d2',
+    '按住矩阵键 12：状态条显示键码、键面变灰蓝', JSON.stringify(pressed));
+  await page.mouse.up();
+  await sleep(250);
+  s = await page.evaluate(() => ({
+    label: document.getElementById('ba-key-state').textContent,
+    fill: (() => {
+      const el = document.querySelector('#ba-keys [data-key="M23"]');
+      return el._face ? el._face.getAttribute('fill') : '';
+    })()
+  }));
+  ok(/未按下/.test(s.label) && s.fill === '#e9edf0', '松手后按键回到弹起态', JSON.stringify(s));
+
+  /* 2d. 独立键 K1 = PA0：EXTI 示例里按它要能进中断 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="exti"]').click());
+  await sleep(600);
+  const irq0 = await page.evaluate(() => document.getElementById('ba-irq').textContent);
+  const k1 = await page.evaluate(() => {
+    const el = document.querySelector('#ba-keys [data-key="K1"]');
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, title: el.title };
+  });
+  ok(/PA0/.test(k1.title), 'K1 标出它接的脚', k1.title);
+  await page.mouse.move(k1.x, k1.y);
+  await page.mouse.down();
+  await sleep(500);
+  const irq1 = await page.evaluate(() => document.getElementById('ba-irq').textContent);
+  await page.mouse.up();
+  await sleep(300);
+  const num = t => Number(String(t).replace(/[^0-9]/g, ''));
+  ok(num(irq1) > num(irq0), '按住 K1（PA0）触发 EXTI0 中断', irq0 + ' → ' + irq1);
+
   /* 3. 点灯示例：PC13 亮、读数在走 */
   await page.evaluate(() => document.querySelector('[data-ba-demo="blink"]').click());
   let lit = false;

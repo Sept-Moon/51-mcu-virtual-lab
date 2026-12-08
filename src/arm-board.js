@@ -43,7 +43,27 @@
   var BOARD_W = 760;
   var BOARD_H = 680;
 
+  /* ---------- 按键 ----------
+     20 个键面在 SVG 里分别是 4×4 矩阵（左上 511,471，格距 42，键面 30）
+     和 4 个独立键（301/347/393/439，y 564）。这里只放透明的点击区，
+     白帽红点还是 SVG 画的那一套，不重复画。 */
+  var KP_X = 511;
+  var KP_Y = 471;
+  var KP_P = 42;
+  var KEY_S = 30;
+  var KB_X = [301, 347, 393, 439];
+  var KB_Y = 564;
+
+  /* 接线：矩阵行 PB0~PB3、列 PB4~PB7；独立键 K1=PA0、K2~K4=PB8~PB10 */
+  var WIRING = {
+    keyRows: [['B', 0], ['B', 1], ['B', 2], ['B', 3]],
+    keyCols: [['B', 4], ['B', 5], ['B', 6], ['B', 7]],
+    padKeys: [['A', 0], ['B', 8], ['B', 9], ['B', 10]]
+  };
+  var PAD_KEY_NAMES = ['K1', 'K2', 'K3', 'K4'];
+
   var cells = null;
+  var keyCells = [];
   var selected = '';
   var hooks = { onPick: null };
 
@@ -136,6 +156,80 @@
     host.appendChild(el);
   }
 
+  /* 键面白帽是 SVG 画的：按下时和 8051 板一样改成灰蓝 #b7c4d2，弹回 #e9edf0 */
+  function svgFaceAt(x, y, size) {
+    var list = document.querySelectorAll('#board-arm .ba-art rect[fill="#e9edf0"]');
+    for (var i = 0; i < list.length; i++) {
+      var rx = Number(list[i].getAttribute('x'));
+      var ry = Number(list[i].getAttribute('y'));
+      if (Math.abs(rx - x) < 0.6 && Math.abs(ry - y) < 0.6) return list[i];
+    }
+    return null;
+  }
+
+  /* 一只按键的点击区：pointerdown 按下、up/leave/cancel 松开，按住能连发 */
+  function addKeyCell(host, spec, x, y, w, h, label) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'ba-kcell';
+    el.style.left = (x / BOARD_W * 100).toFixed(3) + '%';
+    el.style.top = (y / BOARD_H * 100).toFixed(3) + '%';
+    el.style.width = (w / BOARD_W * 100).toFixed(3) + '%';
+    el.style.height = (h / BOARD_H * 100).toFixed(3) + '%';
+    el.setAttribute('aria-label', label);
+    el.title = label;
+    el.setAttribute('data-key', spec.code);
+    el._face = svgFaceAt(x + 3, y + 3, w - 6);
+    function down() {
+      if (hooks.onKey) hooks.onKey(spec, true);
+    }
+    function up() {
+      if (hooks.onKey) hooks.onKey(spec, false);
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      down();
+    });
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointerleave', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); down(); }
+    });
+    el.addEventListener('keyup', up);
+    /* 悬停：逐键出四角框，框住这一只键面（8051 板也是这么做的） */
+    el.addEventListener('mouseenter', function () {
+      if (hooks.onHot) hooks.onHot([x - 2, y - 2, w + 4, h + 6, label]);
+    });
+    el.addEventListener('mouseleave', function () {
+      if (hooks.onHot) hooks.onHot(null);
+    });
+    host.appendChild(el);
+    return el;
+  }
+
+  function buildKeys() {
+    var host = $('ba-keys');
+    if (!host || host.childElementCount) return;
+    keyCells.length = 0;
+    var r, c;
+    for (r = 0; r < WIRING.keyRows.length; r++) {
+      for (c = 0; c < WIRING.keyCols.length; c++) {
+        keyCells.push(addKeyCell(host, { kind: 'matrix', row: r, col: c, code: 'M' + r + c },
+          KP_X + c * KP_P, KP_Y + r * KP_P, KEY_S, KEY_S,
+          '矩阵键盘 · 第' + (r + 1) + '行第' + (c + 1) + '列，键码 ' + (r * 4 + c + 1)
+            + '：行 PB' + r + '、列 PB' + (4 + c) + '，按住不放程序才读得到。'));
+      }
+    }
+    for (r = 0; r < PAD_KEY_NAMES.length; r++) {
+      var wire = WIRING.padKeys[r];
+      keyCells.push(addKeyCell(host, { kind: 'pad', port: wire[0], pin: wire[1], code: 'K' + (r + 1) },
+        KB_X[r], KB_Y, KEY_S, KEY_S,
+        PAD_KEY_NAMES[r] + ' · P' + wire[0] + wire[1]
+          + '：独立按键，按下就是把 P' + wire[0] + wire[1] + ' 拉低接地。'));
+    }
+  }
+
   function build(hostEl, options) {
     hooks = options || hooks;
     var pins = $('ba-pins');
@@ -154,6 +248,50 @@
     for (i = 0; i < EXTRA.length; i++) {
       addPad(pins, EXTRA[i].key, EXTRA[i].x, EXTRA[i].y, EXTRA[i].side, EXTRA[i]);
     }
+    buildKeys();
+  }
+
+  /* 按键状态一律从内核读，点击区只是把手势转成 press/release */
+  function paintKeys(vm) {
+    var cells = keyCells;
+    if (!cells.length) return;
+    var mdown = vm && vm.matrixDown ? vm.matrixDown() : [];
+    var kdown = vm && vm.board && vm.board.keys ? vm.board.keys : {};
+    for (var i = 0; i < cells.length; i++) {
+      var code = cells[i].getAttribute('data-key');
+      var on = false;
+      if (code.charAt(0) === 'M') {
+        for (var j = 0; j < mdown.length; j++) {
+          if (code === 'M' + mdown[j].row + mdown[j].col) { on = true; break; }
+        }
+      } else {
+        var w = WIRING.padKeys[Number(code.slice(1)) - 1];
+        on = !!(w && kdown[w[0] + w[1]]);
+      }
+      if (on !== cells[i]._down) {
+        cells[i]._down = on;
+        if (on) cells[i].classList.add('down');
+        else cells[i].classList.remove('down');
+        if (cells[i]._face) cells[i]._face.setAttribute('fill', on ? '#b7c4d2' : '#e9edf0');
+        cells[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+  }
+
+  /* 说明条上的一行字：按着哪些键 */
+  function keySummary(vm) {
+    if (!vm || !vm.board) return '未按下';
+    var list = [];
+    var i;
+    for (i = 0; i < WIRING.padKeys.length; i++) {
+      var w = WIRING.padKeys[i];
+      if (vm.board.keys && vm.board.keys[w[0] + w[1]]) list.push(PAD_KEY_NAMES[i]);
+    }
+    var mdown = vm.matrixDown ? vm.matrixDown() : [];
+    for (i = 0; i < mdown.length; i++) list.push('键码 ' + mdown[i].code);
+    if (!list.length) return '未按下';
+    if (list.length > 2) return list.slice(0, 2).join(' / ') + ' 等 ' + list.length + ' 个';
+    return list.join(' / ');
   }
 
   function setSelected(key) { selected = key || ''; }
@@ -266,6 +404,7 @@
       }
       var empty = $('ba-detail');
       if (empty) empty.textContent = '点引脚看配置与电平。';
+      paintKeys(null);
       return;
     }
 
@@ -284,7 +423,8 @@
 
     if (led) led.classList.toggle('on', !!vm.board.led);
     setText('ba-led-state', vm.board.led ? '点亮' : '熄灭');
-    setText('ba-key-state', vm.board.key ? '按下' : '未按下');
+    setText('ba-key-state', keySummary(vm));
+    paintKeys(vm);
 
     var baud = vm.usart1Baud();
     setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
@@ -346,6 +486,7 @@
 
   return {
     PINS: PINS,
+    WIRING: WIRING,
     build: build,
     render: render,
     renderPins: renderPins,
