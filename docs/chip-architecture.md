@@ -49,7 +49,7 @@
 | --- | --- | --- |
 | ISA Core | 8051、ARM Cortex-M | 取指、译码、执行、基本时序 |
 | Chip Model | STC89C52RC、STC15F2K60S2、STC12C5A60S2、STC8A8K64S4A12、STM32F103C8T6 | 内存、SFR、定时器、向量、引脚复用 |
-| Board Profile | 51Lab 开发板、STM32F103 完整开发板（28 项板载资源） | 板上有哪些器件、逻辑引脚怎么接 |
+| Board Profile | McuLab 开发板、STM32F103 完整开发板（28 项板载资源） | 板上有哪些器件、逻辑引脚怎么接 |
 | Peripheral Model | LCD1602、LCD12864、DS18B20、AT24C02、NRF24L01 | 器件行为，不关心主控型号 |
 
 关键约束：
@@ -238,7 +238,7 @@ Board Profile 描述“板子”，不描述“芯片”：
 ```js
 {
   id: '51lab',
-  name: '51Lab 开发板',
+  name: 'McuLab 开发板',
   supportedChips: ['stc89c52rc', 'stc15f2k60s2'],
   pins: {
     'P1.0': { net: 'LCD_D4' },
@@ -255,9 +255,9 @@ Board Profile 描述“板子”，不描述“芯片”：
 
 规则：
 
-- 同一块 51Lab 板可以挂 89C52 和 STC15；板级接线不变。
+- 同一块 McuLab 板可以挂 89C52 和 STC15；板级接线不变。
 - P4/P5 这类 40 脚封装没有引出的端口，可以存在于芯片描述表，但不进入板级 `pins`。
-- 未来 STM32 板是新的 Board Profile，不修改 51Lab 的引脚表。
+- 未来 STM32 板是新的 Board Profile，不修改 McuLab 的引脚表。
 - 换芯片时，Board Profile 不变；换板时，Chip Model 可以不变。
 
 ## 7. Peripheral Model 契约

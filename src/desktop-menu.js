@@ -66,7 +66,7 @@
       help: [
         { label: '快捷键一览', action: 'keys' },
         { label: '检查更新…', action: 'update' },
-        { label: '关于 51 实验台', action: 'about' }
+        { label: '关于 MCU 实验台', action: 'about' }
       ]
     };
 

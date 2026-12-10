@@ -1,9 +1,9 @@
 {
-  "name": "51-mcu-virtual-lab",
+  "name": "mcu-virtual-lab",
   "version": "2.3.24",
   "private": true,
   "main": "desktop/main.js",
-  "description": "51 单片机虚拟实验台：纯前端、零依赖、可离线的单页 IDE",
+  "description": "MCU 虚拟实验台：纯前端、零依赖、可离线的单页 IDE",
   "keywords": [
     "8051",
     "stc89c52",
@@ -60,8 +60,8 @@
   },
   "build": {
     "appId": "com.syh.c51lab",
-    "productName": "51实验台",
-    "artifactName": "51Lab-${version}-${os}-${arch}.${ext}",
+    "productName": "MCU实验台",
+    "artifactName": "McuLab-${version}-${os}-${arch}.${ext}",
     "asar": true,
     "npmRebuild": false,
     "directories": {
@@ -100,11 +100,11 @@
       ]
     },
     "nsis": {
-      "artifactName": "51Lab-Setup-${version}-${arch}.${ext}",
+      "artifactName": "McuLab-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "51实验台"
+      "shortcutName": "MCU实验台"
     }
   },
   "devDependencies": {

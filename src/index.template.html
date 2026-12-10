@@ -4,22 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f2f2f7">
-<meta name="description" content="纯前端、零依赖的 51 单片机（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
+<meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
 <meta name="author" content="Sept-Moon">
-<link rel="canonical" href="https://Sept-Moon.github.io/51-mcu-virtual-lab/">
+<link rel="canonical" href="https://Sept-Moon.github.io/mcu-virtual-lab/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="51 单片机 · 虚拟实验台">
-<meta property="og:title" content="51 单片机 · 虚拟实验台">
+<meta property="og:site_name" content="MCU 虚拟实验台">
+<meta property="og:title" content="MCU 虚拟实验台">
 <meta property="og:description" content="写 C51、跑开发板、量时序，全在一个离线网页里。打开即用的空白 main.c，无需开发板与商业 IDE。">
-<meta property="og:url" content="https://Sept-Moon.github.io/51-mcu-virtual-lab/">
-<meta property="og:image" content="https://Sept-Moon.github.io/51-mcu-virtual-lab/docs/screenshots/board.png">
+<meta property="og:url" content="https://Sept-Moon.github.io/mcu-virtual-lab/">
+<meta property="og:image" content="https://Sept-Moon.github.io/mcu-virtual-lab/docs/screenshots/board.png">
 <meta property="og:image:width" content="1440">
 <meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>51 单片机 · 虚拟实验台</title>
+<title>MCU 虚拟实验台</title>
 <style>
 /*__STYLE__*/
 </style>
@@ -74,7 +74,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 <header class="page-head">
   <div class="brand">
     <img class="brand-logo" src="icon.svg" alt="" width="22" height="22">
-    <b>51 单片机</b>
+    <b>MCU</b>
   </div>
   <div class="head-right">
     <button id="btn-share" class="head-btn" type="button" title="复制带工程的分享链接">分享</button>
@@ -681,7 +681,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       </div>
     </aside>
     <div class="hw-view" id="board-hw-view">
-      <iframe id="hw-frame" title="51 单片机硬件虚拟实验室" loading="lazy"></iframe>
+      <iframe id="hw-frame" title="MCU 硬件虚拟实验室" loading="lazy"></iframe>
     </div>
   </section>
 
@@ -698,7 +698,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </div>
     <p id="circuit-arm-note" class="arm-note arm-note-bar" hidden>电路实验台、面包板、画板模拟与器件库都是按 8051 的 40 脚引脚图搭的，只支持 8051 系列；STM32 请用「开发板」页的整块开发板。</p>
     <div class="hw-view" id="lab-hw-view">
-      <iframe id="lab-frame" title="51 单片机电路实验台" loading="lazy"></iframe>
+      <iframe id="lab-frame" title="MCU 电路实验台" loading="lazy"></iframe>
     </div>
   </section>
 

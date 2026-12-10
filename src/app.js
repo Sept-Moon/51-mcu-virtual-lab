@@ -5562,7 +5562,7 @@
       if (!out.files.length) {
         log('这个文件夹里没找到 .c / .h 源码。C51 工程通常把源码放在 user/、library/ 这些子目录里，'
           + 'Objects、Listings 是编译产物会自动跳过。如果你刚点进了工程内部，请退到上一级、选中整个工程文件夹'
-          + '（例如 D:\\51Lab）再打开一次；也可以直接用「打开工程」选里面的 .uvproj。', 'dim');
+          + '（例如 D:\\McuLab）再打开一次；也可以直接用「打开工程」选里面的 .uvproj。', 'dim');
       }
     }).catch(function (e) {
       FS.busy = false;
@@ -7534,7 +7534,7 @@
     var cur = fileOf(project.active);
     if (cur) cur.content = codeEl.value;
     var lines = [];
-    lines.push('# 51 单片机实验报告');
+    lines.push('# MCU 实验报告');
     lines.push('');
     lines.push('- 工程名称：' + project.name);
     lines.push('- 导出时间：' + new Date().toLocaleString());
@@ -7703,7 +7703,7 @@
       if (project.fs && typeof dirtyCount === 'function') dirty = dirty || dirtyCount() > 0;
     }
     if (dirtyEl) dirtyEl.hidden = !dirty;
-    document.title = name + ' · 51 实验台';
+    document.title = name + ' · MCU 实验台';
   }
 
   function initDesktopWindowControls() {
@@ -7753,7 +7753,7 @@
     function render(info) {
       var version = info && info.version ? '版本 ' + info.version : '桌面版';
       var electron = info && info.electron ? ' · Electron ' + info.electron : '';
-      askModal('关于 51 实验台', {
+      askModal('关于 MCU 实验台', {
         msg: version + electron + '。工程可保存为 .c51proj.json，窗口大小和位置会自动记住。',
         input: false,
         cancel: false,
@@ -7809,13 +7809,13 @@
       updState.textContent = '检查失败：连不上更新服务器（GitHub 被网络拦截时也会这样）。可以稍后重试，或直接打开 Release 页看有没有新包。';
       updState.setAttribute('data-kind', 'bad');
       if (updNote) { updNote.hidden = true; }
-      updPage = 'https://github.com/Sept-Moon/51-mcu-virtual-lab/releases';
+      updPage = 'https://github.com/Sept-Moon/mcu-virtual-lab/releases';
       if (updDl) { updDl.hidden = false; updDl.textContent = '打开 Release 页'; }
       return;
     }
     var latest = result.latest || '';
     updNew.textContent = 'v' + latest;
-    updPage = result.page || 'https://github.com/Sept-Moon/51-mcu-virtual-lab/releases';
+    updPage = result.page || 'https://github.com/Sept-Moon/mcu-virtual-lab/releases';
     if (updDl) { updDl.hidden = false; updDl.textContent = result.hasUpdate ? '去下载新版本' : '打开 Release 页'; }
     if (result.hasUpdate) {
       updNew.className = 'new';
@@ -9113,7 +9113,7 @@
       if (curPage === 'scope') drawScope();
       try {
         var a = document.createElement('a');
-        a.download = '51时序图.png';
+        a.download = 'MCU时序图.png';
         a.href = scopeCanvas.toDataURL('image/png');
         if (a.click) a.click();
       } catch (e) { log('导出 PNG 失败：' + (e && e.message ? e.message : e), 'err'); }

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""51 实验台图标：由源素材 icon_src.png 生成 512 母版与多尺寸 ICO。
+"""MCU 实验台图标：由源素材 icon_src.png 生成 512 母版与多尺寸 ICO。
 
 桌面应用图标（electron-builder win.icon 引用 build/icon.ico）。
 网页 favicon 仍由根目录 icon.svg 与内联 SVG 负责，不在本脚本范围。

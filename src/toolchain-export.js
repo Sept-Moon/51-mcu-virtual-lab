@@ -122,7 +122,7 @@
   }
 
   function stc15CompatHeader() {
-    return '/* 51 实验台导出垫片：把常见的 REGX52.H 转到 STC15 器件头。\n'
+    return '/* MCU 实验台导出垫片：把常见的 REGX52.H 转到 STC15 器件头。\n'
       + '   芯片资料里的 STC15.H 默认在 C51 的头文件子目录；\n'
       + '   IDE 默认只查 C51\\INC。若报 C318，把芯片头文件目录加入 Include Paths，\n'
       + '   或把该目录里的 STC15.H / STC15F2K60S2.H 复制到 C51\\INC。 */\n'
@@ -225,7 +225,7 @@
   })();
 
   function stc8C51Header() {
-    var out = '/* 51 实验台导出：STC8A8K64S4A12 的 C51 寄存器头。\n'
+    var out = '/* MCU 实验台导出：STC8A8K64S4A12 的 C51 寄存器头。\n'
       + '   覆盖内置预览已建模的 P0～P7、端口模式、T0/T1/T2、UART1/UART2、SPI 和常用中断位；\n'
       + '   地址按芯片资料整理。源码可直接 #include <STC8A8K64S4A12.H>。 */\n'
       + '#ifndef C51LAB_STC8A8K64S4A12_H\n'
@@ -267,7 +267,7 @@
   function compatHeader(chip) {
     if (!chip || !chip.compatHeader) return '';
     if (chip.id === 'stc8a8k64s4a12') {
-      return '/* 51 实验台导出垫片：把常见的 REGX52.H 转到 STC8 器件头。 */\n'
+      return '/* MCU 实验台导出垫片：把常见的 REGX52.H 转到 STC8 器件头。 */\n'
         + '#ifndef C51LAB_STC8_REGX52_H\n'
         + '#define C51LAB_STC8_REGX52_H\n'
         + '#include <STC8A8K64S4A12.H>\n'
@@ -282,7 +282,7 @@
 
   function safeBase(name) {
     var base = text(name).replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
-    return base || '51Lab-project';
+    return base || 'mcu-lab-project';
   }
 
   function xml(value) {
@@ -704,7 +704,7 @@
   function sdccChipHeader(chipId) {
     var spec = SDCC_CHIP_HEADERS[String(chipId || '').toLowerCase()];
     if (!spec) return '';
-    var out = '/* 51 实验台导出：' + spec.name + ' 的 SDCC SFR 头。\n'
+    var out = '/* MCU 实验台导出：' + spec.name + ' 的 SDCC SFR 头。\n'
       + '   地址取自芯片资料里的 ' + spec.name + '.H；标准 8051 SFR 由 <8051.h> 提供。\n'
       + '   源码可直接 #include <' + spec.name + '.H>，不要重复声明同名 sfr/sbit。 */\n'
       + '#ifndef ' + spec.guard + '\n'
@@ -869,7 +869,7 @@
       return /\.c$/i.test(pathOf(file));
     }).map(pathOf);
     var sources = cFiles.length ? cFiles.join(' ') : 'main.c';
-    return '# 51Lab 导出：SDCC 8051 工程\n'
+    return '# McuLab 导出：SDCC 8051 工程\n'
       + '# 需要 sdcc、packihx 和 GNU make；Windows 推荐在 MSYS2 / WSL 里运行。\n'
       + 'SDCC ?= sdcc\n'
       + 'PACKIHX ?= packihx\n'
@@ -903,7 +903,7 @@
         + '\n'
       : '';
     return '# ' + base + ' · C51 工程（.uvproj）\n\n'
-      + '这是 51 实验台从「' + chip.name + '」工程导出的 C51 工程，源码按原路径放在本目录下。\n\n'
+      + '这是 MCU 实验台从「' + chip.name + '」工程导出的 C51 工程，源码按原路径放在本目录下。\n\n'
       + '## 打开与编译\n\n'
       + '1. 双击 `' + base + '.uvproj`，用兼容该格式的 51 集成开发环境（配 C51 工具链）打开。\n'
       + '2. ' + chip.keilHint + '\n'
@@ -917,7 +917,7 @@
       + ' 用配套的串口下载工具：'
       + '选 HEX → 选串口 → 点下载 → 给板子重新上电。没有真板时不要期待软件内直接烧录。\n\n'
       + '## 编码\n\n'
-      + '源码按 51 实验台里记录的编码导出；如果 IDE 里中文注释乱码，'
+      + '源码按 MCU 实验台里记录的编码导出；如果 IDE 里中文注释乱码，'
       + '在 `Edit → Configuration → Encoding` 里选 GBK 或 UTF-8。\n';
   }
 
@@ -950,7 +950,7 @@
     }
     return '# SDCC 8051 工程（实验性）\n\n'
       + '目标芯片：`' + chip.name + '`（' + chip.flash + ' Flash、' + chip.sram + ' SRAM、12 MHz）。\n\n'
-      + '这是 51 实验台导出的 SDCC 工程骨架，适合想把代码带到免费工具链里继续实验的人。\n\n'
+      + '这是 MCU 实验台导出的 SDCC 工程骨架，适合想把代码带到免费工具链里继续实验的人。\n\n'
       + '## 编译\n\n'
       + '需要 `sdcc`、`packihx` 和 GNU make。Windows 推荐在 MSYS2 或 WSL 里运行：\n\n'
       + '```sh\nmake\n```\n\n'

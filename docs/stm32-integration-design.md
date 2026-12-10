@@ -17,7 +17,7 @@
 | 存储器 | 64 KB 统一寻址 | Flash 0x08000000、SRAM 0x20000000、外设 0x40000000 |
 | 工程 | Keil C51 / SDCC | MDK-ARM / CubeIDE |
 
-因此 STM32 走独立 `ISA Core + Chip Model + Board Profile`，不修改现有 8051 路径，也不在 51 板的引脚表里加 STM32 引脚。
+因此 STM32 走独立 `ISA Core + Chip Model + Board Profile`，不修改现有 8051 路径，也不在 8051 板的引脚表里加 STM32 引脚。
 
 ## 2. 分层
 
@@ -82,7 +82,7 @@
 
 ### 2.3 板级描述（M1）
 
-新增独立 Board Profile，不改 51 板：
+新增独立 Board Profile，不改 8051 板：
 
 - LED：PC13（低电平点亮）
 - 按键：PA0（上拉，按下接地）

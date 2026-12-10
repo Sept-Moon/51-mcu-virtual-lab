@@ -34,7 +34,7 @@ const project = {
 
 ok('工程名转成安全目录名', () => {
   assert.strictEqual(builder.safeBase('电机/实验'), '电机_实验');
-  assert.strictEqual(builder.safeBase('   '), '51Lab-project');
+  assert.strictEqual(builder.safeBase('   '), 'mcu-lab-project');
 });
 
 ok('C51 包包含 uvproj、说明和全部源码', () => {

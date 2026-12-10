@@ -130,7 +130,7 @@ function download(url, file) {
   return new Promise((resolve, reject) => {
     const get = (u, hops) => {
       if (hops > 5) { reject(new Error('重定向次数过多')); return; }
-      https.get(u, { headers: { 'User-Agent': '51Lab-toolchain-prep' } }, (res) => {
+      https.get(u, { headers: { 'User-Agent': 'McuLab-toolchain-prep' } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
           get(res.headers.location, hops + 1);
@@ -254,7 +254,7 @@ function gccVersion(root) {
 
 function writeSource(origin, ver, versionLine, info) {
   const text = [
-    '精简 ARM 工具链（随 51实验台 安装包分发）',
+    '精简 ARM 工具链（随 MCU实验台 安装包分发）',
     '',
     '来源：' + origin,
     '版本：' + versionLine,

@@ -1,23 +1,80 @@
-# 51 单片机 · 虚拟实验台
+<div align="center">
+
+<img src="./docs/images/banner.svg" alt="McuLab" width="100%" />
+
+<p>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/actions/workflows/ci.yml">
+    <img src="https://github.com/Sept-Moon/mcu-virtual-lab/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab">
+    <img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="./icon.svg" alt="McuLab Logo" width="96" height="96" />
+</p>
+
+<h1 align="center">MCU 实验台｜浏览器里的 8051 / STM32 虚拟开发板与 IDE</h1>
+
+<p align="center">
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/stargazers">
+    <img src="https://img.shields.io/github/stars/Sept-Moon/mcu-virtual-lab?style=for-the-badge&logo=github" alt="Stars Badge" />
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License Badge" />
+  </a>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/releases">
+    <img src="https://img.shields.io/github/v/release/Sept-Moon/mcu-virtual-lab?style=for-the-badge" alt="Release" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/network/members">
+    <img src="https://img.shields.io/github/forks/Sept-Moon/mcu-virtual-lab?style=for-the-badge&logo=github&color=orange" alt="Forks Badge" />
+  </a>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/issues">
+    <img src="https://img.shields.io/github/issues/Sept-Moon/mcu-virtual-lab?style=for-the-badge&color=F48D73" alt="Issues Badge" />
+  </a>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/graphs/contributors">
+    <img src="https://img.shields.io/github/contributors/Sept-Moon/mcu-virtual-lab?style=for-the-badge&color=2088FF" alt="Contributors Badge" />
+  </a>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/commits/main">
+    <img src="https://img.shields.io/github/last-commit/Sept-Moon/mcu-virtual-lab?style=for-the-badge&color=blueviolet" alt="Last Commit" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript" />&nbsp;
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5" />&nbsp;
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" alt="CSS3" />&nbsp;
+  <img src="https://img.shields.io/badge/Desktop-Electron-47848F?style=for-the-badge" alt="Electron 桌面版" />&nbsp;
+  <img src="https://img.shields.io/badge/离线可用-2ea44f?style=for-the-badge" alt="离线可用" />
+</p>
 
 **在浏览器里写 C51、跑开发板、量时序——不用买板子，也不用先装商业 IDE。**
 
-纯前端内核 · 零运行时依赖 · 离线可用 · 可选 Windows 桌面版（Electron） · 可导出 C51（.uvproj）/ SDCC 工程
+纯前端内核 · 零运行时依赖 · 离线可用 · 可选 Windows 桌面版 · 可导出 C51（.uvproj）/ SDCC 工程 · STM32 工程导出与桌面端真编
 
-[![CI](https://github.com/Sept-Moon/51-mcu-virtual-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Sept-Moon/51-mcu-virtual-lab/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-2ea44f)](https://Sept-Moon.github.io/51-mcu-virtual-lab/)
-[![空白工程](https://img.shields.io/badge/默认工程-空白%20main.c-2ea44f)](https://Sept-Moon.github.io/51-mcu-virtual-lab/)
+<sub>Pure-frontend 8051 / STM32 virtual lab · no runtime dependency · offline-ready · optional Windows desktop build</sub>
 
-**https://sept-moon.github.io/51-mcu-virtual-lab/**
+<p align="center">
+  <a href="https://sept-moon.github.io/mcu-virtual-lab/">在线体验</a> ·
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/releases">下载桌面版</a> ·
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/issues">反馈 Issue</a> ·
+  <a href="CONTRIBUTING.md">参与贡献</a>
+</p>
 
-> 2026-12-06 起账号改名为 `Sept-Moon`，在线地址随之变为上面的新域名。旧域名 `syh-student.github.io/51-mcu-virtual-lab/` 已失效（GitHub Pages 不跟随改名跳转），浏览器里的本地工程按域名隔离，旧地址下存的工程不会自动带过来，请在新地址重新保存一次。
+> 2026-12-06 起账号改名为 `Sept-Moon`，在线地址随之变为新域名。旧域名 `syh-student.github.io/51-mcu-virtual-lab/` 已失效（GitHub Pages 不跟随改名跳转），浏览器里的本地工程按域名隔离，旧地址下存的工程不会自动带过来，请在新地址重新保存一次。
+
+</div>
 
 ![开发板](docs/screenshots/board.png)
 
 ## 这是什么
 
-一个把"写代码 → 编译 → 看现象 → 量时序"压进同一个网页的 51 单片机学习工具。
+一个把"写代码 → 编译 → 看现象 → 量时序"压进同一个网页的 MCU 学习工具。
 
 - **不用等硬件**：没有开发板、没有 USB 线、没有烧录器，双击一个 HTML 就能开始。
 - **不用装工具链**：自带 C51 教学级解释器，编译和运行都在本地浏览器里完成，不联网。
@@ -74,15 +131,15 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `51Lab-2.3.18-win-x64.exe`（105.84 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
-| 安装版 | `51Lab-Setup-2.3.18-x64.exe`（116.30 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
+| 免安装绿色版 | `51Lab-2.3.24-win-x64.exe`（118.10 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
+| 安装版 | `51Lab-Setup-2.3.24-x64.exe`（135.10 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
 
-两个 2.3.18 包内 `sw.js` 均为 `c51lab-v69`；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/51-mcu-virtual-lab/releases) 页面下载。
+两个 2.3.24 包内 `sw.js` 均为 `c51lab-v75`；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
 - 安装包**未做代码签名**，Windows SmartScreen 可能显示"未知发布者"；点"更多信息 → 仍要运行"即可。这是个人项目的正常现象，不是文件损坏。
-- 首次启动会在 `%APPDATA%\51-mcu-virtual-lab` 下保存窗口和本地工程缓存；卸载安装版不会自动删除这些缓存，需要的话手动清理。
+- 首次启动会在 `%APPDATA%\MCU实验台` 下保存窗口和本地工程缓存；卸载安装版不会自动删除这些缓存，需要的话手动清理。
 - 桌面窗口会记住上次的大小、位置和最大化状态；重复启动会唤醒已开着的窗口，不会叠出多个实例。
 - 桌面版有独立的标题栏：显示工程名、当前文件、未保存点和最小化 / 最大化 / 关闭按钮；标题栏可拖动，窗口四边仍可拉伸。
 - 桌面版采用与线上一致的「深夜仪表台」深色视觉：`#0a0b0e` 底、发丝边框卡片、柔和蓝强调色，标题栏与菜单同一套配色；桌面窗口固定深色，不提供浅色切换。
@@ -90,8 +147,8 @@
 - 菜单收进标题栏的「菜单」按钮，按 IDE 习惯分成「文件 / 编辑 / 视图 / 运行 / 帮助」；进入子菜单后可返回，`Esc` 或点击外部关闭，关闭后焦点回到菜单按钮。
 - 「保存工程文件」在桌面版使用系统保存对话框，直接写 `.c51proj.json`；「打开工程文件」使用系统打开对话框，支持 `.c51proj.json` 和 C51 工程文件 `.uvproj / .uvprojx`，不再走浏览器下载目录。
 - 「文件 → 导出 C51 工程（.uvproj）」生成带 `.uvproj`、源码和导入说明的 ZIP；导出器会按当前工程芯片选择器件与头文件，STC15 工程不再套 89C52 模板。「文件 → 导出 SDCC 工程（实验性）」生成带 `Makefile`、兼容头、芯片头和源码的 ZIP；SDCC 包会在导出副本里自动把 `sfr` / `sbit` / `sfr16` / `interrupt` 和 `code` / `data` / `xdata` 等 C51 写法转成 SDCC 关键字，C51 包保持原源码；STC15 / STC12 / STC8 还会附带按芯片资料地址表生成的 `STC15F2K60S2.H` / `STC12C5A60S2.H` / `STC8A8K64S4A12.H`，直接 `#include` 即可；STC15 头还会带入 `PWMC`、`PWM2T1`~`PWM7CR` 等扩展 RAM 宏。STC8 的 C51 包自带 `STC8A8K64S4A12.H` 与 `REGX52.H` 垫片，Include Paths 已指向 `.\include`；SDCC 包已用 4.4.0 真实编译通过。真板烧录仍由厂商 IDE + 下载工具完成，软件不假装能直接烧。
-- 时序图页的「导出 PNG / CSV」和网页版行为一致：点一下直接写进系统「下载」文件夹，重名自动加序号（`51时序图 (2).png`），不再弹「另存为」对话框；导出完成后控制台会提示具体文件名，失败时提示重试。
-- 「帮助 → 关于 51 实验台」显示当前应用版本和 Electron 版本；工程名或当前文件变化时，标题栏同步更新。
+- 时序图页的「导出 PNG / CSV」和网页版行为一致：点一下直接写进系统「下载」文件夹，重名自动加序号（`MCU时序图 (2).png`），不再弹「另存为」对话框；导出完成后控制台会提示具体文件名，失败时提示重试。
+- 「帮助 → 关于 MCU 实验台」显示当前应用版本和 Electron 版本；工程名或当前文件变化时，标题栏同步更新。
 - 「帮助 → 检查更新…」点一下就去查 GitHub 上的最新 Release，弹窗里并排显示**当前版本**和**最新版本**：有新版标蓝并给出「去下载新版本」，已经是最新则标绿。GitHub 连不上时自动退到 jsDelivr 读 `package.json` 里的版本号；两边都失败只会明确说"连不上更新服务器"，不会瞎编版本号，也可以直接点「打开 Release 页」。
 
 从源码运行 / 打包：
@@ -102,8 +159,8 @@ npm run desktop          # 开发模式，直接开 Electron 窗口
 npm run test:desktop     # 真实 Electron 桌面壳回归（Windows 桌面环境）
 npm run shots:desktop    # 重拍桌面版 README 截图
 npm run arm:slim         # 抽取随包分发的精简 ARM 工具链（打包前必须先跑）
-npm run dist:portable    # 生成免安装版：dist/51Lab-<版本>-win-x64.exe
-npm run dist:installer   # 生成安装版：dist/51Lab-Setup-<版本>-x64.exe
+npm run dist:portable    # 生成免安装版：dist/McuLab-<版本>-win-x64.exe
+npm run dist:installer   # 生成安装版：dist/McuLab-Setup-<版本>-x64.exe
 ```
 
 > `dist/` 已在 `.gitignore` 里，构建产物不提交到仓库；发布时通过 GitHub Release 上传这两个 exe。
@@ -114,7 +171,7 @@ npm run dist:installer   # 生成安装版：dist/51Lab-Setup-<版本>-x64.exe
 
 ## 快速开始
 
-**在线**：打开 <https://Sept-Moon.github.io/51-mcu-virtual-lab/>。
+**在线**：打开 <https://Sept-Moon.github.io/mcu-virtual-lab/>。
 
 **本地**：下载仓库，双击 `index.html`，用 Edge / Chrome 打开。无需联网、无需服务器。
 
@@ -391,7 +448,7 @@ CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → li
 - [x] UART1/UART2 按波特率逐位收发，TI/S2TI 到停止位才置位；时序图新增 `U1 TX` / `U2 TX` 泳道
 - [x] 移动端编辑器输入体验（软键盘、手势）
 
-欢迎在 [Issues](https://github.com/Sept-Moon/51-mcu-virtual-lab/issues) 里提需求；参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+欢迎在 [Issues](https://github.com/Sept-Moon/mcu-virtual-lab/issues) 里提需求；参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 来源与版权
 

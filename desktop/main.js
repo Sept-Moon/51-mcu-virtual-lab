@@ -1,4 +1,4 @@
-/* 51 单片机虚拟实验台 · Electron 桌面壳
+/* MCU 虚拟实验台 · Electron 桌面壳
  * 只负责窗口、权限和外部链接；页面本身仍然是仓库根目录的 index.html。
  */
 const path = require('path');
@@ -90,7 +90,7 @@ function registerWindowIpc() {
      桌面版没有内置自动更新：这里只负责"问一下有没有新版本"，再把结果交给页面弹窗。
      主源是 GitHub Release；国内网络经常连不上 api.github.com，所以再兜一层 jsDelivr
      上的 package.json（只给版本号，不写死下载地址）。 */
-  const UPDATE_REPO = 'Sept-Moon/51-mcu-virtual-lab';
+  const UPDATE_REPO = 'Sept-Moon/mcu-virtual-lab';
   const UPDATE_PAGE = 'https://github.com/' + UPDATE_REPO + '/releases';
   const normalizeVersion = (value) => String(value || '').replace(/^v/i, '').trim();
   const versionParts = (value) => normalizeVersion(value).split(/[.\-+]/).map((part) => {
@@ -117,7 +117,7 @@ function registerWindowIpc() {
   async function fetchJson(url, options) {
     const res = await fetch(url, Object.assign({
       signal: AbortSignal.timeout(9000),
-      headers: { 'User-Agent': '51Lab-Desktop', Accept: 'application/json' }
+      headers: { 'User-Agent': 'McuLab-Desktop', Accept: 'application/json' }
     }, options || {}));
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
@@ -131,7 +131,7 @@ function registerWindowIpc() {
     let failure = '';
     try {
       const release = await fetchJson('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', {
-        headers: { 'User-Agent': '51Lab-Desktop', Accept: 'application/vnd.github+json' }
+        headers: { 'User-Agent': 'McuLab-Desktop', Accept: 'application/vnd.github+json' }
       });
       latest = normalizeVersion(release && release.tag_name);
       page = String((release && release.html_url) || '');
@@ -279,10 +279,10 @@ function registerWindowIpc() {
     const win = windowForEvent(event);
     if (!win) return null;
     const result = await dialog.showOpenDialog(win, {
-      title: '打开 51 工程',
+      title: '打开 MCU 工程',
       properties: ['openFile'],
       filters: [
-        { name: '51 实验台工程', extensions: ['json'] },
+        { name: 'MCU 实验台工程', extensions: ['json'] },
         { name: 'Keil 工程', extensions: ['uvproj', 'uvprojx'] }
       ]
     });
@@ -301,9 +301,9 @@ function registerWindowIpc() {
     const safeName = String((payload && payload.name) || 'project')
       .replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || 'project';
     const result = await dialog.showSaveDialog(win, {
-      title: '保存 51 工程',
+      title: '保存 MCU 工程',
       defaultPath: path.join(app.getPath('documents'), safeName + '.c51proj.json'),
-      filters: [{ name: '51 实验台工程', extensions: ['json'] }]
+      filters: [{ name: 'MCU 实验台工程', extensions: ['json'] }]
     });
     if (result.canceled || !result.filePath) return { canceled: true };
     fs.writeFileSync(result.filePath, text, 'utf8');
@@ -398,7 +398,7 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#0a0b0e',
-    title: '51 单片机 · 虚拟实验台',
+    title: 'MCU 虚拟实验台',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
