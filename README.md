@@ -143,10 +143,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `51Lab-2.3.24-win-x64.exe`（118.10 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
-| 安装版 | `51Lab-Setup-2.3.24-x64.exe`（135.10 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
+| 免安装绿色版 | `McuLab-2.3.25-win-x64.exe`（118.12 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
+| 安装版 | `McuLab-Setup-2.3.25-x64.exe`（135.09 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
 
-两个 2.3.24 包内 `sw.js` 均为 `c51lab-v75`；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
+两个 2.3.25 包内 `sw.js` 均为 `c51lab-v75`；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。

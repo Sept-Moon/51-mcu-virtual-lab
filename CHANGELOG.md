@@ -1,5 +1,20 @@
 # 更新记录
 
+## 2.3.25 — 2026-12-11（桌面包名切换 McuLab，内核与讲义沿用 2.3.24）
+
+这一版只换对外品牌与打包命名，仿真内核、芯片模型、讲义内容与 2.3.24 完全一致，不新增实验功能。
+
+### 品牌与打包
+
+- **桌面包名切换 `McuLab-`**：免安装版 `McuLab-2.3.25-win-x64.exe`，安装版 `McuLab-Setup-2.3.25-x64.exe`；产品名与快捷方式为 `MCU实验台`，包内更新清单指向新 slug `Sept-Moon/mcu-virtual-lab`。
+- **内部标识保留不动**：appId `com.syh.c51lab`、本地存储与 IndexedDB 前缀 `c51lab.*`、工程格式 id、工具链缓存目录 `%LOCALAPPDATA%\51Lab\toolchains\arm-gcc` 继续沿用；旧版本机工程缓存按原前缀延续，不做迁移。
+- **仓库地址随改名同步**：检查更新主源 `api.github.com/repos/Sept-Moon/mcu-virtual-lab`，兜底 jsDelivr 路径同样指向新 slug，不再依赖旧地址 301 跳转。
+
+### 验收
+
+- `python build.py` 重建页面；`eslint src` 干净；`npm test` 全量 Node 测试通过；`npm run test:desktop` 23 项桌面壳回归通过。
+- `sw.js` 缓存仍为 `c51lab-v75`；随包精简 ARM 工具链 162 个文件、60.4 MB，清空 PATH 后真编 blink 通过。
+
 ## 2.3.24 — 2026-12-08（板色对齐 8051、悬停取景框两块板共用、20 个按键都能按）
 
 2.3.23 的完整板资源是齐了，但三处一直不对味：板面比 8051 板闷一档、悬停没有取景框（切到 STM32 就被整块藏掉）、矩阵键盘与独立键只是画出来的图形——只有 K1 上面叠了一个按钮绑到 PA0，其余 19 个键点不动。这一版一次补齐。

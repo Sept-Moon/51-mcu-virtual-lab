@@ -70,7 +70,7 @@ jobs:
           if ($tag -notmatch '^v') { throw "tag 必须以 v 开头：$tag" }
           gh release view $tag --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "51实验台 $tag" --generate-notes
+            gh release create $tag --title "MCU 实验台 $tag" --generate-notes
           }
           $assets = Get-ChildItem dist -Filter '*.exe' | Where-Object { $_.Name -notmatch '__uninstaller' }
           foreach ($asset in $assets) {
